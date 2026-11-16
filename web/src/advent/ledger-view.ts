@@ -5,8 +5,8 @@
  */
 import { h, svg } from '../dom.ts';
 import type { PlayContext, PlayWidget } from './door.ts';
-import { COUNCILLORS, council, ledger, num, RIGHT, type Ledger, type Rule } from './ledger.ts';
-import { isFinished, isWaiting, pathTo, schedules, type Run, type Scenario } from './timeline.ts';
+import { COUNCILLORS, council, ledger, num, overwrites, RIGHT, type Ledger, type Rule } from './ledger.ts';
+import { isFinished, isWaiting, orderOf, pathTo, replay, schedules, type Run, type Scenario } from './timeline.ts';
 import { createTimeline, type PersonLook, type TimelineView } from './timeline-view.ts';
 
 const LETTERS = 'ABCD';
@@ -25,9 +25,16 @@ const LECTERN = `<svg class="ledger-lectern" viewBox="0 0 120 70" aria-hidden="t
 const names = (r: Run<Ledger>, who: readonly number[]) => who.map((w) => r.scenario.actors[w]!.name.replace('Ratsherr ', ''));
 const and = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} und ${xs.at(-1)}`);
 
-/** The book on the lectern (or where it is now) and its number. */
-function bookCenter(r: Run<Ledger>): Node {
+/**
+ * The book on the lectern (or where it is now) and its number. When a scribe has just written over an entry he never
+ * saw, the old number stays struck through beside the new one. With `judge`, a finished run gets a seal: right, or
+ * how much is missing or too much.
+ */
+function bookCenter(r: Run<Ledger>, judge: boolean): Node {
   const s = r.state;
+  const last = r.events.at(-1);
+  const before = last ? replay(r.scenario, orderOf(r).slice(0, -1)).state : undefined;
+  const lost = !!before && !!last && before.buch !== s.buch && overwrites(before, last.who);
   const away = s.holder !== undefined;
   const where = away
     ? `Das Pult ist leer: Das Buch ist bei ${r.scenario.actors[s.holder!]!.name}.`
@@ -36,13 +43,80 @@ function bookCenter(r: Run<Ledger>): Node {
       : 'Das Buch liegt auf dem Pult.';
   const art = svg(LECTERN);
   art.classList.toggle('away', away);
+  const diff = s.buch - RIGHT;
+  const seal =
+    judge && isFinished(r)
+      ? h(
+          'p',
+          { class: `ledger-seal ${diff === 0 ? 'right' : 'wrong'}`, 'data-testid': 'ledger-seal' },
+          diff === 0 ? 'Stimmt' : diff < 0 ? `Es fehlen ${num(-diff)} Taler` : `${num(diff)} Taler zu viel`,
+        )
+      : null;
   return h(
     'div',
-    { class: 'ledger-desk', 'data-testid': 'ledger-desk' },
+    { class: `ledger-desk${lost ? ' lost' : ''}`, 'data-testid': 'ledger-desk' },
     art,
-    h('p', { class: 'ledger-book' }, 'Im Kassenbuch: ', h('strong', { 'data-testid': 'ledger-value' }, num(s.buch)), ' Taler'),
-    h('p', { class: 'ledger-where', 'data-testid': 'ledger-where' }, where),
+    h(
+      'p',
+      { class: 'ledger-book' },
+      h('span', { class: 'sr-only' }, 'Im Kassenbuch: '),
+      lost ? h('s', { class: 'ledger-old', 'data-testid': 'ledger-old', title: 'überschrieben' }, num(before!.buch)) : null,
+      h('strong', { 'data-testid': 'ledger-value' }, num(s.buch)),
+      ' Taler',
+    ),
+    seal ? null : h('p', { class: 'ledger-where', 'data-testid': 'ledger-where' }, where),
+    seal,
   );
+}
+
+/** Why somebody has to wait, said in a bubble when the player taps him anyway. */
+function blocked(r: Run<Ledger>, who: number): string {
+  const s = r.state;
+  const [me] = names(r, [who]);
+  if (s.holder !== undefined) return `Das Buch ist bei ${names(r, [s.holder])[0]}. ${me} setzt sich auf die Bank.`;
+  if (s.readers.length > 0) return `${and(names(r, s.readers))} ${s.readers.length > 1 ? 'lesen' : 'liest'} gerade. ${me} wartet, bis keiner mehr liest.`;
+  return `${me} muss warten.`;
+}
+
+/** A number flies from one place to another (the book to a tablet, a tablet to the book). */
+function fly(text: string, from: Element | null, to: Element | null, warn: boolean) {
+  if (!from || !to) return;
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  const chip = h('span', { class: `ledger-fly${warn ? ' warn' : ''}`, 'aria-hidden': 'true' }, text);
+  chip.style.left = `${a.left + a.width / 2}px`;
+  chip.style.top = `${a.top + a.height / 2}px`;
+  document.body.append(chip);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const anim = chip.animate(
+    [
+      { transform: 'translate(-50%, -50%) scale(0.9)', opacity: 0.4 },
+      { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 - 24}px)) scale(1.25)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)`, opacity: 1 },
+    ],
+    { duration: 520, easing: 'ease-in-out' },
+  );
+  anim.onfinish = anim.oncancel = () => chip.remove();
+}
+
+/** After a turn: the number travels between the book and the tablet, and where it lands it bumps. */
+function animateTurn(root: HTMLElement, prev: Run<Ledger>, r: Run<Ledger>) {
+  const e = r.events.at(-1)!;
+  const b = prev.state;
+  const a = r.state;
+  const value = root.querySelector('[data-testid="ledger-value"]');
+  const holding = root.querySelector(`[data-testid="timeline-holding-${e.who}"] strong`) ?? root.querySelector(`[data-testid="timeline-holding-${e.who}"]`);
+  const land = (el: Element | null, delay: number) => {
+    el?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320, delay, easing: 'ease-out' });
+  };
+  if (a.buch !== b.buch) {
+    fly(num(a.buch), holding, value, overwrites(b, e.who));
+    land(value, 480);
+  } else if (a.reads.length > b.reads.length || (a.changing.includes(e.who) && !b.changing.includes(e.who))) {
+    fly(num(b.buch), value, holding, false);
+    land(holding, 480);
+  } else if (a.tafel[e.who] !== b.tafel[e.who]) land(holding, 0);
 }
 
 /** A person's wax tablet (a scribe) or what he has read (a Ratsherr). */
@@ -51,14 +125,14 @@ function tablet(r: Run<Ledger>, who: number, councillors: readonly number[] = []
   const v = s.tafel[who];
   if (councillors.includes(who)) {
     const read = s.reads.filter((x) => x.who === who).at(-1);
-    return h('p', { class: `ledger-tablet${read?.stale ? ' stale' : ''}` }, read ? `Gelesen: ${num(read.value)}` : 'Hat noch nicht nachgesehen');
+    return h('p', { class: `ledger-tablet${read?.stale ? ' stale' : ''}` }, read ? `Gelesen: ${num(read.value)}` : 'Noch nichts gelesen');
   }
   return h(
     'p',
     { class: 'ledger-tablet' },
     'Tafel: ',
     h('strong', {}, v === undefined ? 'leer' : num(v)),
-    s.holder === who ? h('span', { class: 'ledger-has-book' }, ' · hat das Buch') : null,
+    s.holder === who ? h('span', { class: 'ledger-has-book' }, 'hat das Buch') : null,
   );
 }
 
@@ -68,14 +142,29 @@ const SCRIBES: PersonLook[] = [
 ];
 const COUNCIL_LOOKS: PersonLook[] = [SCRIBES[1]!, { robe: '#a33b3b', hat: 'tall', chain: true }, { robe: '#7a4fa0', hat: 'tall', chain: true }];
 
-function ledgerTimeline(scenario: Scenario<Ledger>, onChange: (r: Run<Ledger>) => void, councillors: readonly number[] = []): TimelineView<Ledger> {
-  return createTimeline({
+function ledgerTimeline(
+  ctx: PlayContext,
+  scenario: Scenario<Ledger>,
+  onChange: (r: Run<Ledger>) => void,
+  councillors: readonly number[] = [],
+  onBlocked?: (r: Run<Ledger>, who: number) => void,
+): TimelineView<Ledger> {
+  let prev: Run<Ledger> | undefined;
+  const tl: TimelineView<Ledger> = createTimeline({
     scenario,
-    center: bookCenter,
+    // Arnold and Berthold together should end at 110; with the Ratsherren only Berthold books.
+    center: (r) => bookCenter(r, councillors.length === 0),
     holding: (r, who) => tablet(r, who, councillors),
     look: (who) => (councillors.length ? COUNCIL_LOOKS : SCRIBES)[who]!,
-    onChange,
+    blocked,
+    onChange: (r) => {
+      if (!ctx.reducedMotion && prev && r.scenario === prev.scenario && r.events.length === prev.events.length + 1) animateTurn(tl.root, prev, r);
+      prev = r;
+      onChange(r);
+    },
+    ...(onBlocked ? { onBlocked } : {}),
   });
+  return tl;
 }
 
 /** A paragraph box that shows what just happened (hidden while empty). */
@@ -98,6 +187,7 @@ function scholar(tl: TimelineView<Ledger>, note: HTMLElement) {
   let on = false;
   let goal: ((r: Run<Ledger>) => boolean) | undefined;
   let none = '';
+  let atGoal: ((r: Run<Ledger>) => number | undefined) | undefined;
   const update = () => {
     if (!on) return;
     if (!goal) {
@@ -107,16 +197,17 @@ function scholar(tl: TimelineView<Ledger>, note: HTMLElement) {
       return;
     }
     const path = pathTo(tl.run(), goal);
-    tl.point(path?.[0]);
+    tl.point(path?.length ? path[0] : path ? atGoal?.(tl.run()) : undefined);
     note.textContent = path ? '' : 'Der Hofgelehrte schüttelt den Kopf: Von hier aus wird das nichts mehr. Fang von vorn an.';
     note.hidden = !!path;
   };
   return {
     update,
     /** What to show the way to now; undefined with a note when there is no way. */
-    aim(g: ((r: Run<Ledger>) => boolean) | undefined, noWay = '') {
+    aim(g: ((r: Run<Ledger>) => boolean) | undefined, noWay = '', then?: (r: Run<Ledger>) => number | undefined) {
       goal = g;
       none = noWay;
+      atGoal = then;
       update();
     },
     show() {
@@ -165,13 +256,18 @@ const TASKS: Task[] = [
 ];
 
 /** Every order of the six steps, grouped by what the book says at the end; tapping one plays it in the Zeitleiste. */
-function overview(tl: TimelineView<Ledger>, scenario: Scenario<Ledger>): HTMLElement {
+function overview(ctx: PlayContext, tl: TimelineView<Ledger>, scenario: Scenario<Ledger>): HTMLElement {
   const ends = schedules(scenario).filter((e) => e.end === 'finished');
   const groups = new Map<number, number[][]>();
   for (const e of ends) groups.set(e.run.state.buch, [...(groups.get(e.run.state.buch) ?? []), e.order]);
   const values = [...groups.keys()].sort((a, b) => (a === RIGHT ? -1 : b === RIGHT ? 1 : a - b));
   const initials = (order: number[]) => order.map((w) => scenario.actors[w]!.name[0]).join(' ');
   const count = (n: number) => (n === 1 ? '1 Reihenfolge' : `${n} Reihenfolgen`);
+  const buttons: HTMLButtonElement[] = [];
+  const play = (b: HTMLButtonElement, order: number[]) => {
+    for (const x of buttons) x.classList.toggle('playing', x === b);
+    tl.replay(order, ctx.reducedMotion ? undefined : 420);
+  };
   return h(
     'div',
     { class: 'ledger-overview', 'data-testid': 'ledger-overview' },
@@ -180,7 +276,7 @@ function overview(tl: TimelineView<Ledger>, scenario: Scenario<Ledger>): HTMLEle
       {},
       `Es gibt ${ends.length} Reihenfolgen für die sechs Schritte. ` +
         values.map((v, i) => `${i === 0 ? 'Nur ' : ''}${groups.get(v)!.length} ergeben ${num(v)}`).join(', ') +
-        '. Tippe eine an, dann siehst du sie in der Zeitleiste.',
+        '. Tippe eine an, dann spielt sie sich oben ab.',
     ),
     ...values.map((v) =>
       h(
@@ -190,23 +286,36 @@ function overview(tl: TimelineView<Ledger>, scenario: Scenario<Ledger>): HTMLEle
         h(
           'div',
           { class: 'ledger-orders' },
-          ...groups.get(v)!.map((order, i) =>
-            h(
+          ...groups.get(v)!.map((order, i) => {
+            const b = h(
               'button',
               {
                 type: 'button',
                 class: 'ledger-order',
                 'data-testid': `ledger-order-${v}-${i}`,
                 'aria-label': order.map((w) => scenario.actors[w]!.name).join(', '),
-                onclick: () => tl.replay(order),
               },
-              initials(order),
-            ),
-          ),
+              ...order.map((w) => h('span', { class: `ledger-initial ledger-initial-${w}` }, scenario.actors[w]!.name[0]!)),
+            );
+            b.title = initials(order);
+            b.addEventListener('click', () => play(b, order));
+            buttons.push(b);
+            return b;
+          }),
         ),
       ),
     ),
   );
+}
+
+/** A secondary button that brings the choices back into view. */
+function backToChoices(choices: HTMLElement, ctx: PlayContext, testId: string, text: string) {
+  const b = h('button', { type: 'button', class: 'ledger-rechoose', 'data-testid': testId, hidden: true }, text);
+  b.addEventListener('click', () => {
+    choices.scrollIntoView({ block: 'center', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
+    (choices.querySelector('button:not(:disabled)') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+  });
+  return b;
 }
 
 /** Schritt 1: the player is chance; three tasks (110, 80, 130), then the overview of all 20 orders. */
@@ -218,7 +327,7 @@ export function replayGame(ctx: PlayContext): PlayWidget {
   const after = sceneBox('ledger-after');
   const note = helpNote();
   const nextTask = h('button', { type: 'button', class: 'primary', 'data-testid': 'ledger-next-task', hidden: true }, 'Nächste Aufgabe');
-  const tl = ledgerTimeline(scenario, (r) => {
+  const tl = ledgerTimeline(ctx, scenario, (r) => {
     if (phase === 'overview') return;
     if (r.events.length === 0) {
       phase = 'task';
@@ -252,6 +361,7 @@ export function replayGame(ctx: PlayContext): PlayWidget {
     if (task < TASKS.length - 1) {
       task++;
       showTask();
+      taskLine.scrollIntoView({ block: 'nearest', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
       return;
     }
     phase = 'overview';
@@ -261,11 +371,12 @@ export function replayGame(ctx: PlayContext): PlayWidget {
     help.aim(undefined);
     help.stop();
     overviewBox.hidden = false;
-    overviewBox.replaceChildren(overview(tl, scenario));
+    overviewBox.replaceChildren(overview(ctx, tl, scenario));
     tl.reset();
     ctx.done();
   });
-  const root = h('div', { class: 'ledger-game' }, taskLine, tl.root, note, after.el, nextTask, overviewBox);
+  tl.slot.append(note, after.el, nextTask, overviewBox);
+  const root = h('div', { class: 'ledger-game' }, taskLine, tl.root);
   showTask();
   return {
     root,
@@ -315,7 +426,8 @@ export function ruleGame(ctx: PlayContext): PlayWidget {
   const picked = sceneBox('ledger-rule-scene');
   const after = sceneBox('ledger-after');
   const note = helpNote();
-  const tl = ledgerTimeline(ledger('none'), (r) => {
+  const tl = ledgerTimeline(ctx, ledger('none'), (r) => {
+    rechoose.hidden = true;
     if (current && isFinished(r)) {
       if (current.rule === 'lock') {
         if (!solved) {
@@ -336,6 +448,7 @@ export function ruleGame(ctx: PlayContext): PlayWidget {
         choices.buttons[k]!.classList.add('tried');
         for (const [i, b] of choices.buttons.entries()) b.disabled = tried.has(RULES[i]!.rule);
         after.show(BROKEN[current.rule as 'quick' | 'check'](r.state.buch), 'Der Kämmerer seufzt. Wähle eine andere Regel.');
+        rechoose.hidden = false;
         help.aim(undefined, 'Wähle zuerst eine neue Regel.');
       } else {
         after.show(`Das Buch zeigt ${num(r.state.buch)}. Diesmal ging es gut. Tippe auf „Von vorn“ und versuch, es falsch zu bekommen.`);
@@ -366,7 +479,9 @@ export function ruleGame(ctx: PlayContext): PlayWidget {
       else help.aim((r) => isFinished(r) && r.state.buch !== RIGHT);
     },
   );
-  const root = h('div', { class: 'ledger-game' }, choices.el, picked.el, tl.root, note, after.el);
+  const rechoose = backToChoices(choices.el, ctx, 'ledger-rechoose', 'Andere Regel wählen');
+  tl.slot.append(note, after.el, rechoose);
+  const root = h('div', { class: 'ledger-game' }, choices.el, picked.el, tl.root);
   return {
     root,
     showHelp(level) {
@@ -404,34 +519,34 @@ export const COUNCIL_RULES: readonly CouncilOption[] = [
 /** A Ratsherr waits on the bench while the other Ratsherr has the book: the queue. */
 const queue = (r: Run<Ledger>) => COUNCILLORS.some((w) => isWaiting(r, w) && r.state.holder !== undefined && (COUNCILLORS as readonly number[]).includes(r.state.holder));
 
+/** The Ratsherr who has to wait for the other one. */
+const queued = (r: Run<Ledger>) => COUNCILLORS.find((w) => isWaiting(r, w));
+
 /** A Ratsherr read while Berthold was changing the stand, and Berthold has written since. */
 const staleRead = (r: Run<Ledger>) => r.state.changing.length === 0 && r.state.reads.some((x) => x.stale);
 
-/** Schritt 4: with the book rule the Ratsherren queue up; the player picks a new rule and tries it. */
+/**
+ * Schritt 4: with the book rule the Ratsherren queue up (once the player has sent the second one to the empty
+ * lectern); the player picks a new rule and tries it.
+ */
 export function councilGame(ctx: PlayContext): PlayWidget {
   let phase: 'queue' | 'choose' | 'try' = 'queue';
   let current: CouncilOption | undefined;
   let solved = false;
   const tried = new Set<string>();
   const taskLine = h('p', { class: 'ledger-task', 'data-testid': 'ledger-task' });
+  const queueScene = sceneBox('ledger-queue');
   const picked = sceneBox('ledger-rule-scene');
   const after = sceneBox('ledger-after');
   const note = helpNote();
   const tl = ledgerTimeline(
+    ctx,
     council('lock'),
     (r) => {
+      rechoose.hidden = true;
       if (phase === 'queue') {
-        if (queue(r)) {
-          phase = 'choose';
-          tl.freeze(true);
-          const [waiting] = names(r, COUNCILLORS.filter((w) => isWaiting(r, w)));
-          const [holder] = names(r, [r.state.holder!]);
-          after.show(`${waiting} muss auf die Bank, bis ${holder} das Buch zurückbringt. Vor der Kammer bildet sich eine Schlange, und die Ratssitzung beginnt eine Stunde zu spät.`);
-          taskLine.replaceChildren('Der Rat bittet dich um eine bessere Regel. Was schlägst du vor?');
-          choices.el.hidden = false;
-          help.aim(undefined, 'Wähle zuerst eine Regel.');
-        } else if (isFinished(r)) {
-          after.show('Diesmal musste kein Ratsherr warten, weil der eine schon fertig war, als der andere kam. Tippe auf „Von vorn“: Lass Lambert hineinsehen, solange Gotthard das Buch noch hat.');
+        if (isFinished(r)) {
+          after.show('Diesmal musste kein Ratsherr warten, weil der eine schon fertig war, als der andere kam. Tippe auf „Von vorn“ und tippe auf Lambert, solange Gotthard das Buch noch hat.');
         } else if (r.events.length === 0) after.show();
       } else if (phase === 'try' && current) {
         if (current.access === 'free' && staleRead(r)) {
@@ -444,6 +559,7 @@ export function councilGame(ctx: PlayContext): PlayWidget {
             `${who} hat ${num(read.value)} Taler gelesen, während Berthold noch rechnete, und dem Brunnenbauer 90 Taler versprochen. Eine Stunde später stehen ${num(r.state.buch)} im Buch.`,
             'Wähle eine andere Regel.',
           );
+          rechoose.hidden = false;
           help.aim(undefined, 'Wähle zuerst eine neue Regel.');
         } else if (isFinished(r)) {
           if (current.access === 'rw') {
@@ -463,9 +579,26 @@ export function councilGame(ctx: PlayContext): PlayWidget {
       help.update();
     },
     [...COUNCILLORS],
+    (r, who) => {
+      // The second Ratsherr finds the lectern empty and sits down: the queue. Let him sit a moment, then the council.
+      if (phase !== 'queue' || !queue(r) || !(COUNCILLORS as readonly number[]).includes(who)) return;
+      phase = 'choose';
+      tl.freeze(true);
+      help.aim(undefined, 'Wähle zuerst eine Regel.');
+      const [waiting] = names(r, [who]);
+      const [holder] = names(r, [r.state.holder!]);
+      const convene = () => {
+        queueScene.show(`${waiting} muss auf die Bank, bis ${holder} das Buch zurückbringt. Vor der Kammer bildet sich eine Schlange, und die Ratssitzung beginnt eine Stunde zu spät.`);
+        taskLine.replaceChildren('Der Rat bittet dich um eine bessere Regel. Was schlägst du vor?');
+        choices.el.hidden = false;
+        taskLine.scrollIntoView({ block: 'start', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
+      };
+      if (ctx.reducedMotion) convene();
+      else setTimeout(convene, 1600);
+    },
   );
   const help = scholar(tl, note);
-  help.aim(queue);
+  help.aim(queue, '', queued);
   const markTried = () => {
     choices.buttons.forEach((b, i) => {
       const t = tried.has(COUNCIL_RULES[i]!.access);
@@ -483,6 +616,7 @@ export function councilGame(ctx: PlayContext): PlayWidget {
         b.classList.toggle('picked', i === k);
         b.disabled = true;
       });
+      queueScene.show();
       picked.show(current.picked);
       after.show();
       if (current.access === 'none') {
@@ -501,8 +635,10 @@ export function councilGame(ctx: PlayContext): PlayWidget {
     },
   );
   choices.el.hidden = true;
+  const rechoose = backToChoices(choices.el, ctx, 'ledger-rechoose', 'Andere Regel wählen');
+  tl.slot.append(note, after.el, rechoose);
   taskLine.replaceChildren('Mit der Buch-Regel: Lass Ratsherrn Gotthard nachsehen und gleich danach Ratsherrn Lambert.');
-  const root = h('div', { class: 'ledger-game' }, taskLine, choices.el, picked.el, tl.root, note, after.el);
+  const root = h('div', { class: 'ledger-game' }, taskLine, queueScene.el, choices.el, picked.el, tl.root);
   return {
     root,
     showHelp(level) {

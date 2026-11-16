@@ -192,8 +192,13 @@ test('C2: replaying the autumn on the Zeitleiste (110, 80, 130 with the scholar)
   await expect(page.getByTestId('timeline-holding-0')).toContainText('Tafel: 100');
   await turns(page, 0, 0);
   await expect(page.getByTestId('timeline-actor-0')).toHaveAttribute('data-state', 'done');
-  await turns(page, 1, 1, 1);
+  await expect(page.getByTestId('timeline-preview-1')).toHaveText('liest 130');
+  await turns(page, 1, 1);
+  await expect(page.getByTestId('timeline-preview-1')).toHaveText('Buch 130 → 110');
+  await expect(page.getByTestId('timeline-preview-1')).not.toHaveClass(/warn/);
+  await turns(page, 1);
   await expect(book(page)).toHaveText('110');
+  await expect(page.getByTestId('ledger-seal')).toHaveText('Stimmt');
   await expect(page.getByTestId('ledger-after')).toContainText('So sollte es sein.');
   await expect(page.getByTestId('advent-next')).toBeHidden();
   await page.getByTestId('ledger-next-task').click();
@@ -204,8 +209,14 @@ test('C2: replaying the autumn on the Zeitleiste (110, 80, 130 with the scholar)
   await expect(page.getByTestId('ledger-after')).toContainText('Das Buch zeigt 110, nicht 80.');
   await page.getByTestId('timeline-reset').click();
   await expect(page.getByTestId('timeline')).toHaveAttribute('data-steps', '0');
-  await turns(page, 0, 1, 0, 1, 0, 1);
+  await turns(page, 0, 1, 0, 1, 0);
+  // Before Berthold writes, his button says what it will do to the book, in red.
+  await expect(page.getByTestId('timeline-preview-1')).toHaveText('Buch 130 → 80');
+  await expect(page.getByTestId('timeline-preview-1')).toHaveClass(/warn/);
+  await turns(page, 1);
   await expect(book(page)).toHaveText('80');
+  await expect(page.getByTestId('ledger-old')).toHaveText('130');
+  await expect(page.getByTestId('ledger-seal')).toHaveText('Es fehlen 30 Taler');
   await expect(page.getByTestId('timeline-log')).toContainText('Berthold trägt ein: 80 (vorher 130).');
   await page.getByTestId('ledger-next-task').click();
 
@@ -287,7 +298,10 @@ test('C2: the Kämmerer’s rules: quick reckoning and checking break, taking th
   await page.getByTestId('ledger-rule-2').click();
   await turns(page, 0);
   await expect(page.getByTestId('timeline-actor-1')).toHaveAttribute('data-state', 'waiting');
-  await expect(page.getByTestId('timeline-go-1')).toBeDisabled();
+  await expect(page.getByTestId('timeline-go-1')).toHaveText('Wartet');
+  await turns(page, 1);
+  await expect(page.getByTestId('timeline-bubble-1')).toHaveText('Das Buch ist bei Arnold. Berthold setzt sich auf die Bank.');
+  await expect(page.getByTestId('timeline')).toHaveAttribute('data-steps', '1');
   await expect(page.getByTestId('ledger-where')).toHaveText('Das Pult ist leer: Das Buch ist bei Arnold.');
   for (let i = 0; i < 3; i++) await page.getByTestId('advent-help').click();
   await expect(page.getByTestId('ledger-scholar')).toContainText('keinen Weg zu 80 oder 130');
@@ -303,7 +317,11 @@ test('C2: Neue Lage with the Ratsherren, then "Wo gibt es das heute?" and the Au
   // With the book rule, Lambert has to wait while Gotthard has the book.
   await turns(page, 1);
   await expect(page.getByTestId('timeline-actor-2')).toHaveAttribute('data-state', 'waiting');
-  await expect(page.getByTestId('ledger-after')).toContainText('Lambert muss auf die Bank, bis Gotthard das Buch zurückbringt.');
+  await expect(page.getByTestId('ledger-council-0')).toBeHidden();
+  // Sending Lambert anyway: he says why he waits, and the council has had enough.
+  await turns(page, 2);
+  await expect(page.getByTestId('timeline-bubble-2')).toHaveText('Das Buch ist bei Gotthard. Lambert setzt sich auf die Bank.');
+  await expect(page.getByTestId('ledger-queue')).toContainText('Lambert muss auf die Bank, bis Gotthard das Buch zurückbringt.');
 
   // Not looking at all: the council doesn't know what it can spend.
   await page.getByTestId('ledger-council-0').click();
@@ -320,6 +338,9 @@ test('C2: Neue Lage with the Ratsherren, then "Wo gibt es das heute?" and the Au
   await page.getByTestId('ledger-council-2').click();
   await turns(page, 1, 2);
   await expect(page.getByTestId('ledger-where')).toHaveText('Gotthard und Lambert sehen hinein.');
+  await expect(page.getByTestId('timeline-actor-0')).toHaveAttribute('data-state', 'waiting');
+  await turns(page, 0);
+  await expect(page.getByTestId('timeline-bubble-0')).toHaveText('Gotthard und Lambert lesen gerade. Berthold wartet, bis keiner mehr liest.');
   await expect(page.getByTestId('timeline-actor-0')).toHaveAttribute('data-state', 'waiting');
   await turns(page, 1, 2, 0);
   await expect(page.getByTestId('timeline-actor-1')).toHaveAttribute('data-state', 'done');

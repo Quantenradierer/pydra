@@ -55,6 +55,12 @@ const startState = (people: number): Ledger => ({
   reads: [],
 });
 
+/**
+ * A scribe writing now would wipe out somebody else's entry: the book no longer says what he read, so what he has on
+ * his tablet does not count the change made in between.
+ */
+export const overwrites = (s: Ledger, who: number): boolean => s.alt[who] !== undefined && s.buch !== s.alt[who];
+
 /** May a scribe take the book (or, without a lock, simply read it) now? */
 const writerMay = (access: Access) => (s: Ledger) =>
   access === 'open' ? true : access === 'rw' ? s.holder === undefined && s.readers.length === 0 : s.holder === undefined;
@@ -76,6 +82,7 @@ function scribe(name: string, delta: number, rule: Rule, access: Access): Card<L
       changing: [...without(s.changing, who), who],
       ...(locked ? { holder: who } : {}),
     }),
+    preview: (s) => ({ text: quick ? `${num(s.buch)} ${sign(delta)} = ${num(s.buch + delta)}` : `liest ${num(s.buch)}` }),
     says: (b, a, who) =>
       quick
         ? `${name} liest ${num(b.buch)} ab und rechnet sofort: ${num(b.buch)} ${sign(delta)} = ${num(a.tafel[who]!)}.`
@@ -85,6 +92,7 @@ function scribe(name: string, delta: number, rule: Rule, access: Access): Card<L
     label: 'Rechnen',
     python: `tafel = tafel ${py(delta)}`,
     run: (s, who) => ({ ...s, tafel: put(s.tafel, who, s.tafel[who]! + delta) }),
+    preview: (s, who) => ({ text: `${num(s.tafel[who]!)} ${sign(delta)} = ${num(s.tafel[who]! + delta)}` }),
     says: (b, a, who) => `${name} rechnet: ${num(b.tafel[who]!)} ${sign(delta)} = ${num(a.tafel[who]!)}.`,
   };
   const check: Card<Ledger> = {
@@ -93,6 +101,7 @@ function scribe(name: string, delta: number, rule: Rule, access: Access): Card<L
     pythonOf: (s, who) => (s.buch === s.alt[who] ? 'if buch == alt:' : 'if buch == alt:  # nein: von vorn'),
     run: (s, who) =>
       s.buch === s.alt[who] ? s : { state: { ...s, tafel: put(s.tafel, who, undefined), alt: put(s.alt, who, undefined), changing: without(s.changing, who) }, goto: 0 },
+    preview: (s, who) => ({ text: `${num(s.alt[who]!)} = ${num(s.buch)}?` }),
     says: (b, _a, who) =>
       b.buch === b.alt[who] ? `${name} sieht nach: Es steht noch ${num(b.buch)} im Buch, alles stimmt.` : `${name} sieht nach: ${num(b.buch)} statt ${num(b.alt[who]!)}. Also von vorn.`,
   };
@@ -103,6 +112,7 @@ function scribe(name: string, delta: number, rule: Rule, access: Access): Card<L
       const { holder: _, ...rest } = s;
       return { ...(locked ? rest : s), buch: s.tafel[who]!, changing: without(s.changing, who) };
     },
+    preview: (s, who) => ({ text: `Buch ${num(s.buch)} → ${num(s.tafel[who]!)}`, warn: overwrites(s, who) }),
     says: (b, a) => `${name} trägt ein: ${num(a.buch)}${b.buch !== a.buch ? ` (vorher ${num(b.buch)})` : ''}${locked ? ' und bringt das Buch zurück' : ''}.`,
   };
   return [read, ...(quick ? [] : [reckon]), ...(rule === 'check' ? [check] : []), write];
@@ -127,6 +137,7 @@ function councillor(name: string, access: Access): Card<Ledger>[] {
           reads: [...s.reads, { who, value: s.buch, stale: s.changing.length > 0 }],
         };
       },
+      preview: (s) => ({ text: `liest ${num(s.buch)}`, warn: s.changing.length > 0 }),
       says: (b) =>
         `${name} ${own ? 'holt das Buch und ' : ''}sieht nach: ${num(b.buch)} Taler.${b.changing.length > 0 ? ' Dabei wird der Stand gerade geändert.' : ''}`,
     },

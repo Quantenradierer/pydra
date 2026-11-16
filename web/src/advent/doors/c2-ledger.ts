@@ -16,7 +16,7 @@ export const C2: Door = {
       kind: 'play',
       title: 'Nachspielen',
       prompt: [
-        'Jeder Schreiber hat drei Kärtchen: Stand ablesen, Rechnen, Eintragen. Du bist der Zufall: Tippe bei einem auf „Weiter“, dann macht er seinen nächsten Schritt. Unten wächst die Zeitleiste.',
+        'Du bist der Zufall: Tippe auf den Knopf eines Schreibers, dann macht er sein nächstes Kärtchen. Auf dem Knopf steht vorher, was dabei passiert.',
       ],
       help: [
         'Was steht auf Bertholds Tafel, wenn er abliest, bevor Arnold einträgt?',
@@ -58,7 +58,7 @@ export const C2: Door = {
     {
       kind: 'play',
       title: 'Eine Regel finden',
-      prompt: ['Der Kämmerer schlägt drei Regeln vor. Wähle eine, und dann versuch selbst, das Buch wieder falsch zu bekommen. Gelingt es dir, darfst du neu wählen.'],
+      prompt: ['Der Kämmerer schlägt drei Regeln vor. Wähle eine und versuch, das Buch trotzdem falsch zu bekommen. Gelingt es dir, wählst du neu.'],
       help: [
         'Schau auf die Zeit zwischen Ablesen und Eintragen. Kann der andere da noch dazwischen?',
         'Lass beide ablesen, bevor einer einträgt. Gibt es ein Nachsehen: Lass beide nachsehen, bevor einer einträgt.',
@@ -70,7 +70,7 @@ export const C2: Door = {
       kind: 'play',
       title: 'Neue Lage',
       prompt: [
-        'Zwei Ratsherren kommen dazu, Gotthard und Lambert. Sie wollen nur nachsehen, wie viel in der Kasse ist. Mit der neuen Regel nimmt aber jeder von ihnen das Buch mit.',
+        'Zwei Ratsherren, Gotthard und Lambert, wollen nur nachsehen, wie viel in der Kasse ist. Mit der neuen Regel nimmt aber jeder von ihnen das Buch mit.',
       ],
       help: [
         'Schau, wer gerade das Buch hat, und wer hineinsieht, während sich der Stand ändert.',

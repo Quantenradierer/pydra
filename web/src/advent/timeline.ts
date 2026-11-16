@@ -22,6 +22,11 @@ export interface Card<S> {
   says?(before: S, after: S, who: number): string;
   /** The Python for this time, if it depends on the state (default: `python`). */
   pythonOf?(before: S, who: number): string;
+  /**
+   * What the card will do now, in a few characters (e.g. "Buch 130 → 80"), shown on the person's button before the
+   * player taps it; `warn` marks it when it does harm (e.g. writes over somebody else's entry).
+   */
+  preview?(s: S, who: number): { text: string; warn?: boolean } | undefined;
 }
 
 export interface Actor<S> {

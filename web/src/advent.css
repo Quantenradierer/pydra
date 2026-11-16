@@ -736,10 +736,50 @@
 }
 
 .tl-center {
-  padding: 0.6rem 0.8rem;
+  /* The book stays in sight while the player scrolls through the people and taps. */
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 0.4rem 0.7rem;
   border-radius: var(--radius);
   background: var(--advent-scene-bg);
   border: 1px solid var(--advent-scene-border);
+  box-shadow: 0 4px 10px -6px rgb(0 0 0 / 0.35);
+}
+
+/* Three people on a phone: everything in the columns a little tighter. */
+@media (max-width: 34rem) {
+  .tl-people[data-count='3'] {
+    gap: 0.3rem;
+  }
+  .tl-people[data-count='3'] .tl-actor {
+    padding: 0.25rem;
+  }
+  .tl-people[data-count='3'] .tl-card {
+    padding: 0.25rem;
+    font-size: 0.8rem;
+  }
+  .tl-people[data-count='3'] .tl-name {
+    font-size: 0.85rem;
+  }
+  .tl-people[data-count='3'] .tl-go-label {
+    font-size: 0.82rem;
+    overflow-wrap: normal;
+    hyphens: auto;
+  }
+  .tl-people[data-count='3'] .tl-go-preview {
+    font-size: 0.72rem;
+  }
+}
+
+.tl-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.tl-slot:empty {
+  display: none;
 }
 
 .tl-people {
@@ -752,22 +792,110 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.35rem;
+  gap: 0.25rem;
   min-width: 0;
-  padding: 0.5rem;
+  padding: 0.4rem;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface);
 }
 
 .tl-figure {
+  position: relative;
   display: flex;
   justify-content: center;
 }
 
 .tl-person {
-  width: 3.6rem;
+  width: 2.9rem;
   height: auto;
+}
+
+/* Who was tapped while he has to wait says why, in a bubble under his button (over his cards). */
+.tl-go-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-bubble {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(100% + 0.5rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(14rem, 80vw);
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.7rem;
+  border: 2px solid var(--advent-open);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+  animation: tl-bubble 0.25s ease-out;
+}
+
+.tl-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  border: 7px solid transparent;
+  border-bottom-color: var(--advent-open);
+  transform: translateX(-50%);
+}
+
+.tl-people .tl-actor:first-child .tl-bubble::after {
+  left: 2.5rem;
+}
+
+.tl-people .tl-actor:last-child:not(:first-child) .tl-bubble::after {
+  left: auto;
+  right: 2.5rem;
+  transform: translateX(50%);
+}
+
+.tl-people .tl-actor:first-child .tl-bubble {
+  left: 0;
+  transform: none;
+}
+
+.tl-people .tl-actor:last-child:not(:first-child) .tl-bubble {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+@keyframes tl-bubble {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+.tl-actor.knock .tl-body {
+  animation: tl-knock 0.45s ease-in-out;
+}
+
+@keyframes tl-knock {
+  25% {
+    translate: -3px 0;
+  }
+  50% {
+    translate: 3px 0;
+  }
+  75% {
+    translate: -2px 0;
+  }
+}
+
+/* Who did the last step. */
+.tl-actor.last {
+  box-shadow: 0 0 0 2px var(--advent-open-bg);
 }
 
 .tl-skin {
@@ -861,9 +989,17 @@
 }
 
 .tl-holding {
-  min-height: 1.4rem;
+  min-height: 2.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.tl-holding strong {
+  display: inline-block;
 }
 
 .tl-holding p {
@@ -871,7 +1007,46 @@
 }
 
 .tl-go {
-  padding: 0.45rem 0.3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-height: 3.6rem;
+  padding: 0.35rem 0.3rem;
+  line-height: 1.2;
+  border-width: 2px;
+  border-color: var(--advent-open);
+  background: var(--advent-open-bg);
+}
+
+.tl-go-label {
+  font-weight: 600;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.tl-go-preview {
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.tl-go-preview.warn {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.tl-go:disabled,
+.tl-go.waiting {
+  border-width: 1px;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.tl-go.waiting {
+  border-style: dashed;
 }
 
 .tl-go.pointed {
@@ -920,8 +1095,13 @@
   color: var(--advent-finished);
 }
 
+.tl-card {
+  container-type: inline-size;
+}
+
 .tl-py {
-  font-size: 0.72rem;
+  /* Shrinks with the column so a line like `rw.acquire_write()` stays one line even with three people on a phone. */
+  font-size: clamp(0.5rem, 8.8cqi, 0.72rem);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--muted);
@@ -952,6 +1132,17 @@
   flex-direction: column;
   gap: 0.2rem;
   font-size: 0.92rem;
+}
+
+.tl-log .new {
+  font-weight: 600;
+  animation: tl-new 0.6s ease-out;
+}
+
+@keyframes tl-new {
+  from {
+    background: var(--advent-open-bg);
+  }
 }
 
 .tl-log .tl-empty {
@@ -985,14 +1176,14 @@
 
 .ledger-desk {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  column-gap: 0.8rem;
+  column-gap: 0.7rem;
 }
 
 .ledger-lectern {
   grid-row: span 2;
-  width: 6rem;
+  width: 3.8rem;
   height: auto;
 }
 
@@ -1023,16 +1214,100 @@
 .ledger-book {
   margin: 0;
   font-size: 1.05rem;
+  white-space: nowrap;
+  line-height: 1.1;
 }
 
 .ledger-book strong {
-  font-size: 1.6rem;
+  display: inline-block;
+  font-size: 1.9rem;
+}
+
+.ledger-old {
+  margin-right: 0.4rem;
+  color: var(--red);
+  font-size: 1.3rem;
+  font-weight: 600;
+  text-decoration-thickness: 3px;
+}
+
+.ledger-desk.lost .ledger-old {
+  animation: ledger-strike 0.9s ease-out;
+}
+
+@keyframes ledger-strike {
+  0%,
+  40% {
+    text-decoration-color: transparent;
+  }
 }
 
 .ledger-where {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+/* The Kämmerer's seal on a finished book: right, or how much is missing. */
+.ledger-seal {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border: 3px double currentColor;
+  border-radius: 0.4rem;
+  font-weight: 800;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  max-width: 7.5rem;
+  text-align: center;
+  line-height: 1.15;
+  background: var(--advent-scene-bg);
+  transform: rotate(-8deg);
+  animation: ledger-seal 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: 0.45s;
+}
+
+.ledger-seal.right {
+  color: var(--advent-finished);
+}
+
+.ledger-seal.wrong {
+  color: var(--red);
+}
+
+@keyframes ledger-seal {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(2.2);
+  }
+}
+
+/* A number on its way between the book and a tablet. */
+.ledger-fly {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  background: var(--advent-open-bg);
+  border: 2px solid var(--advent-open);
+  color: var(--fg);
+  font-weight: 800;
+  font-size: 1.1rem;
+  transform: translate(-50%, -50%);
+}
+
+.ledger-fly.warn {
+  border-color: var(--red);
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.ledger-rechoose {
+  align-self: flex-start;
 }
 
 .ledger-tablet.stale {
@@ -1041,6 +1316,8 @@
 }
 
 .ledger-has-book {
+  display: block;
+  font-size: 0.8rem;
   color: var(--advent-open);
   font-weight: 600;
 }
@@ -1079,9 +1356,36 @@
 }
 
 .ledger-order {
-  padding: 0.3rem 0.5rem;
+  display: flex;
+  gap: 0.15rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.45rem;
   font-family: ui-monospace, 'Cascadia Code', monospace;
   font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.ledger-initial-0 {
+  color: #3f6fb0;
+}
+
+.ledger-initial-1 {
+  color: #3d8a5a;
+}
+
+.ledger-order.playing {
+  outline: 3px solid var(--advent-open);
+  outline-offset: 1px;
+  background: var(--advent-open-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  .ledger-initial-0 {
+    color: #8fb4ec;
+  }
+  .ledger-initial-1 {
+    color: #8fd69c;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1101,7 +1405,12 @@
   .ledger-book-art {
     transition: none;
   }
-  .tl-actor[data-state='waiting'] .tl-hourglass {
+  .tl-actor[data-state='waiting'] .tl-hourglass,
+  .tl-actor.knock .tl-body,
+  .tl-bubble,
+  .tl-log .new,
+  .ledger-desk.lost .ledger-old,
+  .ledger-seal {
     animation: none;
   }
 }

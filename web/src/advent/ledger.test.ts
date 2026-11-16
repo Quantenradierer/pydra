@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARNOLD as A, BERTHOLD as B, COUNCIL_SCRIBE, council, ledger, RIGHT } from './ledger.ts';
+import { ARNOLD as A, BERTHOLD as B, COUNCIL_SCRIBE, council, ledger, overwrites, RIGHT } from './ledger.ts';
 import { go, isWaiting, newRun, replay, schedules, type Ending } from './timeline.ts';
 import type { Ledger } from './ledger.ts';
 
@@ -100,5 +100,26 @@ describe('C2, Neue Lage: the Ratsherren', () => {
     expect(ends.every((e) => e.end === 'finished' && e.run.state.buch === 80)).toBe(true);
     expect(ends.every((e) => e.run.state.reads.every((x) => !x.stale))).toBe(true);
     expect(ends.some((e) => e.run.state.mostReaders === 2)).toBe(true);
+  });
+});
+
+describe('C2: what the buttons say before a step', () => {
+  it('a write is marked as harmful exactly in the orders that end wrong, and the preview names the numbers', () => {
+    for (const rule of ['none', 'quick', 'check', 'lock'] as const) {
+      const sc = ledger(rule);
+      for (const e of schedules(sc)) {
+        let r = newRun(sc);
+        let harm = false;
+        for (const who of e.order) {
+          const card = sc.actors[who]!.cards[r.at[who]!]!;
+          if (card.label.startsWith('Eintragen') && card.preview?.(r.state, who)?.warn) harm = true;
+          r = go(r, who);
+        }
+        expect(harm, `${rule} ${e.order.join('')}`).toBe(e.run.state.buch !== RIGHT);
+      }
+    }
+    const story = replay(ledger(), [A, B, A, B, A]);
+    expect(ledger().actors[B]!.cards[2]!.preview!(story.state, B)).toEqual({ text: 'Buch 130 → 80', warn: true });
+    expect(overwrites(story.state, B)).toBe(true);
   });
 });

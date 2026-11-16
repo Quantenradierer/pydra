@@ -70,11 +70,17 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   may be `ready` or not (then its person waits on the bench), `run`s on the state and may jump (`goto`, e.g. "von
   vorn"); `says` and `python`/`pythonOf` give the line in the timeline and the program. `go`, `isWaiting`,
   `isFinished`, `isStuck` (nobody can go on: a deadlock, for C1), `schedules` (every order of turns, ending `finished`,
-  `stuck`, or `cut` after `maxSteps`, e.g. a livelock), `pathTo` (the turns to a goal, for the scholar's help).
-- Screen: `web/src/advent/timeline-view.ts`, `createTimeline({ scenario, center, holding, look, onChange })`: the shared
-  thing in the middle (drawn by the door), one column per person (figure, what he holds, "Weiter", the cards with the
-  next one marked and the Python under each); a waiting person sits on a bench with an hourglass and his button is
-  grey. Below, the timeline as a list or "Als Programm", and "Von vorn". `point(who)` marks a button for the help.
+  `stuck`, or `cut` after `maxSteps`, e.g. a livelock), `pathTo` (the turns to a goal, for the scholar's help). A card
+  may have a `preview` (a few characters of what it will do now, `warn` when it does harm).
+- Screen: `web/src/advent/timeline-view.ts`, `createTimeline({ scenario, center, holding, look, onChange, blocked,
+  onBlocked })`: the shared thing in the middle (drawn by the door, redrawn only when the run changed; it sticks to the
+  top of the screen while the player scrolls), one column per person (figure, what he holds, his button, the cards
+  with the next one marked and the Python under each, shrinking with the column so three people fit on a phone). The
+  button names the next card and its preview ("Eintragen · Buch 130 → 80", red with `warn`). A waiting person sits on
+  a bench with an hourglass; his dashed "Wartet" button still answers: he shakes and says why in a bubble (`blocked`),
+  and the door hears it (`onBlocked`). `slot` sits between the people and the timeline for the door's messages and
+  buttons; below, the timeline as a list (newest line marked) or "Als Programm", and "Von vorn". `point(who)` marks a
+  button for the help; `replay(order, stepMs)` plays an order turn by turn.
 
 ## C2 Zwei Schreiber, ein Kassenbuch
 
@@ -85,14 +91,20 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   the Ratsherren Gotthard and Lambert, `lock` (they queue), `free` (they can read a stand being changed), `rw` (readers
   together, writer alone; no stale read in any order). Unit tests check all of these by trying every order.
 - Screen: `web/src/advent/ledger-view.ts` (lectern with the book and its number, wax tablets), door data
-  `web/src/advent/doors/c2-ledger.ts`.
+  `web/src/advent/doors/c2-ledger.ts`. Numbers fly from the book to a tablet when someone reads and back when he
+  writes (red when he writes over an entry he never saw); such an overwritten number stays struck through beside the
+  new one. A finished run of Arnold and Berthold gets the Kämmerer's seal: "Stimmt", "Es fehlen 30 Taler" or "20 Taler
+  zu viel". Results, "Nächste Aufgabe", the 20 orders (each plays turn by turn) and "Andere Regel wählen" sit right
+  under the people. With reduced motion nothing flies and orders play at once.
 - Steps: (1) Nachspielen: tasks 110, 80, 130, then all 20 orders grouped by result (tap one to replay it); (2) "Wer war
   es?" (a choice; wrong suspects get a scene); (3) Eine Regel finden: pick a rule, try to get the book wrong; a broken
   rule is struck through and the player picks again; the book rule ends the step; (4) Neue Lage: with the book rule the
-  second Ratsherr has to wait (the queue), then three council rules: not looking (scene only), looking anytime (break
+  second Ratsherr has to wait: when the player sends him anyway, he says the book is away and sits down, and a moment
+  later the council has had enough (the queue), then three council rules: not looking (scene only), looking anytime (break
   it: a Ratsherr reads 100 while Berthold changes it to 80), readers together / writer alone (ends the step).
 - Help level 3: the scholar makes the first step if nothing has happened yet, then marks the button of whoever goes
-  next on a way to the goal (`pathTo`); where there is no way (the right rule), he says so.
+  next on a way to the goal (`pathTo`; for the queue, at the goal, the Ratsherr who has to wait); where there is no way
+  (the right rule), he says so.
 - Choices not in the doc: in Neue Lage the scribe is Berthold (−20), so the stale 100 really promises money that is
   gone; the Ratsherren are Gotthard and Lambert (names no other door uses); "Nachsehen" in Python is
   `tafel = alt = buch` … `if buch == alt:`; the reader-writer lock is sketched as `rw.acquire_read()` etc.

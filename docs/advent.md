@@ -14,6 +14,18 @@ on Home. The calendar is German only; its Home card is translated.
 - `web/src/advent/doors/index.ts`, `DOORS`: the doors that are built. A day whose door is not built shows "wird noch
   gebaut" once its date has come.
 
+## The calendar: a binary fir
+
+The overview `#/advent` hangs the doors on a Christmas tree that is a binary tree (`web/src/advent/tree.ts`, drawn by
+`web/src/advent/tree-view.ts`): rows of 1, 2, 3, 5, 6, 7 doors from the top, door 24 alone under the star, days 1–23
+filling the rows bottom-up and left to right (1–7 on the bottom row), so the calendar grows toward the star. Every door
+has at most two children, each one row lower and at most one door to the side; the edges are drawn as fir twigs
+(brown core, needles), behind them the fir's tiers, below trunk, a wooden tub and snow. The star shines once day 24
+is open. Doors: wood (locked; dashed when open by date but not built), cream (open), lit gold with ✓ (played, like a
+candle), today's door with a glowing ring (it pulses; with reduced motion it stays still). The doors are buttons laid over the
+drawing in percent, list items in day order; the title of a playable door is in its label and tooltip (no titles on
+the tree, the doors are too small on a phone: 44 px on a Pixel 7). A unit test checks the tree's shape.
+
 ## Dates
 
 - Day d opens on December d. In November all doors are shut (Home and the calendar count down to December 1); from
@@ -205,6 +217,6 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 
 ## Tests
 
-`web/src/advent/*.test.ts` (dates, override, mapping rules, door data, the dragon's numbers, the Zeitleiste with a
+`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Zeitleiste with a
 C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order, the Warteschlange with N5/N7-like toys, C7's table and rules) and
-`e2e/advent.spec.ts` (Home card, November/December, T4, C2, S3 and C7 played to the end with `?heute=`).
+`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, C2, S3 and C7 played to the end with `?heute=`).

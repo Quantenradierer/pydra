@@ -8,11 +8,9 @@
 import type { App, Screen } from '../app.ts';
 import { daysUntilStart, openDays, type DayEntry } from '../advent/calendar.ts';
 import type { ChoiceStep, Door, PlayStep, PlayWidget, Text } from '../advent/door.ts';
+import { doorTree } from '../advent/tree-view.ts';
 import { h, svg } from '../dom.ts';
 import { BACK } from '../icons.ts';
-
-/** Where each day sits on the calendar (row by row): scattered, like on a paper calendar. */
-export const LAYOUT = [14, 3, 21, 9, 1, 17, 6, 24, 11, 19, 4, 13, 22, 8, 16, 2, 10, 23, 5, 18, 12, 7, 20, 15] as const;
 
 const LETTERS = 'ABCD';
 
@@ -73,6 +71,8 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
 
   function showCalendar(note = '') {
     const days = cal.days();
+    const now = cal.today();
+    const todayDay = now.month === 12 && now.day <= 24 ? now.day : undefined;
     const notice = h('p', { class: 'advent-notice', 'data-testid': 'advent-notice', 'aria-live': 'polite' }, note);
     const door = (e: DayEntry) => {
       const label =
@@ -81,33 +81,31 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
           : e.status === 'building'
             ? `Türchen ${e.day}, wird noch gebaut`
             : `Türchen ${e.day}: ${e.door!.title}${e.status === 'finished' ? ', schon gespielt' : ''}`;
+      const playable = e.status === 'open' || e.status === 'finished';
       return h(
-        'li',
-        {},
-        h(
-          'button',
-          {
-            type: 'button',
-            class: `advent-door ${e.status}`,
-            'data-testid': `advent-day-${e.day}`,
-            'data-status': e.status,
-            'aria-label': label,
-            onclick: () => {
-              if (e.status === 'locked') notice.textContent = `Geduld! Türchen ${e.day} öffnet sich am ${e.day}. Dezember.`;
-              else if (e.status === 'building') notice.textContent = `Hinter Türchen ${e.day} wird noch gebaut. Schau bald wieder vorbei.`;
-              else showDoor(e.day, e.door!);
-            },
+        'button',
+        {
+          type: 'button',
+          class: `advent-door ${e.status}${e.day === todayDay ? ' today' : ''}`,
+          'data-testid': `advent-day-${e.day}`,
+          'data-status': e.status,
+          'aria-label': label,
+          ...(e.day === todayDay ? { 'aria-current': 'date' } : {}),
+          title: playable ? e.door!.title : undefined,
+          onclick: () => {
+            if (e.status === 'locked') notice.textContent = `Geduld! Türchen ${e.day} öffnet sich am ${e.day}. Dezember.`;
+            else if (e.status === 'building') notice.textContent = `Hinter Türchen ${e.day} wird noch gebaut. Schau bald wieder vorbei.`;
+            else showDoor(e.day, e.door!);
           },
-          h('span', { class: 'advent-door-n' }, String(e.day)),
-          e.status === 'open' || e.status === 'finished' ? h('span', { class: 'advent-door-title' }, e.door!.title) : null,
-        ),
+        },
+        h('span', { class: 'advent-door-n' }, String(e.day)),
       );
     };
     show(
       header('Adventskalender', () => app.back(), app.t('nav.back')),
       para('Du bist der Hofgelehrte. Hinter jedem Türchen wartet ein Rätsel aus alten Zeiten, und du entscheidest, was zu tun ist.', { class: 'advent-intro' }),
       para(todayLine(app), { class: 'advent-today', 'data-testid': 'advent-today' }),
-      h('ol', { class: 'advent-grid', 'data-testid': 'advent-grid', 'aria-label': 'Die 24 Türchen' }, ...LAYOUT.map((day) => door(days[day - 1]!))),
+      doorTree((day) => door(days[day - 1]!), { starLit: days[23]!.status !== 'locked', label: 'Die 24 Türchen' }),
       notice,
     );
   }

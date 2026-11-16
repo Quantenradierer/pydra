@@ -57,6 +57,18 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   await expect(page.getByTestId('stats-advent')).toHaveText('Heute offen: Türchen 2');
   await openCalendar(page, '2026-12-02');
   await expect(page.getByTestId('advent-today')).toHaveText('Heute ist der 2. Dezember: Türchen 2 ist offen.');
+  // The doors hang on a fir: 24 alone on top under the star, 1 … 7 on the bottom row; today's door glows.
+  const y = async (day: number) => (await door(page, day).boundingBox())!.y;
+  expect(await y(24)).toBeLessThan(await y(23));
+  expect(await y(22)).toBe(await y(23));
+  expect(await y(19)).toBeLessThan(await y(14));
+  expect(await y(7)).toBe(await y(1));
+  expect(await y(8)).toBeLessThan(await y(1));
+  for (const day of [1, 7, 24]) expect((await door(page, day).boundingBox())!.width).toBeGreaterThanOrEqual(40);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(door(page, 2)).toHaveClass(/today/);
+  await expect(door(page, 2)).toHaveAttribute('aria-current', 'date');
+  await expect(door(page, 1)).not.toHaveClass(/today/);
   await expect(door(page, 3)).toHaveAttribute('data-status', 'locked');
   if (T4_DAY <= 2) await expect(door(page, T4_DAY)).toHaveAttribute('data-status', 'open');
   const other = T4_DAY === 1 ? 2 : 1;

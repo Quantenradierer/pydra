@@ -6,6 +6,7 @@ import { logoArt } from '../hydra/view.ts';
 import { GEAR, SPEECH_BUBBLE } from '../icons.ts';
 import { levelInfo, titleKey } from '../points/levels.ts';
 import { percentCorrect } from '../stats.ts';
+import { daysUntilStart, openDays } from '../advent/calendar.ts';
 
 /** Games not listed on the home screen for now (the route itself still works). */
 const HIDDEN_GAMES: readonly GameRoute[] = ['robot', 'factory'];
@@ -119,6 +120,32 @@ export function homeScreen(app: App): Screen {
     );
   };
 
+  /** The advent calendar: first in the games, with what is open today. No points: only which door is open. */
+  const adventCard = () => {
+    const today = app.services.advent.today();
+    const open = openDays(today);
+    const until = daysUntilStart(today);
+    const text =
+      open === 0
+        ? until === 1
+          ? t('home.advent.tomorrow')
+          : t('home.advent.soon', { n: until })
+        : today.month === 12 && today.day <= 24
+          ? t('home.advent.today', { n: today.day })
+          : t('home.advent.all');
+    return h(
+      'li',
+      { class: 'lesson advent-card' },
+      h(
+        'button',
+        { class: 'start', 'data-testid': 'start-advent', 'aria-describedby': 'stats-advent', onclick: () => app.navigate('advent') },
+        h('span', { class: 'lesson-title' }, t('lesson.advent.title')),
+        h('span', { class: 'lesson-description' }, t('lesson.advent.description')),
+      ),
+      h('p', { class: 'stats', id: 'stats-advent', 'data-testid': 'stats-advent' }, text),
+    );
+  };
+
   const iconButton = (label: string, icon: string, onclick: () => void, testId: string) =>
     h('button', { class: 'icon-button', 'aria-label': label, title: label, 'data-testid': testId, onclick }, svg(icon));
 
@@ -171,7 +198,7 @@ export function homeScreen(app: App): Screen {
       'section',
       { class: 'lesson-group' },
       h('h2', { id: 'home-games' }, t('home.games')),
-      h('ul', { class: 'lessons', 'aria-labelledby': 'home-games' }, ...GAME_ROUTES.filter((route) => !HIDDEN_GAMES.includes(route)).map(gameCard)),
+      h('ul', { class: 'lessons', 'aria-labelledby': 'home-games' }, adventCard(), ...GAME_ROUTES.filter((route) => !HIDDEN_GAMES.includes(route)).map(gameCard)),
     ),
   );
   return { root };

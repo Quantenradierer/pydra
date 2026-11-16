@@ -1,0 +1,376 @@
+/**
+ * T4 "Das Gold des Drachen" in the browser: the scene (Glutberg, the dragon, Hans, the sun that sinks with every try),
+ * the gold pile as a number line that turns grey where nothing is possible any more, and the three games built from
+ * them: Hans' dream (a time-lapse of 1, 2, 3 …), guessing 1 to 1000 with 10 tries, and 1 to 1,000,000 with 20.
+ * The rules are in dragon.ts.
+ */
+import { h, svg } from '../dom.ts';
+import type { PlayContext, PlayWidget } from './door.ts';
+import { guess, left, middle, newHoard, type Answer, type Hoard } from './dragon.ts';
+
+const num = (n: number) => n.toLocaleString('de-DE');
+
+type Mood = 'wait' | 'lick' | 'grin' | 'grumpy';
+
+// ------------------------------------------------------------------ the scene
+
+const SKY_DAY = [143, 208, 255];
+const SKY_DUSK = [240, 150, 90];
+const SKY_NIGHT = [40, 36, 70];
+
+const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * t)).join(',')})`;
+
+/** Sky colour when `t` (0 = noon, 1 = sunset) of the day has gone. */
+function skyAt(t: number): string {
+  return t < 0.7 ? mix(SKY_DAY, SKY_DUSK, t / 0.7) : mix(SKY_DUSK, SKY_NIGHT, (t - 0.7) / 0.3);
+}
+
+const SCENE = `<svg class="dragon-scene-art" viewBox="0 0 360 170" role="img" aria-hidden="true">
+  <rect class="dragon-sky" x="0" y="0" width="360" height="170"/>
+  <circle class="dragon-sun" r="15" cx="230" cy="30"/>
+  <path class="dragon-hill-far" d="M0 128 Q 90 108 180 122 T 360 116 V170 H0Z"/>
+  <path class="dragon-mountain" d="M0 170 V52 L28 30 L44 40 L62 20 L84 44 L104 60 L140 128 L150 170Z"/>
+  <path class="dragon-glow" d="M58 26 Q62 14 66 24" />
+  <path class="dragon-cave" d="M40 170 V140 Q40 112 64 112 Q88 112 88 140 V170Z"/>
+  <path class="dragon-ground" d="M0 140 Q 120 130 240 138 T 360 134 V170 H0Z"/>
+  <g class="dragon-beast" transform="translate(70 70)">
+    <path class="dragon-tail" d="M18 66 Q -20 76 -24 52 Q -26 40 -14 42" />
+    <path class="dragon-wing" d="M36 34 L58 -6 L66 18 L82 4 L80 34Z"/>
+    <ellipse class="dragon-body" cx="44" cy="54" rx="34" ry="20"/>
+    <ellipse class="dragon-belly" cx="48" cy="60" rx="22" ry="11"/>
+    <path class="dragon-leg" d="M26 66 v10 h8 v-8 M58 66 v10 h8 v-8"/>
+    <path class="dragon-neck" d="M66 46 Q 82 30 86 16 L96 20 Q 92 40 76 56Z"/>
+    <g class="dragon-head" transform="translate(88 10)">
+      <path class="dragon-horn" d="M2 -2 L-2 -14 L8 -4Z"/>
+      <path class="dragon-skull" d="M-6 0 Q 0 -10 14 -6 L32 2 Q 34 8 28 10 L4 14 Q -6 12 -6 0Z"/>
+      <circle class="dragon-eye" cx="8" cy="-1" r="2.4"/>
+      <circle class="dragon-nostril" cx="27" cy="3" r="1.1"/>
+      <path class="dragon-mouth dragon-mouth-wait" d="M14 10 L28 8"/>
+      <path class="dragon-mouth dragon-mouth-grin" d="M10 8 Q 20 15 30 7"/>
+      <path class="dragon-mouth dragon-mouth-grumpy" d="M12 11 Q 20 6 28 10"/>
+      <path class="dragon-tongue" d="M24 9 Q 30 18 36 12"/>
+    </g>
+  </g>
+  <g class="dragon-hans" transform="translate(236 104)">
+    <circle class="dragon-hans-head" cx="0" cy="0" r="5"/>
+    <path class="dragon-hans-hat" d="M-6 -3 L0 -11 L6 -3Z"/>
+    <path class="dragon-hans-body" d="M0 5 V22 M0 10 L-7 17 M0 10 L7 15 M0 22 L-5 33 M0 22 L5 33"/>
+  </g>
+</svg>`;
+
+export interface DragonScene {
+  root: HTMLElement;
+  /** Places the sun: `used` of `tries` gone. */
+  setSun(used: number, tries: number): void;
+  setMood(mood: Mood): void;
+  /** What the dragon says (a speech line under the picture). */
+  say(text: string): void;
+}
+
+export function createDragonScene(): DragonScene {
+  const art = svg(SCENE);
+  const speech = h('p', { class: 'dragon-say', 'data-testid': 'dragon-say', 'aria-live': 'polite' });
+  const root = h('div', { class: 'dragon-scene', 'data-testid': 'dragon-scene' }, art, speech);
+  const sky = art.querySelector<SVGRectElement>('.dragon-sky')!;
+  const sun = art.querySelector<SVGCircleElement>('.dragon-sun')!;
+  return {
+    root,
+    setSun(used, tries) {
+      const t = Math.min(1, used / tries);
+      sun.setAttribute('cx', String(230 + 100 * t));
+      sun.setAttribute('cy', String(30 + 104 * t ** 1.2));
+      sky.style.fill = skyAt(t);
+      root.dataset.sun = String(tries - used);
+    },
+    setMood(mood) {
+      root.dataset.mood = mood;
+    },
+    say(text) {
+      speech.textContent = text;
+      speech.hidden = text === '';
+    },
+  };
+}
+
+// ------------------------------------------------------------------ the pile
+
+export interface Pile {
+  root: HTMLElement;
+  /** Shows what is still possible; the view zooms so the golden part stays big enough to tap. */
+  show(h: Hoard): void;
+  /** Marks a number (the help's "here", or the number about to be guessed); undefined hides it. */
+  mark(kind: 'help' | 'pick', value: number | undefined): void;
+}
+
+/** The part of the pile in view: the whole pile while gold is a third of it or more, else gold with room around it. */
+export function viewWindow(lo: number, hi: number, max: number): [number, number] {
+  const width = hi - lo + 1;
+  if (width * 3 >= max) return [1, max];
+  return [Math.max(1, lo - width), Math.min(max, hi + width)];
+}
+
+export function createPile(onPick?: (value: number) => void): Pile {
+  const grey = h('div', { class: 'pile-grey' });
+  const gold = h('div', { class: 'pile-gold', 'data-testid': 'dragon-gold' });
+  const helpMark = h('div', { class: 'pile-mark pile-mark-help', 'data-testid': 'dragon-help-mark', hidden: true });
+  const pickMark = h('div', { class: 'pile-mark pile-mark-pick', hidden: true });
+  const bar = h('div', { class: 'pile-bar' }, grey, gold, helpMark, pickMark);
+  const from = h('span', { class: 'pile-end' });
+  const to = h('span', { class: 'pile-end' });
+  const zoom = h('span', { class: 'pile-zoom' });
+  const root = h('div', { class: 'dragon-pile', 'data-testid': 'dragon-pile' }, bar, h('div', { class: 'pile-scale' }, from, zoom, to));
+  let win: [number, number] = [1, 1000];
+  let state: Hoard | undefined;
+  const pct = (v: number) => `${(100 * (v - win[0])) / (win[1] - win[0] + 1)}%`;
+  const marks = { help: undefined as number | undefined, pick: undefined as number | undefined };
+  const place = (el: HTMLElement, v: number | undefined) => {
+    el.hidden = v === undefined || v < win[0] || v > win[1];
+    if (v !== undefined) {
+      el.style.left = `calc(${pct(v)} + ${50 / (win[1] - win[0] + 1)}%)`;
+      el.dataset.value = String(v);
+    }
+  };
+  if (onPick) {
+    bar.classList.add('pickable');
+    bar.addEventListener('click', (e) => {
+      const r = bar.getBoundingClientRect();
+      const x = Math.min(0.9999, Math.max(0, (e.clientX - r.left) / r.width));
+      onPick(win[0] + Math.floor(x * (win[1] - win[0] + 1)));
+    });
+  }
+  return {
+    root,
+    show(hd) {
+      state = hd;
+      win = viewWindow(hd.lo, hd.hi, hd.max);
+      gold.style.left = pct(hd.lo);
+      gold.style.width = `${(100 * left(hd)) / (win[1] - win[0] + 1)}%`;
+      gold.hidden = left(hd) <= 0;
+      from.textContent = num(win[0]);
+      to.textContent = num(win[1]);
+      const zoomed = win[0] !== 1 || win[1] !== hd.max;
+      zoom.textContent = zoomed ? `Nur ein Ausschnitt: Der ganze Haufen geht von 1 bis ${num(hd.max)}.` : '';
+      root.classList.toggle('zoomed', zoomed);
+      place(helpMark, marks.help);
+      place(pickMark, marks.pick);
+    },
+    mark(kind, value) {
+      marks[kind] = value;
+      if (state) place(kind === 'help' ? helpMark : pickMark, value);
+    },
+  };
+}
+
+// ------------------------------------------------------------------ the counter
+
+/** "Noch möglich: 1.000" with the trail of earlier counts (1.000 → 500 → 250 …). */
+function createCounter() {
+  const big = h('strong', { class: 'dragon-left-n' });
+  const range = h('span', { class: 'dragon-left-range' });
+  const trail = h('p', { class: 'dragon-trail', 'data-testid': 'dragon-trail' });
+  const root = h('div', { class: 'dragon-left', 'data-testid': 'dragon-left' }, h('p', {}, 'Noch möglich: ', big, ' ', range), trail);
+  return {
+    root,
+    show(hd: Hoard) {
+      big.textContent = num(left(hd));
+      range.textContent = left(hd) > 1 ? `(${num(hd.lo)} bis ${num(hd.hi)})` : `(nur noch die ${num(hd.lo)})`;
+      root.dataset.lo = String(hd.lo);
+      root.dataset.hi = String(hd.hi);
+      root.dataset.left = String(left(hd));
+      trail.textContent = [hd.max, ...hd.guesses.map((g) => g.left)].map(num).join(' → ');
+    },
+  };
+}
+
+const ANSWER_WORD: Record<Answer, string> = { mehr: 'Mehr.', weniger: 'Weniger.', richtig: 'Richtig.' };
+
+/** The guesses so far, newest last: "500 · mehr". */
+function createLog() {
+  const root = h('ol', { class: 'dragon-log', 'data-testid': 'dragon-log', 'aria-label': 'Deine Versuche' });
+  return {
+    root,
+    show(hd: Hoard) {
+      root.replaceChildren(
+        ...hd.guesses.map((g, i) => h('li', { class: `dragon-log-${g.answer}${g.wasted ? ' wasted' : ''}`, title: `Versuch ${i + 1}` }, h('span', {}, num(g.value)), ' ', h('small', {}, g.answer))),
+      );
+    },
+  };
+}
+
+const reduced = (ctx: PlayContext) => ctx.reducedMotion;
+
+// ------------------------------------------------------------------ Hans' dream
+
+/** Schritt 1: Hans rät 1, 2, 3 … in a time-lapse; the sun sets with 990 numbers still possible. */
+export function hansDream(ctx: PlayContext): PlayWidget {
+  const scene = createDragonScene();
+  const pile = createPile();
+  const counter = createCounter();
+  const log = createLog();
+  const after = h('div', { class: 'dragon-after', 'data-testid': 'dragon-after', hidden: true });
+  const root = h('div', { class: 'dragon-game' }, scene.root, counter.root, pile.root, log.root, after);
+  let hd = newHoard(1000, 10);
+  const paint = () => {
+    scene.setSun(hd.guesses.length, hd.tries);
+    pile.show(hd);
+    counter.show(hd);
+    log.show(hd);
+  };
+  scene.setMood('wait');
+  scene.say('Hans fängt bei 1 an.');
+  paint();
+  const finish = () => {
+    scene.setMood('lick');
+    scene.say('Die Sonne ist untergegangen. Der Drache leckt sich die Lippen.');
+    after.hidden = false;
+    after.replaceChildren(
+      h('p', {}, `Zehn Versuche, und noch ${num(left(hd))} Zahlen sind möglich.`),
+      h('p', {}, 'Da schreckt Hans hoch. Alles nur ein Traum! Die Sonne steht noch hoch, und der Drache wartet auf den ersten Versuch. Diesmal rätst du für ihn.'),
+    );
+    ctx.done();
+  };
+  const step = () => {
+    const v = hd.guesses.length + 1;
+    hd = guess(hd, v);
+    scene.say(`${v}? „${ANSWER_WORD[hd.guesses.at(-1)!.answer]}“`);
+    paint();
+  };
+  let timer: ReturnType<typeof setInterval> | undefined;
+  if (reduced(ctx)) {
+    while (hd.state === 'playing') step();
+    finish();
+  } else {
+    timer = setInterval(() => {
+      step();
+      if (hd.state !== 'playing') {
+        clearInterval(timer);
+        timer = undefined;
+        setTimeout(finish, 500);
+      }
+    }, 450);
+  }
+  return { root, dispose: () => timer !== undefined && clearInterval(timer) };
+}
+
+// ------------------------------------------------------------------ guessing
+
+export interface GuessOptions {
+  max: number;
+  tries: number;
+  /** What the dragon says at the start. */
+  intro: string;
+  /** Paragraphs shown after a win (the game then calls done()). */
+  won(hd: Hoard): string[];
+  /** The dragon's line when the sun has set. */
+  lost(hd: Hoard): string;
+}
+
+/**
+ * Schritt 2 and 3: the player guesses (types a number, or taps the pile and confirms); the dragon answers so that as
+ * much as possible is left. Help level 3 marks the middle of the golden part (and keeps marking it after each answer).
+ * When the sun has set the player may start again.
+ */
+export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
+  const scene = createDragonScene();
+  const counter = createCounter();
+  const log = createLog();
+  const input = h('input', {
+    type: 'number',
+    inputmode: 'numeric',
+    min: 1,
+    max: o.max,
+    step: 1,
+    class: 'dragon-input',
+    'data-testid': 'dragon-input',
+    'aria-label': `Deine Zahl, 1 bis ${num(o.max)}`,
+    placeholder: `1 bis ${num(o.max)}`,
+  });
+  const pile = createPile((v) => {
+    input.value = String(v);
+    pile.mark('pick', v);
+  });
+  const sun = h('p', { class: 'dragon-sun-left', 'data-testid': 'dragon-tries' });
+  const problem = h('p', { class: 'dragon-problem', role: 'alert' });
+  const go = h('button', { type: 'button', class: 'primary', 'data-testid': 'dragon-guess' }, 'Raten');
+  const form = h('form', { class: 'dragon-form' }, input, go);
+  const again = h('button', { type: 'button', class: 'primary', 'data-testid': 'dragon-again', hidden: true }, 'Noch einmal, die Sonne geht wieder auf');
+  const after = h('div', { class: 'dragon-after', 'data-testid': 'dragon-after', hidden: true });
+  const root = h('div', { class: 'dragon-game' }, scene.root, sun, counter.root, pile.root, form, problem, log.root, after, again);
+  let hd = newHoard(o.max, o.tries);
+  let helpLevel = 0;
+
+  const paint = () => {
+    scene.setSun(hd.guesses.length, hd.tries);
+    pile.show(hd);
+    counter.show(hd);
+    log.show(hd);
+    const n = hd.tries - hd.guesses.length;
+    sun.textContent = hd.state === 'playing' ? (n === 1 ? 'Die Sonne reicht noch für einen Versuch.' : `Die Sonne reicht noch für ${n} Versuche.`) : '';
+    pile.mark('help', helpLevel >= 3 && hd.state === 'playing' ? middle(hd) : undefined);
+    form.hidden = hd.state !== 'playing';
+  };
+
+  const start = () => {
+    hd = newHoard(o.max, o.tries);
+    scene.setMood('wait');
+    scene.say(o.intro);
+    after.hidden = true;
+    again.hidden = true;
+    problem.textContent = '';
+    input.value = '';
+    pile.mark('pick', undefined);
+    paint();
+  };
+
+  const submit = (e?: Event) => {
+    e?.preventDefault();
+    if (hd.state !== 'playing') return;
+    const v = Number(input.value);
+    if (input.value.trim() === '' || !Number.isInteger(v) || v < 1 || v > o.max) {
+      problem.textContent = `Der Drache will eine ganze Zahl von 1 bis ${num(o.max)} hören.`;
+      return;
+    }
+    problem.textContent = '';
+    hd = guess(hd, v);
+    const g = hd.guesses.at(-1)!;
+    input.value = '';
+    pile.mark('pick', undefined);
+    if (hd.state === 'won') {
+      scene.setMood('grumpy');
+      scene.say(`${num(v)}? „Richtig“, knurrt Glutzahn.`);
+      after.hidden = false;
+      after.replaceChildren(...o.won(hd).map((p) => h('p', {}, p)));
+      paint();
+      ctx.done();
+      return;
+    }
+    const word = ANSWER_WORD[g.answer];
+    if (hd.state === 'lost') {
+      scene.setMood('grin');
+      scene.say(`${num(v)}? „${word}“ Die Sonne ist untergegangen.`);
+      after.hidden = false;
+      after.replaceChildren(h('p', {}, `Noch ${num(left(hd))} Zahlen waren möglich.`), h('p', {}, o.lost(hd)));
+      again.hidden = false;
+    } else {
+      scene.setMood(left(hd) * 4 <= o.max ? 'grumpy' : 'wait');
+      scene.say(g.wasted ? `${num(v)}? „${word} Das habe ich dir doch schon gesagt.“` : `${num(v)}? „${word}“`);
+    }
+    paint();
+    (hd.state === 'lost' ? again : input).focus({ preventScroll: true });
+  };
+
+  form.addEventListener('submit', submit);
+  go.addEventListener('click', submit);
+  again.addEventListener('click', () => {
+    start();
+    input.focus({ preventScroll: true });
+  });
+  start();
+  return {
+    root,
+    showHelp(level) {
+      helpLevel = Math.max(helpLevel, level);
+      paint();
+    },
+  };
+}

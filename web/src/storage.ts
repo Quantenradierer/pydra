@@ -8,8 +8,8 @@ import { parseCounters, parseQuestionStats, type Counters, type QuestionStats } 
 /** The subset of the Web Storage API used here; localStorage in the app. */
 export type KeyValue = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** Where each hydra game keeps its progress. */
-export const GAME_DATA_KEYS = ['game', 'hunt', 'order', 'predict', 'robot', 'factory', 'elevator'] as const;
+/** Where each hydra game keeps its progress (and the advent calendar its finished doors). */
+export const GAME_DATA_KEYS = ['game', 'hunt', 'order', 'predict', 'robot', 'factory', 'elevator', 'advent'] as const;
 export type GameDataKey = (typeof GAME_DATA_KEYS)[number];
 
 /** All keys live in one versioned namespace. */

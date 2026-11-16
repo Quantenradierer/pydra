@@ -1,5 +1,6 @@
 import { registerSW } from 'virtual:pwa-register';
-import { App, GAME_ROUTES } from './app.ts';
+import { App, PLAY_ROUTES } from './app.ts';
+import { AdventCalendar, todayFrom } from './advent/calendar.ts';
 import { CONTENT } from './content/lessons.ts';
 import { DailyChallenge } from './daily/challenge.ts';
 import { FeedbackQueue } from './feedback/queue.ts';
@@ -21,6 +22,7 @@ import './robot/art/robot-art.css';
 import './robot-work.css';
 import './factory.css';
 import './elevator.css';
+import './advent.css';
 
 const storage = new AppStorage(localStorage, CONTENT);
 
@@ -53,12 +55,14 @@ const robot = new RobotGame(storage, undefined, onPoints);
 const factory = new FactoryGame(storage, onPoints);
 const elevator = new ElevatorGame(storage, onPoints);
 games = { game, hunt, order, predict, robot, factory, elevator };
+// "Today" for the advent calendar: `?heute=2026-12-05` (or VITE_ADVENT_TODAY) overrides the clock for dev and tests.
+const advent = new AdventCalendar(storage, todayFrom(location.search, import.meta.env.VITE_ADVENT_TODAY as string | undefined, () => new Date()));
 const feedback = new FeedbackQueue(storage);
 const install = new InstallPrompt(window);
 
 // A new version reloads the app at once, or when the running quiz or a hydra game is left.
 const updates = new UpdateManager(
-  () => trainer.isRunning() || location.hash === '#/daily' || GAME_ROUTES.some((route) => location.hash === `#/${route}`),
+  () => trainer.isRunning() || location.hash === '#/daily' || PLAY_ROUTES.some((route) => location.hash === `#/${route}`),
   () => void updateSW(true),
 );
 const updateSW = registerSW({
@@ -69,7 +73,7 @@ const updateSW = registerSW({
   },
 });
 
-new App(document.getElementById('app')!, { storage, trainer, daily, game, hunt, order, predict, robot, factory, elevator, points, feedback, install, updates }).start();
+new App(document.getElementById('app')!, { storage, trainer, daily, game, hunt, order, predict, robot, factory, elevator, advent, points, feedback, install, updates }).start();
 
 // Deliver feedback written while offline.
 const flushFeedback = () => void feedback.flush();

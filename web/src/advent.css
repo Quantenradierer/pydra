@@ -1,0 +1,613 @@
+/*
+ * The advent calendar (views/advent.ts): the grid of 24 doors, the shared door frame (phases, story, choices, scenes,
+ * the help box, the Auflösung), and T4's scene and gold pile (advent/dragon-view.ts).
+ */
+:root {
+  --advent-wood: #7a3b22;
+  --advent-wood-dark: #5a2a17;
+  --advent-door-text: #fff3d6;
+  --advent-open: #b8862b;
+  --advent-open-bg: #fff4d8;
+  --advent-finished-bg: #eef6ea;
+  --advent-finished: #2f6b3a;
+  --advent-scene-bg: #fbf6ea;
+  --advent-scene-border: #e2d5b5;
+  --advent-gold: #e8b632;
+  --advent-gold-dark: #b8860b;
+  --advent-grey: #c9ccd1;
+  --advent-grey-dark: #a3a8b0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --advent-wood: #6a321c;
+    --advent-wood-dark: #4a2213;
+    --advent-open-bg: #3a2e14;
+    --advent-open: #e8b632;
+    --advent-finished-bg: #17301d;
+    --advent-finished: #8fd69c;
+    --advent-scene-bg: #221d14;
+    --advent-scene-border: #4a3f28;
+    --advent-grey: #4a505a;
+    --advent-grey-dark: #3a3f47;
+  }
+}
+
+/* Several boxes here set `display`; `hidden` must still hide them. */
+.advent [hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------ calendar */
+
+.advent-intro {
+  color: var(--muted);
+}
+
+.advent-today {
+  font-weight: 600;
+}
+
+.advent-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0.6rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  border-radius: var(--radius);
+  background: repeating-linear-gradient(135deg, #1f4d2c 0 14px, #245734 14px 28px);
+}
+
+.advent-door {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  border: 2px solid var(--advent-wood-dark);
+  border-radius: 0.5rem;
+  background: linear-gradient(160deg, var(--advent-wood), var(--advent-wood-dark));
+  color: var(--advent-door-text);
+  text-align: center;
+}
+
+.advent-door-n {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.advent-door-title {
+  font-size: 0.62rem;
+  line-height: 1.15;
+}
+
+.advent-door.locked,
+.advent-door.building {
+  opacity: 0.82;
+}
+
+/* Open by date, but the door is not built yet. */
+.advent-door.building {
+  border-style: dashed;
+  border-color: #d9b26a;
+}
+
+.advent-door.open {
+  background: var(--advent-open-bg);
+  border-color: var(--advent-open);
+  color: var(--fg);
+  box-shadow: 0 0 0 3px rgba(232, 182, 50, 0.45);
+}
+
+.advent-door.finished {
+  background: var(--advent-finished-bg);
+  border-color: var(--advent-finished);
+  color: var(--fg);
+}
+
+.advent-door.finished .advent-door-n::after {
+  content: ' ✓';
+  color: var(--advent-finished);
+  font-size: 0.9rem;
+}
+
+.advent-notice:empty {
+  display: none;
+}
+
+.advent-notice {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.advent-card .lesson-title::before {
+  content: '';
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.45rem;
+  border-radius: 0.15rem;
+  background: var(--advent-wood);
+  vertical-align: 0.05rem;
+}
+
+/* ------------------------------------------------------------ door frame */
+
+.advent-door-heading {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.advent-door-heading small {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.advent-phases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+}
+
+.advent-phases li {
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.advent-phases li.done {
+  border-color: transparent;
+  background: var(--code-bg);
+}
+
+.advent-phases li.current {
+  border-color: var(--advent-open);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.advent-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.advent-body h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.advent-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.advent-choices .choice.picked {
+  border-color: var(--advent-open);
+  background: var(--advent-open-bg);
+}
+
+.advent-choices .choice.tried {
+  opacity: 0.7;
+  text-decoration: line-through;
+}
+
+.advent-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  background: var(--advent-scene-bg);
+  border: 1px solid var(--advent-scene-border);
+}
+
+.advent-again {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.advent-helpbox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.advent-help {
+  align-self: flex-start;
+}
+
+.advent-hints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.advent-hints p {
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--advent-open);
+  background: var(--surface);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.advent-hints p::before {
+  content: 'Der Hofgelehrte: ';
+  font-weight: 600;
+}
+
+.advent-resolution {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--advent-finished);
+  background: var(--advent-finished-bg);
+}
+
+/* ------------------------------------------------------------ T4: the dragon */
+
+.dragon-game {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.dragon-scene {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--advent-scene-border);
+  background: var(--advent-scene-bg);
+}
+
+.dragon-scene-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dragon-sky {
+  fill: rgb(143, 208, 255);
+  transition: fill 0.6s;
+}
+
+.dragon-sun {
+  fill: #ffd34d;
+  stroke: #ffb02e;
+  stroke-width: 3;
+  transition:
+    cx 0.6s,
+    cy 0.6s;
+}
+
+.dragon-hill-far {
+  fill: #7d9c5e;
+}
+
+.dragon-ground {
+  fill: #5f7d42;
+}
+
+.dragon-mountain {
+  fill: #6b5a50;
+}
+
+.dragon-glow {
+  fill: none;
+  stroke: #ff8a3d;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.dragon-cave {
+  fill: #2c211b;
+}
+
+.dragon-body,
+.dragon-neck,
+.dragon-skull,
+.dragon-tail {
+  fill: #b8402f;
+  stroke: #6e1f15;
+  stroke-width: 1.5;
+}
+
+.dragon-tail {
+  fill: none;
+  stroke: #b8402f;
+  stroke-width: 7;
+  stroke-linecap: round;
+  transform-origin: 18px 66px;
+  animation: dragon-tail 1.4s ease-in-out infinite;
+}
+
+@keyframes dragon-tail {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+.dragon-belly {
+  fill: #e8b04a;
+}
+
+.dragon-wing {
+  fill: #8e2c20;
+  stroke: #6e1f15;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.dragon-leg {
+  fill: none;
+  stroke: #6e1f15;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.dragon-horn {
+  fill: #f1e3c0;
+}
+
+.dragon-eye {
+  fill: #ffd400;
+  stroke: #3a0f08;
+  stroke-width: 1;
+}
+
+.dragon-nostril {
+  fill: #3a0f08;
+}
+
+.dragon-mouth {
+  fill: none;
+  stroke: #3a0f08;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  display: none;
+}
+
+.dragon-tongue {
+  fill: none;
+  stroke: #e0607a;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  display: none;
+}
+
+.dragon-scene[data-mood='wait'] .dragon-mouth-wait,
+.dragon-scene[data-mood='lick'] .dragon-mouth-wait,
+.dragon-scene[data-mood='lick'] .dragon-tongue,
+.dragon-scene[data-mood='grin'] .dragon-mouth-grin,
+.dragon-scene[data-mood='grumpy'] .dragon-mouth-grumpy {
+  display: inline;
+}
+
+.dragon-hans-head {
+  fill: #f1c7a1;
+  stroke: #5a3a22;
+}
+
+.dragon-hans-hat {
+  fill: #7a5a2b;
+}
+
+.dragon-hans-body {
+  fill: none;
+  stroke: #3e4652;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.dragon-say {
+  padding: 0.5rem 0.8rem;
+  font-style: italic;
+  color: var(--fg);
+}
+
+.dragon-sun-left {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dragon-sun-left:empty {
+  display: none;
+}
+
+.dragon-left p {
+  font-size: 1.05rem;
+}
+
+.dragon-left-n {
+  font-size: 1.6rem;
+  color: var(--advent-gold-dark);
+}
+
+.dragon-left-range {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dragon-trail {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.dragon-pile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.pile-bar {
+  position: relative;
+  height: 3.2rem;
+  border-radius: 1.6rem 1.6rem 0.4rem 0.4rem;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+.pile-bar.pickable {
+  cursor: crosshair;
+}
+
+.pile-grey,
+.pile-gold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.pile-grey {
+  left: 0;
+  right: 0;
+  background:
+    radial-gradient(circle at 50% 40%, var(--advent-grey) 0 38%, var(--advent-grey-dark) 40% 46%, transparent 48%) 0 0 / 14px 12px,
+    var(--advent-grey);
+}
+
+.pile-gold {
+  min-width: 4px;
+  background:
+    radial-gradient(circle at 50% 40%, #ffe27a 0 38%, var(--advent-gold-dark) 40% 46%, transparent 48%) 0 0 / 14px 12px,
+    var(--advent-gold);
+  box-shadow: 0 0 10px rgba(232, 182, 50, 0.8);
+  transition:
+    left 0.6s ease,
+    width 0.6s ease;
+}
+
+.pile-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  transition: left 0.6s ease;
+}
+
+.pile-mark-help {
+  background: #1f6fbf;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.pile-mark-pick {
+  background: #3a0f08;
+}
+
+.pile-scale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.pile-zoom {
+  order: 3;
+  flex-basis: 100%;
+  text-align: center;
+  font-style: italic;
+}
+
+.dragon-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.dragon-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.dragon-problem:empty {
+  display: none;
+}
+
+.dragon-problem {
+  color: var(--red);
+}
+
+.dragon-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.dragon-log li {
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: var(--code-bg);
+}
+
+.dragon-log li.wasted {
+  text-decoration: line-through;
+}
+
+.dragon-log li.dragon-log-richtig {
+  background: var(--advent-gold);
+  color: #2a1d00;
+  font-weight: 600;
+}
+
+.dragon-log small {
+  color: var(--muted);
+}
+
+.dragon-after {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  background: var(--advent-scene-bg);
+  border: 1px solid var(--advent-scene-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dragon-tail {
+    animation: none;
+  }
+  .dragon-sky,
+  .dragon-sun,
+  .pile-gold,
+  .pile-mark {
+    transition: none;
+  }
+}

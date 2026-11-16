@@ -298,6 +298,24 @@
   height: auto;
 }
 
+/* On a phone the picture loses the top of the sky (the SVG slices from the bottom), so the pile and the input fit too. */
+@media (max-width: 34rem) {
+  .dragon-scene-art {
+    aspect-ratio: 360 / 138;
+  }
+}
+
+/* The sun's way down: one faint mark per try still ahead of it. */
+.dragon-sun-path circle {
+  fill: #fff6c8;
+  opacity: 0.75;
+  transition: opacity 0.5s;
+}
+
+.dragon-sun-path circle.gone {
+  opacity: 0;
+}
+
 .dragon-sky {
   fill: rgb(143, 208, 255);
   transition: fill 0.6s;
@@ -308,8 +326,8 @@
   stroke: #ffb02e;
   stroke-width: 3;
   transition:
-    cx 0.6s,
-    cy 0.6s;
+    cx 0.9s ease-in-out,
+    cy 0.9s ease-in-out;
 }
 
 .dragon-hill-far {
@@ -411,12 +429,159 @@
   display: none;
 }
 
+.dragon-lid {
+  fill: #b8402f;
+  stroke: #6e1f15;
+  stroke-width: 0.8;
+  display: none;
+}
+
+.dragon-brow {
+  fill: none;
+  stroke: #3a0f08;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  display: none;
+}
+
 .dragon-scene[data-mood='wait'] .dragon-mouth-wait,
 .dragon-scene[data-mood='lick'] .dragon-mouth-wait,
 .dragon-scene[data-mood='lick'] .dragon-tongue,
 .dragon-scene[data-mood='grin'] .dragon-mouth-grin,
-.dragon-scene[data-mood='grumpy'] .dragon-mouth-grumpy {
+.dragon-scene[data-mood='grumpy'] .dragon-mouth-grumpy,
+.dragon-scene[data-mood='sly'] .dragon-mouth-sly,
+.dragon-scene[data-mood='sly'] .dragon-lid,
+.dragon-scene[data-mood='sly'] .dragon-brow,
+.dragon-scene[data-mood='grumpy'] .dragon-lid {
   display: inline;
+}
+
+/* Reactions to an answer (data-react, restarted per answer). */
+.dragon-tail-flick,
+.dragon-head-move,
+.dragon-hans-react {
+  transform-box: view-box;
+}
+
+.dragon-tail-flick {
+  transform-origin: 18px 66px;
+}
+
+.dragon-head-move {
+  transform-origin: 0 6px;
+}
+
+.dragon-hans-step {
+  transition: transform 0.8s ease-out;
+}
+
+/* He had to dodge: a quick swish of the tail and a sly tilt of the head. */
+.dragon-scene[data-react='good'] .dragon-tail-flick {
+  animation: dragon-flick 0.6s ease-out;
+}
+
+.dragon-scene[data-react='good'] .dragon-head-move {
+  animation: dragon-tilt 0.9s ease-in-out;
+}
+
+/* A gift: he lashes his tail and licks his lips. */
+.dragon-scene[data-react='bad'] .dragon-tail-flick {
+  animation: dragon-flick 0.35s ease-in-out 2;
+}
+
+.dragon-scene[data-react='bad'] .dragon-tongue {
+  display: inline;
+  opacity: 0;
+  animation: dragon-lick 0.8s ease-in-out;
+}
+
+/* On grey: he shakes his head ("Das habe ich dir doch schon gesagt"). */
+.dragon-scene[data-react='wasted'] .dragon-head-move {
+  animation: dragon-shake 0.5s ease-in-out;
+}
+
+/* Hans hops when the gold halves, flinches when the dragon gets off lightly. */
+.dragon-scene[data-react='good'] .dragon-hans-react {
+  animation: dragon-hop 0.5s ease-out;
+}
+
+.dragon-scene[data-react='bad'] .dragon-hans-react,
+.dragon-scene[data-react='wasted'] .dragon-hans-react {
+  animation: dragon-flinch 0.5s ease-out;
+}
+
+@keyframes dragon-flick {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(-32deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes dragon-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30%,
+  70% {
+    transform: rotate(-9deg);
+  }
+}
+
+@keyframes dragon-shake {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+  75% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes dragon-lick {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+}
+
+@keyframes dragon-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes dragon-flinch {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(5px, 1px) rotate(10deg);
+  }
+  55% {
+    transform: translate(3px, 1px) rotate(6deg);
+  }
 }
 
 .dragon-hans-head {
@@ -441,26 +606,25 @@
   color: var(--fg);
 }
 
-.dragon-sun-left {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.dragon-sun-left:empty {
-  display: none;
-}
-
 .dragon-left p {
-  font-size: 1.05rem;
+  font-size: 1rem;
+  line-height: 1.3;
 }
 
 .dragon-left-n {
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   color: var(--advent-gold-dark);
 }
 
 .dragon-left-range {
   color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dragon-tries {
+  margin-left: 0.5rem;
+  color: #c0532b;
+  font-weight: 600;
   font-size: 0.9rem;
 }
 
@@ -478,10 +642,23 @@
 
 .pile-bar {
   position: relative;
-  height: 3.2rem;
-  border-radius: 1.6rem 1.6rem 0.4rem 0.4rem;
-  overflow: hidden;
+  height: 3.8rem;
   touch-action: manipulation;
+}
+
+@media (min-width: 34rem) {
+  .pile-bar {
+    height: 4.6rem;
+  }
+}
+
+/* A mound of coins: higher in the middle, stacked coins seen from the side, a little shadow at the foot. */
+.pile-heap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: ellipse(62% 100% at 50% 100%);
+  box-shadow: inset 0 -6px 8px -4px rgb(0 0 0 / 0.35);
 }
 
 .pile-bar.pickable {
@@ -499,15 +676,18 @@
   left: 0;
   right: 0;
   background:
-    radial-gradient(circle at 50% 40%, var(--advent-grey) 0 38%, var(--advent-grey-dark) 40% 46%, transparent 48%) 0 0 / 14px 12px,
-    var(--advent-grey);
+    radial-gradient(ellipse 46% 34% at 50% 50%, var(--advent-grey) 0 55%, var(--advent-grey-dark) 62% 82%, transparent 88%) 0 0 / 20px 11px,
+    radial-gradient(ellipse 46% 34% at 50% 50%, var(--advent-grey) 0 55%, var(--advent-grey-dark) 62% 82%, transparent 88%) 10px 5.5px / 20px 11px,
+    var(--advent-grey-dark);
 }
 
 .pile-gold {
   min-width: 4px;
+  overflow: hidden;
   background:
-    radial-gradient(circle at 50% 40%, #ffe27a 0 38%, var(--advent-gold-dark) 40% 46%, transparent 48%) 0 0 / 14px 12px,
-    var(--advent-gold);
+    radial-gradient(ellipse 46% 34% at 50% 50%, #fff0a0 0 30%, #f2c443 50%, var(--advent-gold-dark) 66% 82%, transparent 88%) 0 0 / 20px 11px,
+    radial-gradient(ellipse 46% 34% at 50% 50%, #fff0a0 0 30%, #f2c443 50%, var(--advent-gold-dark) 66% 82%, transparent 88%) 10px 5.5px / 20px 11px,
+    linear-gradient(#f5cf55, #b8860b);
   box-shadow: 0 0 10px rgba(232, 182, 50, 0.8);
   transition:
     left 0.6s ease,
@@ -550,7 +730,29 @@
 
 .dragon-form {
   display: flex;
+  flex-direction: row;
   gap: 0.5rem;
+}
+
+/* A glint runs over the gold now and then. */
+.pile-gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 0.55) 50%, transparent 60%) no-repeat;
+  background-size: 60% 100%;
+  background-position: -150% 0;
+  animation: pile-glint 5s ease-in-out infinite 1s;
+}
+
+@keyframes pile-glint {
+  0%,
+  70% {
+    background-position: -150% 0;
+  }
+  100% {
+    background-position: 250% 0;
+  }
 }
 
 .dragon-input {
@@ -674,11 +876,6 @@
 .dragon-pile.instant .pile-gold,
 .dragon-pile.instant .pile-mark {
   transition: none;
-}
-
-.dragon-sun-left.last {
-  color: #c0532b;
-  font-weight: 600;
 }
 
 /* The end of a round: Hans runs off down the hill, or trembles in the dark; Glutzahn snorts smoke when he loses. */
@@ -1390,12 +1587,19 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dragon-tail,
+  .dragon-scene[data-react] .dragon-tail-flick,
+  .dragon-scene[data-react] .dragon-head-move,
+  .dragon-scene[data-react] .dragon-hans-react,
+  .dragon-scene[data-react] .dragon-tongue,
+  .pile-gold::after,
   .pile-word.pop,
   .dragon-scene[data-end='lost'] .dragon-hans-move,
   .dragon-scene[data-end='won'] .dragon-smoke {
     animation: none;
   }
   .dragon-hans-move,
+  .dragon-hans-step,
+  .dragon-sun-path circle,
   .dragon-sky,
   .dragon-sun,
   .pile-gold,

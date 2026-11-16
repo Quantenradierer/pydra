@@ -81,21 +81,36 @@ test('T4: Hans’ dream, then guessing against the dragon who never commits, hel
 
   // Schritt 2: 700 → "weniger", 699 left (the dragon keeps the bigger side).
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Selbst raten');
-  await expect(page.getByTestId('dragon-tries')).toHaveText('Die Sonne reicht noch für 10 Versuche.');
+  // The sun is the try counter.
+  await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-sun', '10');
+  await expect(page.locator('.dragon-sun-path circle:not(.gone)')).toHaveCount(9);
+  // In the first round, picking a number shows no counts over the pile: the halving is for the player to find.
+  const bar = page.locator('.pile-bar');
+  const box = (await bar.boundingBox())!;
+  await bar.click({ position: { x: box.width * 0.7, y: box.height / 2 } });
+  await expect(page.getByTestId('dragon-guess')).toHaveText(/raten$/);
+  await expect(page.getByTestId('dragon-split-below')).toBeHidden();
   await guess(page, 700);
   await expect(page.getByTestId('dragon-say')).toHaveText('700? „Weniger.“');
   await expect(page.getByTestId('dragon-left')).toHaveAttribute('data-left', '699');
-  await expect(page.getByTestId('dragon-trail')).toHaveText('1.000 → 699');
+  await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-react', 'bad');
+  await expect(page.getByTestId('dragon-input')).toHaveAttribute('placeholder', '1 bis 699');
+  // The trail of counts waits for the end of the round.
+  await expect(page.getByTestId('dragon-trail')).toBeHidden();
   // A number he already ruled out wastes a try.
   await guess(page, 800);
   await expect(page.getByTestId('dragon-say')).toContainText('Das habe ich dir doch schon gesagt.');
+  await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-react', 'wasted');
   await expect(page.getByTestId('dragon-left')).toHaveAttribute('data-left', '699');
   // Nonsense costs nothing.
   await guess(page, 5000);
   await expect(page.locator('.dragon-problem')).toContainText('ganze Zahl von 1 bis 1.000');
-  await expect(page.getByTestId('dragon-tries')).toHaveText('Die Sonne reicht noch für 8 Versuche.');
+  await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-sun', '8');
   // Waste the rest: the sun sets and he tells his trick.
-  for (let i = 0; i < 8; i++) await guess(page, 1);
+  for (let i = 0; i < 6; i++) await guess(page, 1);
+  await expect(page.getByTestId('dragon-tries')).toHaveText('Noch 2 Versuche!');
+  for (let i = 0; i < 2; i++) await guess(page, 1);
+  await expect(page.getByTestId('dragon-trail')).toHaveText('1.000 → 699 → 699 → 698 → 698 → 698 → 698 → 698 → 698 → 698 → 698');
   await expect(page.getByTestId('dragon-after')).toContainText('Ich hatte mir gar keine Zahl gemerkt.');
   await expect(page.getByTestId('advent-next')).toBeHidden();
 
@@ -114,9 +129,9 @@ test('T4: Hans’ dream, then guessing against the dragon who never commits, hel
   await guess(page, 500);
   await expect(page.getByTestId('dragon-help-mark')).toHaveAttribute('data-value', '750');
 
-  // Tapping the pile picks a number to guess; above the pile stands what each side would keep, and the button names it.
-  const bar = page.locator('.pile-bar');
-  const box = (await bar.boundingBox())!;
+  await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-react', 'good');
+  await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-mood', 'sly');
+  // After a lost round (and with help), tapping the pile shows above it what each side would keep; the button names it.
   await bar.click({ position: { x: box.width * 0.75, y: box.height / 2 } });
   const picked = Number(await page.getByTestId('dragon-input').inputValue());
   expect(picked).toBeGreaterThan(500);
@@ -148,7 +163,12 @@ test('T4 to the end: halving wins in 10, the million in 20, then "Wo gibt es das
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 4: Bis zu einer Million');
-  await expect(page.getByTestId('dragon-tries')).toHaveText('Die Sonne reicht noch für 20 Versuche.');
+  await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-sun', '20');
+  // In the million round the counts over the pile show from the start.
+  const bar = page.locator('.pile-bar');
+  const box = (await bar.boundingBox())!;
+  await bar.click({ position: { x: box.width * 0.5, y: box.height / 2 } });
+  await expect(page.getByTestId('dragon-split-above')).toBeVisible();
   expect(await halve(page)).toBe(20);
   await expect(page.getByTestId('dragon-after')).toContainText('Gebraucht hast du 20 Versuche, getippt hattest du 2000.');
   await page.getByTestId('advent-next').click();

@@ -30,13 +30,13 @@ export const T4: Door = {
     {
       kind: 'play',
       title: 'Selbst raten',
-      prompt: ['Tippe auf den Goldhaufen oder gib eine Zahl ein. Die Sonne reicht für zehn Versuche.'],
+      prompt: ['Tippe auf den Goldhaufen oder gib eine Zahl ein.'],
       help: HELP,
       mount: (ctx) =>
         guessGame(ctx, {
           max: 1000,
           tries: 10,
-          intro: '„Zwischen 1 und 1000“, brummt Glutzahn und klopft mit dem Schwanz auf den Boden.',
+          intro: '„Zwischen 1 und 1000“, brummt Glutzahn. „Die Sonne reicht für zehn Versuche.“',
           won: () => [
             'Dann grinst er: „Soll ich dir etwas verraten? Ich hatte mir gar keine Zahl gemerkt. Ich habe immer das gesagt, was mehr Gold übrig ließ. Aber wer jedes Mal halbiert, dem bleibt am Ende nur eine einzige Zahl.“',
             '„Geh, Hans.“ Hans rennt den Berg hinunter, so schnell er kann.',
@@ -61,13 +61,14 @@ export const T4: Door = {
     {
       kind: 'play',
       title: 'Bis zu einer Million',
-      prompt: ['Der Haufen ist tausendmal so groß. Die Sonne reicht für zwanzig Versuche.'],
+      prompt: ['Der Haufen ist tausendmal so groß, die Sonne reicht für zwanzig Versuche.'],
       help: HELP,
       mount: (ctx) =>
         guessGame(ctx, {
           max: 1_000_000,
           tries: 20,
           intro: '„Zwischen 1 und einer Million“, brummt Glutzahn. „Und merken werde ich mir wieder nichts.“',
+          previewFromStart: true,
           won: (hd) => {
             const pick = ctx.chosen(ESTIMATE_STEP);
             const said = pick === undefined ? undefined : ESTIMATES[pick];

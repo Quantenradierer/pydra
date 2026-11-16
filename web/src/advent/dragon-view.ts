@@ -10,7 +10,10 @@ import { guess, left, middle, newHoard, type Answer, type Hoard } from './dragon
 
 const num = (n: number) => n.toLocaleString('de-DE');
 
-type Mood = 'wait' | 'lick' | 'grin' | 'grumpy';
+type Mood = 'wait' | 'lick' | 'grin' | 'grumpy' | 'sly';
+
+/** How a guess went, for the scene's reaction: near the middle, lopsided, or on gold he had already ruled out. */
+export type Reaction = 'good' | 'bad' | 'wasted';
 
 // ------------------------------------------------------------------ the scene
 
@@ -33,38 +36,49 @@ export function skyAt(t: number): string {
   return `hsl(${Math.round(hue % 360)} ${Math.round(sat)}% ${Math.round(light)}%)`;
 }
 
-const SCENE = `<svg class="dragon-scene-art" viewBox="0 0 360 170" role="img" aria-hidden="true">
+/** Where the sun stands after `used` of `tries`: it starts high, sinks along an arc and is gone behind the hill at the end. */
+function sunAt(used: number, tries: number): [number, number] {
+  const t = Math.min(1, used / tries);
+  return [230 + 100 * t, t >= 1 ? 140 : 52 + 62 * t ** 1.3];
+}
+
+// On a phone the picture is cut at the top (preserveAspectRatio slice, see advent.css): nothing important above y = 30.
+const SCENE = `<svg class="dragon-scene-art" viewBox="0 0 360 170" preserveAspectRatio="xMidYMax slice" role="img" aria-hidden="true">
   <rect class="dragon-sky" x="0" y="0" width="360" height="170"/>
-  <circle class="dragon-sun" r="15" cx="230" cy="30"/>
+  <g class="dragon-sun-path"></g>
+  <circle class="dragon-sun" r="15" cx="230" cy="52"/>
   <path class="dragon-hill-far" d="M0 128 Q 90 108 180 122 T 360 116 V170 H0Z"/>
-  <path class="dragon-mountain" d="M0 170 V52 L28 30 L44 40 L62 20 L84 44 L104 60 L140 128 L150 170Z"/>
-  <path class="dragon-glow" d="M58 26 Q62 14 66 24" />
+  <path class="dragon-mountain" d="M0 170 V64 L28 46 L44 54 L62 36 L84 58 L104 72 L140 128 L150 170Z"/>
+  <path class="dragon-glow" d="M58 42 Q62 31 66 40" />
   <path class="dragon-cave" d="M40 170 V140 Q40 112 64 112 Q88 112 88 140 V170Z"/>
   <path class="dragon-ground" d="M0 140 Q 120 130 240 138 T 360 134 V170 H0Z"/>
   <g class="dragon-beast" transform="translate(70 70)">
-    <path class="dragon-tail" d="M18 66 Q -20 76 -24 52 Q -26 40 -14 42" />
+    <g class="dragon-tail-flick"><path class="dragon-tail" d="M18 66 Q -20 76 -24 52 Q -26 40 -14 42" /></g>
     <path class="dragon-wing" d="M36 34 L58 -6 L66 18 L82 4 L80 34Z"/>
     <ellipse class="dragon-body" cx="44" cy="54" rx="34" ry="20"/>
     <ellipse class="dragon-belly" cx="48" cy="60" rx="22" ry="11"/>
     <path class="dragon-leg" d="M26 66 v10 h8 v-8 M58 66 v10 h8 v-8"/>
     <path class="dragon-neck" d="M66 46 Q 82 30 86 16 L96 20 Q 92 40 76 56Z"/>
-    <g class="dragon-head" transform="translate(88 10)">
+    <g class="dragon-head" transform="translate(88 10)"><g class="dragon-head-move">
       <path class="dragon-horn" d="M2 -2 L-2 -14 L8 -4Z"/>
       <path class="dragon-skull" d="M-6 0 Q 0 -10 14 -6 L32 2 Q 34 8 28 10 L4 14 Q -6 12 -6 0Z"/>
       <circle class="dragon-eye" cx="8" cy="-1" r="2.4"/>
+      <path class="dragon-lid" d="M5.2 -0.6 A2.9 2.9 0 0 1 10.8 -0.6 Z"/>
+      <path class="dragon-brow" d="M3 -4.6 Q 8 -8.5 13 -6.2"/>
       <circle class="dragon-nostril" cx="27" cy="3" r="1.1"/>
       <path class="dragon-mouth dragon-mouth-wait" d="M14 10 L28 8"/>
       <path class="dragon-mouth dragon-mouth-grin" d="M10 8 Q 20 15 30 7"/>
       <path class="dragon-mouth dragon-mouth-grumpy" d="M12 11 Q 20 6 28 10"/>
+      <path class="dragon-mouth dragon-mouth-sly" d="M14 10 L23 9.5 Q 28 9 30 4.5"/>
       <path class="dragon-tongue" d="M24 9 Q 30 18 36 12"/>
       <g class="dragon-smoke"><circle cx="32" cy="-2" r="3"/><circle cx="38" cy="-9" r="4"/><circle cx="35" cy="-18" r="5"/></g>
-    </g>
+    </g></g>
   </g>
-  <g class="dragon-hans" transform="translate(236 104)"><g class="dragon-hans-move">
+  <g class="dragon-hans" transform="translate(220 104)"><g class="dragon-hans-step"><g class="dragon-hans-move"><g class="dragon-hans-react">
     <circle class="dragon-hans-head" cx="0" cy="0" r="5"/>
     <path class="dragon-hans-hat" d="M-6 -3 L0 -11 L6 -3Z"/>
     <path class="dragon-hans-body" d="M0 5 V22 M0 10 L-7 17 M0 10 L7 15 M0 22 L-5 33 M0 22 L5 33"/>
-  </g></g>
+  </g></g></g></g>
 </svg>`;
 
 export interface DragonScene {
@@ -72,6 +86,12 @@ export interface DragonScene {
   /** Places the sun: `used` of `tries` gone. */
   setSun(used: number, tries: number): void;
   setMood(mood: Mood): void;
+  /**
+   * How close Hans is to going free, 0 to 1 (how much of the halving is done): he edges away from the dragon.
+   */
+  setHope(f: number): void;
+  /** A short reaction to an answer: the dragon flicks his tail (and looks sly or shakes his head), Hans hops or flinches. */
+  react(how: Reaction): void;
   /** How the round ended: Hans runs off ('won'), Hans trembles in the dark ('lost'), or neither (undefined). */
   setEnd(end: 'won' | 'lost' | undefined): void;
   /** What the dragon says (a speech line under the picture). */
@@ -84,17 +104,41 @@ export function createDragonScene(): DragonScene {
   const root = h('div', { class: 'dragon-scene', 'data-testid': 'dragon-scene' }, art, speech);
   const sky = art.querySelector<SVGRectElement>('.dragon-sky')!;
   const sun = art.querySelector<SVGCircleElement>('.dragon-sun')!;
+  const path = art.querySelector<SVGGElement>('.dragon-sun-path')!;
+  const step = art.querySelector<SVGGElement>('.dragon-hans-step')!;
+  let dots: SVGCircleElement[] = [];
   return {
     root,
     setSun(used, tries) {
-      const t = Math.min(1, used / tries);
-      sun.setAttribute('cx', String(230 + 100 * t));
-      sun.setAttribute('cy', String(30 + 104 * t ** 1.2));
-      sky.style.fill = skyAt(t);
+      // The sun is the try counter: it and the faint marks still ahead of it are the tries left.
+      if (dots.length !== tries - 1) {
+        dots = Array.from({ length: tries - 1 }, (_, i) => {
+          const [cx, cy] = sunAt(i + 1, tries);
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          c.setAttribute('cx', String(cx));
+          c.setAttribute('cy', String(cy));
+          c.setAttribute('r', tries > 12 ? '1.8' : '2.6');
+          return c;
+        });
+        path.replaceChildren(...dots);
+      }
+      dots.forEach((d, i) => d.classList.toggle('gone', i + 1 <= used));
+      const [cx, cy] = sunAt(used, tries);
+      sun.setAttribute('cx', String(cx));
+      sun.setAttribute('cy', String(cy));
+      sky.style.fill = skyAt(Math.min(1, used / tries));
       root.dataset.sun = String(tries - used);
     },
     setMood(mood) {
       root.dataset.mood = mood;
+    },
+    setHope(f) {
+      step.style.transform = `translateX(${Math.round(40 * Math.min(1, Math.max(0, f)))}px)`;
+    },
+    react(how) {
+      delete root.dataset.react;
+      void root.getBoundingClientRect();
+      root.dataset.react = how;
     },
     setEnd(end) {
       if (end) root.dataset.end = end;
@@ -120,6 +164,8 @@ export interface Pile {
   cut(h: Hoard, ms: number): () => void;
   /** Marks a number (the help's "here", or the number about to be guessed); undefined hides it. */
   mark(kind: 'help' | 'pick', value: number | undefined): void;
+  /** Whether the two counts over the pile (what each side would keep) show while a number is picked. */
+  setPreview(on: boolean): void;
 }
 
 /** The part of the pile in view: the whole pile while gold is a third of it or more, else gold with room around it. */
@@ -141,7 +187,8 @@ export function createPile(onPick?: (value: number) => void): Pile {
   const above = h('span', { class: 'pile-side', 'data-testid': 'dragon-split-above', hidden: true });
   const word = h('span', { class: 'pile-word', 'data-testid': 'dragon-word', hidden: true });
   const top = h('div', { class: 'pile-top', 'aria-hidden': 'true' }, below, above, word);
-  const bar = h('div', { class: 'pile-bar' }, grey, gold, helpMark, pickMark);
+  // The heap (a mound of coins) is clipped to its shape; the marks stand over it at full height.
+  const bar = h('div', { class: 'pile-bar' }, h('div', { class: 'pile-heap' }, grey, gold), helpMark, pickMark);
   const from = h('span', { class: 'pile-end' });
   const to = h('span', { class: 'pile-end' });
   const zoom = h('span', { class: 'pile-zoom' });
@@ -154,6 +201,7 @@ export function createPile(onPick?: (value: number) => void): Pile {
   const centre = (v: number) => pct(v) + 50 / span();
   const clamp = (x: number) => Math.min(88, Math.max(12, x));
   const marks = { help: undefined as number | undefined, pick: undefined as number | undefined };
+  let preview = true;
   const place = (el: HTMLElement, v: number | undefined) => {
     el.hidden = v === undefined || v < win[0] || v > win[1];
     if (v !== undefined) {
@@ -165,7 +213,7 @@ export function createPile(onPick?: (value: number) => void): Pile {
   const split = () => {
     const v = marks.pick;
     const hd = state;
-    const inside = hd !== undefined && v !== undefined && hd.state === 'playing' && v >= hd.lo && v <= hd.hi && hd.lo < hd.hi;
+    const inside = preview && hd !== undefined && v !== undefined && hd.state === 'playing' && v >= hd.lo && v <= hd.hi && hd.lo < hd.hi;
     below.hidden = above.hidden = !inside;
     if (!inside) return;
     const nBelow = v - hd.lo;
@@ -249,6 +297,10 @@ export function createPile(onPick?: (value: number) => void): Pile {
       else pending = setTimeout(finish, ms);
       return finish;
     },
+    setPreview(on) {
+      preview = on;
+      split();
+    },
     mark(kind, value) {
       marks[kind] = value;
       if (kind === 'pick' && value !== undefined) {
@@ -265,21 +317,28 @@ export function createPile(onPick?: (value: number) => void): Pile {
 
 // ------------------------------------------------------------------ the counter
 
-/** "Noch möglich: 1.000" with the trail of earlier counts (1.000 → 500 → 250 …). */
+/**
+ * One line: "Noch möglich: 700 · 301 bis 1.000", and when the sun is low a warning ("Noch 2 Versuche!"). The trail of
+ * earlier counts (1.000 → 500 → 250 …) shows only when the round is over: that is where halving pays off.
+ */
 function createCounter() {
   const big = h('strong', { class: 'dragon-left-n' });
   const range = h('span', { class: 'dragon-left-range' });
-  const trail = h('p', { class: 'dragon-trail', 'data-testid': 'dragon-trail' });
-  const root = h('div', { class: 'dragon-left', 'data-testid': 'dragon-left' }, h('p', {}, 'Noch möglich: ', big, ' ', range), trail);
+  const tries = h('span', { class: 'dragon-tries', 'data-testid': 'dragon-tries' });
+  const trail = h('p', { class: 'dragon-trail', 'data-testid': 'dragon-trail', hidden: true });
+  const root = h('div', { class: 'dragon-left', 'data-testid': 'dragon-left' }, h('p', {}, 'Noch möglich: ', big, range, tries), trail);
   return {
     root,
     show(hd: Hoard) {
       big.textContent = num(left(hd));
-      range.textContent = left(hd) > 1 ? `(${num(hd.lo)} bis ${num(hd.hi)})` : `(nur noch die ${num(hd.lo)})`;
+      range.textContent = left(hd) > 1 ? ` · ${num(hd.lo)} bis ${num(hd.hi)}` : ` · nur noch die ${num(hd.lo)}`;
+      const n = hd.tries - hd.guesses.length;
+      tries.textContent = hd.state === 'playing' && n <= 2 ? (n === 1 ? 'Letzter Versuch!' : `Noch ${n} Versuche!`) : '';
       root.dataset.lo = String(hd.lo);
       root.dataset.hi = String(hd.hi);
       root.dataset.left = String(left(hd));
       trail.textContent = [hd.max, ...hd.guesses.map((g) => g.left)].map(num).join(' → ');
+      trail.hidden = hd.state === 'playing';
     },
   };
 }
@@ -366,11 +425,16 @@ export interface GuessOptions {
   won(hd: Hoard): string[];
   /** The dragon's line when the sun has set. */
   lost(hd: Hoard): string;
+  /**
+   * Whether the counts over the pile (what each side would keep) show from the start. Otherwise they are earned: from
+   * help level 1 on, or after a lost round, so the first round leaves the halving to be found.
+   */
+  previewFromStart?: boolean;
 }
 
 /**
  * Schritt 2 and 3: the player guesses (types a number, or taps the pile and confirms); the dragon answers so that as
- * much as possible is left. Help level 3 marks the middle of the golden part (and keeps marking it after each answer).
+ * much as possible is left. Each answer gets a reaction in the scene (see `react`). Help level 3 marks the middle of the golden part (and keeps marking it after each answer).
  * When the sun has set the player may start again.
  */
 export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
@@ -385,8 +449,6 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
     step: 1,
     class: 'dragon-input',
     'data-testid': 'dragon-input',
-    'aria-label': `Deine Zahl, 1 bis ${num(o.max)}`,
-    placeholder: `1 bis ${num(o.max)}`,
   });
   const go = h('button', { type: 'button', class: 'primary', 'data-testid': 'dragon-guess' }, 'Raten');
   /** The number in the box, if it is one the dragon accepts. */
@@ -405,14 +467,14 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
     pickChanged();
   });
   input.addEventListener('input', pickChanged);
-  const sun = h('p', { class: 'dragon-sun-left', 'data-testid': 'dragon-tries' });
   const problem = h('p', { class: 'dragon-problem', role: 'alert' });
   const form = h('form', { class: 'dragon-form' }, input, go);
   const again = h('button', { type: 'button', class: 'primary', 'data-testid': 'dragon-again', hidden: true }, 'Noch einmal, die Sonne geht wieder auf');
   const after = h('div', { class: 'dragon-after', 'data-testid': 'dragon-after', hidden: true });
-  const root = h('div', { class: 'dragon-game' }, scene.root, counter.root, pile.root, sun, form, problem, log.root, after, again);
+  const root = h('div', { class: 'dragon-game' }, scene.root, counter.root, pile.root, form, problem, log.root, after, again);
   let hd = newHoard(o.max, o.tries);
   let helpLevel = 0;
+  let lostRounds = 0;
   const pause = ctx.reducedMotion ? 0 : 750;
 
   /** Everything but the pile (which shows the cut first and zooms after). */
@@ -420,9 +482,12 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
     scene.setSun(hd.guesses.length, hd.tries);
     counter.show(hd);
     log.show(hd);
-    const n = hd.tries - hd.guesses.length;
-    sun.textContent = hd.state === 'playing' ? (n === 1 ? 'Die Sonne reicht noch für einen Versuch.' : `Die Sonne reicht noch für ${n} Versuche.`) : '';
-    sun.classList.toggle('last', hd.state === 'playing' && n <= 2);
+    // How far the halving has come: log(max / left) of log(max); at one number left Hans is nearly free.
+    scene.setHope(Math.log(hd.max / Math.max(1, left(hd))) / Math.log(hd.max));
+    const range = left(hd) > 1 ? `${num(hd.lo)} bis ${num(hd.hi)}` : `nur die ${num(hd.lo)}`;
+    input.placeholder = range;
+    input.setAttribute('aria-label', `Deine Zahl, ${range}`);
+    pile.setPreview(o.previewFromStart === true || helpLevel >= 1 || lostRounds > 0);
     pile.mark('help', helpLevel >= 3 && hd.state === 'playing' ? middle(hd) : undefined);
     form.hidden = hd.state !== 'playing';
   };
@@ -453,6 +518,9 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
     problem.textContent = '';
     hd = guess(hd, v);
     const g = hd.guesses.at(-1)!;
+    const before = hd.guesses.length > 1 ? hd.guesses.at(-2)!.left : hd.max;
+    // Near the middle he has to dodge slyly; a lopsided guess (or one on grey) is a gift to him.
+    const how: Reaction = g.wasted ? 'wasted' : g.left * 5 <= before * 3 ? 'good' : 'bad';
     input.value = '';
     pickChanged();
     pile.cut(hd, pause);
@@ -468,6 +536,7 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
     }
     const word = ANSWER_WORD[g.answer];
     if (hd.state === 'lost') {
+      lostRounds++;
       scene.setMood('grin');
       scene.setEnd('lost');
       scene.say(`${num(v)}? „${word}“ Die Sonne ist untergegangen.`);
@@ -475,7 +544,8 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
       after.replaceChildren(h('p', {}, left(hd) === 1 ? 'Nur noch eine Zahl war möglich, aber die Sonne ist weg.' : `Noch ${num(left(hd))} Zahlen waren möglich.`), h('p', {}, o.lost(hd)));
       again.hidden = false;
     } else {
-      scene.setMood(left(hd) * 4 <= o.max ? 'grumpy' : 'wait');
+      scene.setMood(how !== 'good' ? 'grin' : left(hd) <= 3 ? 'grumpy' : 'sly');
+      scene.react(how);
       scene.say(g.wasted ? `${num(v)}? „${word} Das habe ich dir doch schon gesagt.“` : `${num(v)}? „${word}“`);
     }
     paint();

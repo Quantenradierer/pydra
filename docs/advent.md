@@ -51,13 +51,21 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   out gets the same answer and wastes a try. Halving needs exactly 10 tries for 1–1000 and 20 for 1–1,000,000; fewer
   never win (unit tests).
 - Screen: `web/src/advent/dragon-view.ts` (scene SVG with Glutberg, dragon, Hans and the sun that sinks one step per
-  try; the gold pile as a number line that turns grey and zooms in once the gold is less than a third; "Noch möglich"
-  with the trail 1.000 → 500 → …), door data `web/src/advent/doors/t4-dragon.ts`.
-- Before a guess (tap on the pile or a typed number) a mark stands at the number, and over the gold on each side how
-  many numbers that side keeps (the bigger one bold); the button reads "750 raten". After a guess the given-up side
+  try along faint marks, one per try still left: the sun is the try counter, there is no tries text until "Noch 2
+  Versuche!"; on a phone the SVG slices off the top of the sky so scene, pile and input fit on one screen; the gold pile
+  as a number line drawn as a mound of stacked coins that turns grey and zooms in once the gold is less than a third;
+  one status line "Noch möglich: 700 · 301 bis 1.000"; the trail 1.000 → 500 → … only once the round is over; the
+  input's placeholder is the current range), door data `web/src/advent/doors/t4-dragon.ts`.
+- Before a guess (tap on the pile or a typed number) a mark stands at the number; the button reads "750 raten". Over the
+  gold on each side stands how many numbers that side keeps (the bigger one bold), but not in the first round of step
+  2, so the halving is the player's to find: it shows from help level 1 on, after a lost round, and in the million
+  round from the start. Each answer gets a reaction: near the middle (at most 3/5 left) the dragon dodges slyly (lid,
+  brow, smirk, tail swish, head tilt) and Hans hops; lopsided, he lashes his tail and licks his lips and Hans flinches;
+  on grey he shakes his head. Hans edges away from the dragon as the halving progresses (log of what is ruled out).
+  After a guess the given-up side
   turns grey in the old view with the dragon's word ("mehr ▶" / "◀ weniger") at the guess, and after 0.75 s the pile
   zooms (as a jump, so the gold never seems to grow back; no pause with reduced motion). The sky goes noon blue →
-  lilac → pink → night (HSL, never grey); the tries line turns red with two left. A win: Hans runs off and the dragon
+  lilac → pink → night (HSL, never grey). A win: Hans runs off and the dragon
   snorts smoke; a loss: Hans trembles in the dark. The input only gets the focus back when the guess was typed.
 - Steps: (1) Hans’ dream, a time-lapse of 1, 2, 3 … (990 left at sunset), (2) guess 1–1000 with 10 tries, (3) the
   estimate "Wie viele Versuche brauchst du jetzt höchstens?" (every answer leads on with the dragon’s reaction), (4)

@@ -4,7 +4,7 @@
 player decides, there are no points, stars or scores (success shows in the game itself). The content of the doors is
 planned in [advent-interactive.md](advent-interactive.md) (the written-out versions are binding).
 
-**Status: frame, the Zeitleiste and the doors T4 and C2 built, the other 22 doors not yet**; the route is `#/advent`, listed first under "Spiele"
+**Status: frame, the Zeitleiste, the Karte des Reiches and the doors T4, C2 and S3 built, the other 21 doors not yet**; the route is `#/advent`, listed first under "Spiele"
 on Home. The calendar is German only; its Home card is translated.
 
 ## Which day, which door
@@ -89,8 +89,50 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   gone; the Ratsherren are Gotthard and Lambert (names no other door uses); "Nachsehen" in Python is
   `tafel = alt = buch` … `if buch == alt:`; the reader-writer lock is sketched as `rw.acquire_read()` etc.
 
+## The Karte des Reiches (S3, later S5 and T6)
+
+- Data and rules (pure): `web/src/advent/realm.ts`. A `Realm` is places (`castle`, `seat`, `village`, `monastery`,
+  `ford`, `bridge`, `forest`, `crossroads`, each with a position on the drawing and optionally a `lord`), roads with a
+  `length` (days, or T6's hours) and the river as a line. `neighbours`, `routeLength`, `shortestRoute` (Dijkstra; roads
+  can be closed, for T6's flood), `routeOf`, `passes`, `routeUntil`, `pointAlong` (where a messenger is on the drawing).
+  `KINGDOM` is King Balduin's realm shared by S3 and S5: the Königsburg, twelve seats, the Dunkelwald (St. Gallus
+  beyond it), the Tannenwald, the Graue Fluss with Furt (on the way to Bertram) and Brücke (on the way to Konrad). T6
+  brings its own section (a unit test checks its 13 / 10 / 12 hours with this module).
+- Screen: `web/src/advent/realm-view.ts`, `createRealmMap(realm, { lengths, onPlace })`: draws everything with names;
+  `setFigures` (robbers with a sack and a count, a hut), `walk(walkers, ms)` (messengers, escorts, thieves carrying a
+  chest, an opened chest, a key, a basket or a letter; they can be stopped at a place for a while, vanish on arrival;
+  `ms` 0 for reduced motion), `markPlace`/`markRoad`, `tag` (T6's tablets), `focus(ids)` (zoom to a few places, S5),
+  `overlay` (S5's threads). `carryIcon` draws one carried thing for lists below the map.
+
+## S3 Das Schnappschloss
+
+- Rules: `web/src/advent/padlock.ts`. Six months (März–August), every month twelve chests to the castle. Three
+  robbers: Dunkelwald (Ried, Adelheid, Friedrich pass him) and Tannenwald (Kunigunde, Ottokar, Walburga) keep what
+  they catch; the one at the Furt (Bertram, Ruthard) is a spy: he looks, copies keys in wax and lets the messenger go.
+  Who is stopped when (`AMBUSHES`) and the burglary at Burg Ried in June are the same for every choice; only what the
+  loot is good for differs. Read reports per month: one lock for all 0, 0, 0, 1, 4, 7 (with the shared key the
+  Dunkelwald stops everyone on his road); own locks 4 (Bertram's key copied on its way out in March, plus the Ried key
+  for Ried's chest); armed men 2 (two lost fights, and the robber has the Ried key); snap locks 0 (Adelheid's basket is
+  taken and replaced, the thieves find no key). `firstMishap` gives the moment "Noch einmal langsam" stops at.
+  `tryBasket` (step 2) and `giftPlan` (step 3) are pure too. Unit tests check all of it.
+- Screen: `web/src/advent/padlock-view.ts`, door data `web/src/advent/doors/s3-padlock.ts`.
+- Steps: (1) pick an order, "Ein Monat vergeht" six times: messengers walk, robbers' badges and the sack list fill,
+  the board "Berichte, die der Feind gelesen hat" lists each read report; a wrong order is struck through, "Noch
+  einmal langsam" replays the month it went wrong and halts at the place (ring), then the player picks again; snap
+  locks end the step. (2) The robber's basket: hold a lock to the chest, press one shut (it lies on the ground), look
+  for a key; after the first two he throws the basket into the river. (3) Neue Lage on the zoomed map (Albrecht,
+  Furt, Bertram, Königsburg): the king's lock (he opens it), Albrecht's own (stays shut), Bertram's key (copied at the
+  Furt), Bertram's snap lock (basket there, chest back; ends the step).
+- Help level 3 (steps 1 and 3): "Beim Schmied", a snap lock to press shut and open with the king's key, and the right
+  choice gets a dashed outline.
+- Choices not in the doc: the twelve lords' names (Ried, Adelheid, Friedrich, Leopold, Mathilde, Albrecht, Bertram,
+  Ruthard, Konrad, Kunigunde, Ottokar, Walburga: Ottokar and Kunigunde as in S10/N12, Ruthard as in S5); the robber
+  at the Furt lets messengers go (as in the doc's wax scene), so he never keeps chests; the burglary at Ried happens
+  in every order (with own locks it costs only Ried's chest; with snap locks there is no key to steal); with armed
+  men the shared lock stays; the months are März–August.
+
 ## Tests
 
 `web/src/advent/*.test.ts` (dates, override, mapping rules, door data, the dragon's numbers, the Zeitleiste with a
-C1-like deadlock toy, C2's counts and rules) and `e2e/advent.spec.ts` (Home card, November/December, T4 and C2 played
-to the end with `?heute=`).
+C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order) and `e2e/advent.spec.ts`
+(Home card, November/December, T4, C2 and S3 played to the end with `?heute=`).

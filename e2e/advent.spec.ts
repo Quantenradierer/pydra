@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY_TO_DOOR } from '../web/src/advent/calendar.ts';
 import { stored } from './helpers.ts';
 
-/** The days T4 (Das Gold des Drachen) and C2 (Zwei Schreiber, ein Kassenbuch) are on for now (the order is provisional). */
+/** The days T4 (Das Gold des Drachen), C2 (Zwei Schreiber, ein Kassenbuch) and S3 (Das Schnappschloss) are on for now (the order is provisional). */
 const T4_DAY = DAY_TO_DOOR.indexOf('T4') + 1;
 const C2_DAY = DAY_TO_DOOR.indexOf('C2') + 1;
+const S3_DAY = DAY_TO_DOOR.indexOf('S3') + 1;
 
 /** Opens the calendar as if today were `date` (the `?heute=` override). */
 async function openCalendar(page: Page, date: string) {
@@ -327,4 +328,142 @@ test('C2: Neue Lage with the Ratsherren, then "Wo gibt es das heute?" and the Au
   expect(await stored(page, 'points')).toBeNull();
   await page.getByTestId('advent-done').click();
   await expect(door(page, C2_DAY)).toHaveAttribute('data-status', 'finished');
+});
+
+// ------------------------------------------------------------------ S3
+
+/** Picks how the reports travel (0 shared, 1 own, 2 escort, 3 snap) and lets six months pass. */
+async function sixMonths(page: Page, order: number) {
+  await page.getByTestId(`s3-order-${order}`).click();
+  await expect(page.getByTestId('s3-month')).toHaveText('Noch ist kein Monat vergangen.');
+  for (let i = 1; i <= 6; i++) {
+    await page.getByTestId('s3-month-button').click();
+    await expect(page.getByTestId('s3-month')).toHaveAttribute('data-month', String(i));
+  }
+  await expect(page.getByTestId('s3-month-button')).toBeHidden();
+}
+
+async function openS3(page: Page) {
+  await openCalendar(page, '2026-12-24');
+  await door(page, S3_DAY).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Das Schnappschloss');
+  await expect(page.getByTestId('advent-door')).toContainText('König Balduin will von seinen zwölf Fürsten jeden Monat geheime Berichte');
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Wie reisen die Berichte?');
+}
+
+test('S3: a month on the map: the messengers walk, then the month is over', async ({ page }) => {
+  await openS3(page);
+  await expect(page.getByTestId('realm-map').locator('[data-place]')).toHaveCount(18);
+  await expect(page.getByTestId('realm-map').locator('[data-figure]')).toHaveCount(3);
+  await page.getByTestId('s3-order-0').click();
+  await page.getByTestId('s3-month-button').click();
+  await expect(page.getByTestId('s3-month-button')).toBeDisabled();
+  await expect(page.locator('.rm-walker')).toHaveCount(12);
+  await expect(page.getByTestId('s3-month')).toHaveAttribute('data-month', '1', { timeout: 10_000 });
+  await expect(page.getByTestId('s3-latest')).toContainText('Im März:');
+  await expect(page.getByTestId('s3-month-button')).toBeEnabled();
+});
+
+test('S3: six months with each order: one lock for all, own locks, armed men, then the snap locks with the smith', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openS3(page);
+  await expect(page.getByTestId('s3-read')).toHaveText('0');
+
+  // One lock for all: three good months, then the key from Ried opens everything in the Dunkelwald.
+  await page.getByTestId('s3-order-0').click();
+  for (let i = 0; i < 3; i++) await page.getByTestId('s3-month-button').click();
+  await expect(page.getByTestId('s3-read')).toHaveText('0');
+  await expect(page.getByTestId('s3-order-1')).toBeDisabled();
+  await page.getByTestId('s3-month-button').click();
+  await expect(page.getByTestId('s3-latest')).toContainText('Diebe brechen in die Burg Ried ein');
+  await expect(page.getByTestId('s3-sacks').locator('[data-robber="dunkelwald"] [aria-label="Schlüssel aus Ried"]')).toBeVisible();
+  await page.getByTestId('s3-month-button').click();
+  await page.getByTestId('s3-month-button').click();
+  await expect(page.getByTestId('s3-read')).toHaveText('7');
+  await expect(page.getByTestId('s3-verdict')).toContainText('Und jeder meiner zwölf Fürsten hat so einen Schlüssel?');
+  await expect(page.getByTestId('s3-order-0')).toHaveClass(/tried/);
+  await expect(page.getByTestId('s3-order-0')).toBeDisabled();
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('s3-slow-button').click();
+  await expect(page.getByTestId('s3-slow')).toContainText('Juni: Hier ging es schief');
+  await expect(page.locator('[data-place="dunkelwald"].mark-alert')).toHaveCount(1);
+
+  // Own locks: Bertram's key is copied at the Furt on its way out.
+  await sixMonths(page, 1);
+  await expect(page.getByTestId('s3-read')).toHaveText('4');
+  await expect(page.getByTestId('s3-board')).toContainText('Mai: Bertram');
+  await expect(page.getByTestId('s3-sacks').locator('[data-robber="furt"]')).toHaveAttribute('data-count', '1');
+  await page.getByTestId('s3-slow-button').click();
+  await expect(page.getByTestId('s3-slow')).toContainText('März: Hier ging es schief: Bertrams Schlüssel musste über die Furt.');
+
+  // Armed men: most robbers driven off, two chests opened all the same.
+  await sixMonths(page, 2);
+  await expect(page.getByTestId('s3-read')).toHaveText('2');
+  await expect(page.getByTestId('s3-verdict')).toContainText('kosten mehr, als Ried im ganzen Jahr erntet');
+
+  // The scholar takes the player to the smith and points at the snap locks.
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('advent-hints')).toContainText('was ein Räuber erbeuten kann');
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('advent-hints')).toContainText('Gibt es ein Schloss, für das gar kein Schlüssel reisen muss?');
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('s3-smithy')).toBeVisible();
+  await page.getByTestId('s3-smith-press').click();
+  await expect(page.getByTestId('s3-smith-lock')).toHaveAttribute('data-shut', 'true');
+  await page.getByTestId('s3-smith-open').click();
+  await expect(page.getByTestId('s3-smithy')).toContainText('Verschicken muss man nur offene Schlösser');
+  await expect(page.getByTestId('s3-order-3')).toHaveAttribute('data-pointed', '');
+
+  // Snap locks: a basket is taken and replaced, nothing is read.
+  await sixMonths(page, 3);
+  await expect(page.getByTestId('s3-read')).toHaveText('0');
+  await expect(page.getByTestId('s3-chronicle')).toContainText('Der König schickt Adelheid einen neuen Korb.');
+  await expect(page.getByTestId('s3-verdict')).toContainText('kein Bericht wurde gelesen');
+  await expect(page.getByTestId('s3-slow-button')).toBeHidden();
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+});
+
+test('S3: the robber’s basket, the gift for Bertram, then "Wo gibt es das heute?" and the Auflösung', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openS3(page);
+  await sixMonths(page, 3);
+  await page.getByTestId('advent-next').click();
+
+  // Schritt 2: nothing he tries opens anything; then the basket goes into the river.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Was erbeutet der Räuber?');
+  await page.getByTestId('s3-try-0').click();
+  await expect(page.getByTestId('s3-basket-scene')).toContainText('Die Truhe bleibt zu.');
+  await page.getByTestId('s3-try-2').click();
+  await expect(page.getByTestId('s3-basket-scene')).toContainText('Ein Schlüssel war nie dabei.');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('s3-try-1').click();
+  await expect(page.getByTestId('s3-basket')).toHaveAttribute('data-shut', '1');
+  await expect(page.getByTestId('s3-basket')).toHaveAttribute('data-thrown', 'true');
+  await expect(page.getByTestId('s3-basket-scene')).toContainText('wirft ihn in den Fluss');
+  await page.getByTestId('advent-next').click();
+
+  // Schritt 3: the king's lock spoils the surprise, Bertram's key is copied, his own snap lock works.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Neue Lage');
+  await page.getByTestId('s3-gift-0').click();
+  await expect(page.getByTestId('s3-gift-scene')).toContainText('Die Überraschung ist dahin.');
+  await expect(page.getByTestId('s3-gift-0')).toHaveClass(/tried/);
+  await page.getByTestId('s3-gift-3').click();
+  await expect(page.getByTestId('s3-gift-scene')).toContainText('drückt den Schlüssel in Wachs');
+  await page.getByTestId('s3-gift-1').click();
+  await expect(page.getByTestId('s3-gift-scene')).toContainText('steht verschlossen bei Bertram herum');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('s3-gift-2').click();
+  await expect(page.getByTestId('s3-gift-scene')).toContainText('Lesen kann sie nur er');
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');
+  await page.getByRole('button', { name: /Die Bank hat heute geschlossen/ }).click();
+  await expect(page.getByTestId('advent-reply')).toContainText('Denk an den Korb');
+  await page.getByRole('button', { name: /ihr „offenes Schloss“ geschickt/ }).click();
+  await expect(page.getByTestId('advent-resolution')).toContainText('Verschlüsselung mit öffentlichem Schlüssel');
+  expect(await stored(page, 'advent')).toEqual({ finished: ['S3'] });
+  expect(await stored(page, 'points')).toBeNull();
+  await page.getByTestId('advent-done').click();
+  await expect(door(page, S3_DAY)).toHaveAttribute('data-status', 'finished');
 });

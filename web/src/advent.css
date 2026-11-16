@@ -1,7 +1,8 @@
 /*
  * The advent calendar (views/advent.ts): the grid of 24 doors, the shared door frame (phases, story, choices, scenes,
  * the help box, the Auflösung), T4's scene and gold pile (advent/dragon-view.ts), the Zeitleiste
- * (advent/timeline-view.ts) and C2's ledger (advent/ledger-view.ts).
+ * (advent/timeline-view.ts), C2's ledger (advent/ledger-view.ts), the Karte des Reiches (advent/realm-view.ts) and S3
+ * (advent/padlock-view.ts).
  */
 :root {
   --advent-wood: #7a3b22;
@@ -974,4 +975,659 @@
   .tl-actor[data-state='waiting'] .tl-hourglass {
     animation: none;
   }
+}
+
+/* ------------------------------------------------------------ the Karte des Reiches (advent/realm-view.ts) */
+
+.advent {
+  --rm-land: #e9e0c4;
+  --rm-road: #a8875a;
+  --rm-river: #6fa3c8;
+  --rm-river-bank: #c9dbe6;
+  --rm-tree: #4f7a43;
+  --rm-trunk: #6b4a2b;
+  --rm-wall: #cfc4ad;
+  --rm-wall-line: #5c5242;
+  --rm-label: #3a3022;
+  --rm-label-halo: #f4ecd6;
+  --rm-robber: #3f3a33;
+  --rm-messenger: #3f6fb0;
+  --rm-chest: #8a5a2b;
+  --rm-read: #c0392b;
+}
+
+.rm {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--advent-scene-border);
+  background: var(--rm-land);
+}
+
+@media (prefers-color-scheme: dark) {
+  .advent {
+    --rm-land: #2c2a20;
+    --rm-road: #8c7650;
+    --rm-river: #3f6f94;
+    --rm-river-bank: #2f4250;
+    --rm-tree: #4e7a44;
+    --rm-trunk: #8a6a48;
+    --rm-wall: #b5aa92;
+    --rm-wall-line: #2a251d;
+    --rm-label: #efe5cc;
+    --rm-label-halo: #2c2a20;
+    --rm-robber: #191714;
+    --rm-messenger: #7aa7e0;
+    --rm-chest: #b07a40;
+    --rm-read: #ff6b5a;
+  }
+}
+
+.rm-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rm-land {
+  fill: var(--rm-land);
+}
+
+.rm-river,
+.rm-river-bank {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rm-river {
+  stroke: var(--rm-river);
+  stroke-width: 7;
+}
+
+.rm-river-bank {
+  stroke: var(--rm-river-bank);
+  stroke-width: 12;
+}
+
+.rm-road {
+  stroke: var(--rm-road);
+  stroke-width: 2.4;
+  stroke-dasharray: 5 3;
+  stroke-linecap: round;
+}
+
+.rm-road.mark-on {
+  stroke: var(--advent-gold-dark);
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+.rm-length-bg {
+  fill: var(--rm-label-halo);
+  stroke: var(--rm-road);
+}
+
+.rm-length {
+  font-size: 9px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--rm-label);
+}
+
+.rm-tree {
+  fill: var(--rm-tree);
+}
+
+.rm-trunk {
+  stroke: var(--rm-trunk);
+  stroke-width: 1.6;
+}
+
+.rm-wall,
+.rm-church,
+.rm-house,
+.rm-hut {
+  fill: var(--rm-wall);
+  stroke: var(--rm-wall-line);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.rm-keep {
+  fill: #e3d9c2;
+}
+
+.rm-door {
+  fill: var(--rm-wall-line);
+}
+
+.rm-pole,
+.rm-cross {
+  stroke: var(--rm-wall-line);
+  stroke-width: 1.2;
+  fill: none;
+}
+
+.rm-flag {
+  fill: #3f6fb0;
+}
+
+.rm-flag-king {
+  fill: #c0392b;
+}
+
+.rm-stone {
+  fill: #b8b2a4;
+  stroke: #6e675a;
+  stroke-width: 0.8;
+}
+
+.rm-bridge {
+  fill: #9b7b55;
+  stroke: #5a4128;
+  stroke-width: 1;
+}
+
+.rm-bridge-rail {
+  fill: none;
+  stroke: #5a4128;
+  stroke-width: 1;
+}
+
+.rm-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--rm-label);
+  paint-order: stroke;
+  stroke: var(--rm-label-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.rm-label-big {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rm-forest + .rm-forest .rm-label,
+.rm-place.rm-forest .rm-label {
+  font-style: italic;
+}
+
+.rm-ring {
+  fill: none;
+  stroke: none;
+}
+
+.rm-place.mark-alert .rm-ring {
+  stroke: var(--rm-read);
+  stroke-width: 3;
+  animation: rm-pulse 1.2s ease-in-out infinite;
+}
+
+.rm-place.mark-from .rm-ring,
+.rm-place.mark-to .rm-ring {
+  stroke: var(--advent-gold-dark);
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+
+@keyframes rm-pulse {
+  50% {
+    stroke-width: 6;
+    opacity: 0.6;
+  }
+}
+
+.rm-place[role='button'] {
+  cursor: pointer;
+}
+
+.rm-tag rect {
+  fill: var(--surface);
+  stroke: var(--rm-label);
+  stroke-width: 0.8;
+}
+
+.rm-tag text {
+  font-size: 9px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--fg);
+}
+
+.rm-head {
+  fill: #f1c7a1;
+  stroke: #5a3a22;
+  stroke-width: 0.8;
+}
+
+.rm-body {
+  stroke: #1d1a16;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+
+.rm-messenger {
+  fill: var(--rm-messenger);
+}
+
+.rm-guard {
+  fill: #7d7d7d;
+}
+
+.rm-spear {
+  stroke: #5a4128;
+  stroke-width: 1.2;
+}
+
+.rm-thief,
+.rm-robber {
+  fill: var(--rm-robber);
+}
+
+.rm-face {
+  fill: #e3b48c;
+}
+
+.rm-sack {
+  fill: #b08a55;
+  stroke: #5a4128;
+  stroke-width: 0.8;
+}
+
+.rm-sack-tie {
+  stroke: #5a4128;
+  stroke-width: 1;
+}
+
+.rm-badge {
+  fill: var(--rm-read);
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.rm-badge-n {
+  font-size: 8px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #fff;
+}
+
+.rm-chest {
+  fill: var(--rm-chest);
+  stroke: #3d2812;
+  stroke-width: 0.9;
+}
+
+.rm-chest-band {
+  stroke: #3d2812;
+  stroke-width: 0.9;
+}
+
+.rm-chest-read {
+  fill: var(--rm-read);
+}
+
+.rm-lock,
+.rm-key,
+.rm-shackle {
+  fill: var(--advent-gold);
+  stroke: #6e5310;
+  stroke-width: 0.8;
+}
+
+.rm-shackle {
+  fill: none;
+  stroke: #8a8f96;
+  stroke-width: 1.2;
+}
+
+.rm-key-bit {
+  fill: none;
+  stroke: #6e5310;
+  stroke-width: 1.6;
+}
+
+.rm-paper {
+  fill: #fffaf0;
+  stroke: #6e675a;
+  stroke-width: 0.6;
+}
+
+.rm-paper-lines {
+  stroke: #6e675a;
+  stroke-width: 0.6;
+}
+
+.rm-basket {
+  fill: #c89b5b;
+  stroke: #6b4a2b;
+  stroke-width: 0.9;
+}
+
+.rm-basket-weave {
+  stroke: #6b4a2b;
+  stroke-width: 0.6;
+  fill: none;
+}
+
+.rm-letter {
+  fill: #fffaf0;
+  stroke: #6e675a;
+  stroke-width: 0.8;
+}
+
+.rm-letter-fold {
+  fill: none;
+  stroke: #6e675a;
+  stroke-width: 0.8;
+}
+
+.rm-wax {
+  fill: #c0392b;
+  stroke: #6e1f15;
+  stroke-width: 0.8;
+}
+
+.rm-key-print {
+  fill: none;
+  stroke: #6e1f15;
+  stroke-width: 1.2;
+}
+
+.rm-walker {
+  transition: opacity 0.4s;
+}
+
+.rm-walker.vanished {
+  opacity: 0;
+}
+
+.rm-walker.stopped .rm-carry {
+  animation: rm-shake 0.4s ease-in-out infinite;
+}
+
+@keyframes rm-shake {
+  50% {
+    transform: translate(0, -21px) rotate(-8deg);
+  }
+}
+
+.rm-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-place.mark-alert .rm-ring,
+  .rm-walker.stopped .rm-carry {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------ S3: das Schnappschloss (advent/padlock-view.ts) */
+
+.s3-game {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.s3-mapbox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.s3-month {
+  margin: 0;
+  font-weight: 700;
+}
+
+.s3-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.s3-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.s3-board {
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.s3-board.has-read {
+  border-color: var(--red);
+  background: var(--red-bg);
+}
+
+.s3-board-title {
+  margin: 0;
+}
+
+.s3-board strong {
+  font-size: 1.3rem;
+}
+
+.s3-board-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+}
+
+.s3-board-list li {
+  padding: 0.05rem 0.5rem;
+  border-radius: 0.3rem;
+  background: #fffaf0;
+  color: #3a3022;
+  border: 1px solid var(--red);
+}
+
+.s3-sacks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.s3-sacks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.s3-sack-who {
+  font-weight: 600;
+}
+
+.s3-sack-empty {
+  color: var(--muted);
+}
+
+.s3-sack-items {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.1rem;
+}
+
+.s3-chronicle {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.s3-chronicle:empty {
+  display: none;
+}
+
+.advent-choices .choice.pointed {
+  outline: 3px dashed var(--advent-open);
+  outline-offset: 2px;
+}
+
+.s3-smithy {
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--advent-open);
+  background: var(--advent-open-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.s3-smithy h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.s3-smithy p {
+  margin: 0;
+}
+
+.s3-smithy-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.s3-lock {
+  flex: none;
+  width: 3.6rem;
+}
+
+.s3-lock-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.s3-shackle,
+.s3-shackle-sm {
+  fill: none;
+  stroke: #8a8f96;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.s3-shackle-sm {
+  stroke-width: 1.6;
+}
+
+.s3-lock-body,
+.s3-lock-sm {
+  fill: var(--advent-gold);
+  stroke: #6e5310;
+  stroke-width: 1.5;
+}
+
+.s3-lock-sm {
+  stroke-width: 0.8;
+}
+
+.s3-lock-shut {
+  fill: var(--advent-gold-dark);
+}
+
+.s3-keyhole {
+  fill: #3a2a10;
+}
+
+.s3-basket-scene {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--advent-scene-border);
+}
+
+.s3-basket-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  --rm-river: #6fa3c8;
+  --rm-tree: #4f7a43;
+  --rm-trunk: #6b4a2b;
+  --rm-robber: #3f3a33;
+  --rm-chest: #8a5a2b;
+}
+
+.s3-bg {
+  fill: #dfe9d0;
+}
+
+.s3-ground {
+  fill: #a4b77d;
+}
+
+.s3-basket-art .rm-river {
+  fill: none;
+}
+
+.s3-basket {
+  transition: transform 0.8s ease-in;
+}
+
+.s3-basket.thrown {
+  opacity: 0.85;
+}
+
+.s3-splash path {
+  fill: none;
+  stroke: #e8f3fb;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+@media (prefers-color-scheme: dark) {
+  .s3-basket-art {
+    --rm-river: #3f6f94;
+    --rm-robber: #191714;
+  }
+
+  .s3-bg {
+    fill: #233026;
+  }
+
+  .s3-ground {
+    fill: #3d4a2c;
+  }
+}
+
+.s3-chronicle ul {
+  margin: 0.1rem 0 0;
+  padding-left: 1rem;
+}
+
+.s3-chronicle {
+  list-style: none;
+  padding-left: 0;
+}
+
+.s3-game .advent-scene ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.s3-chronicle-box summary {
+  cursor: pointer;
+  font-weight: 600;
 }

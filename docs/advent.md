@@ -4,7 +4,7 @@
 player decides, there are no points, stars or scores (success shows in the game itself). The content of the doors is
 planned in [advent-interactive.md](advent-interactive.md) (the written-out versions are binding).
 
-**Status: frame, the Zeitleiste, the Karte des Reiches and the doors T4, C2 and S3 built, the other 21 doors not yet**; the route is `#/advent`, listed first under "Spiele"
+**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange and the doors T4, C2, S3 and C7 built, the other 20 doors not yet**; the route is `#/advent`, listed first under "Spiele"
 on Home. The calendar is German only; its Home card is translated.
 
 ## Which day, which door
@@ -131,8 +131,52 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   in every order (with own locks it costs only Ried's chest; with snap locks there is no key to steal); with armed
   men the shared lock stays; the months are März–August.
 
+## The Warteschlange (C7, later N5 and N7)
+
+- Rules (pure): `web/src/advent/queue.ts`. `Clock`: `at(time, what)` / `after(delay, what)`, `run(until)` lets
+  everything due happen in time order (same time: in the order planned); what happens may plan more, and `run` can be
+  called again with a later time, so a player can act while time runs (N5's "Abschrift schicken" at `clock.now`).
+  `Line<T>`: first come, first served, with since when each one waits (`longest`, `waitingLongerThan` for N7's moldy
+  sacks, `joinFront`, `remove`). `Film<S>`: snapshots by time, `at(t)` for playing a day back. `seeded(seed)`: the same
+  "random" every time (N5: which messenger slips). Time is just a number (C7 minutes after 8, N5/N7 days). Unit tests
+  include an N7-like mill (30 sacks a day in, 10 out, the pile reaches 200) and N5-like letters with loss, answers and
+  copies after five days.
+- Screen: `web/src/advent/queue-view.ts`. `createTimeLapse({ from, to, rate, onTime })` runs the time with
+  requestAnimationFrame and calls the door's drawing every frame (`play`, `finish`, `stop`, `setFast`; reduced motion
+  jumps to the end); `timeControls` ("Schneller", "Bis zum Ende"); `createBoard(caption, columns)`, a table with one row
+  per run, kept in order of a number (C7: the hourglass), the latest marked.
+
+## C7 Die Sanduhr der Audienz
+
+- Rules: `web/src/advent/audience.ts`. The doc's twenty petitioners (Gerbrand 720 minutes: ten years of wool prices),
+  8:00 to the bell at 18:00 (600 minutes), every turn 2 minutes (1 forward and bow, 1 stepping back). Rules: `line`
+  (0 of 20), `rank` (Graf, then Gerbrand: only the Graf, at 8:42), `shortest` (everybody claims "Nur ganz kurz,
+  Majestät", the order stays: 0), `sentence` (one minute each; matters under 10 minutes fit, the other 10 go home; the
+  hall is empty at 9:00), `slice` (round robin; nobody steps forward who cannot bow before the bell; at the bell the
+  line and a speaker cut off go home). `hallAt(day, t)` gives everybody's place and the sand at any minute;
+  `outcome` the board's numbers; `thursdays(slice)` Gerbrand's weeks for the Neue Lage. Unit tests reproduce the doc's
+  table exactly (1: 13, 9:09, 15:27, 400; 5: 17, 8:18, 10:28, 178; 15: 18, 8:33, 8:29, 86; 30: 18, 8:48, 8:44, 60;
+  120: 18, 10:18, 10:14, 40) and that on the slider the goal holds exactly for 15 to 40.
+- Screen: `web/src/advent/audience-view.ts` (the throne hall: sky and sun from 8 to 6, the clock, the queen with the
+  hourglass, the line along the bottom with a bar of minutes over each, the left door "heim" and the right door
+  "fertig" with counts, the bell), door data `web/src/advent/doors/c7-audience.ts`.
+- Steps: (1) "Audienz beginnt": Gerbrand talks all day, 0 of 20; (2) four rules, each a day in time-lapse; wrong ones
+  are struck through; the big hourglass from the treasury (120 minutes) ends the step: 18 done, but the widow at 10:14;
+  (3) the slider (1, 5, 10, … 120 minutes), "Tag beginnen", the scribe's board, "Wer wann fertig wurde" and the
+  queen's verdict; the goal (widow and boy before 9, at least 18 done) ends the step; (4) Neue Lage: Gerbrand complains;
+  "redet zu Ende" and "gar nicht mehr dran" get their scenes, "redet nächste Woche weiter" shows the scribe's sheet,
+  Thursday by Thursday with the player's hourglass (5 or 6 Thursdays).
+- Help level 3 (step 3): the scholar sets the slider to 15 and it gets a dashed outline.
+- Choices not in the doc: the slider goes in steps of five (plus 1 minute): with every single minute the goal would
+  also hold at 13 and 41 (a unit test shows it), so the steps make the doc's "15 to 40" exact. Step 2's hourglass is
+  the big one of two hours, so step 3 has something to improve. Gerbrand needs 720 minutes; the petitioners' matters
+  ("about") and looks; the "sentence" rule's line at 10 minutes (exactly half go home, as in the doc); in the Neue Lage
+  whoever was not done comes back in front and the others are new petitioners with the same matters. The doc's step 2
+  scene says the boy is done and the widow right after; with the widow ahead of him in line she is done first for any
+  hourglass of 10 minutes or more, so the game says it that way round.
+
 ## Tests
 
 `web/src/advent/*.test.ts` (dates, override, mapping rules, door data, the dragon's numbers, the Zeitleiste with a
-C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order) and `e2e/advent.spec.ts`
-(Home card, November/December, T4, C2 and S3 played to the end with `?heute=`).
+C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order, the Warteschlange with N5/N7-like toys, C7's table and rules) and
+`e2e/advent.spec.ts` (Home card, November/December, T4, C2, S3 and C7 played to the end with `?heute=`).

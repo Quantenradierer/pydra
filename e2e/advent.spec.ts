@@ -2,10 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY_TO_DOOR } from '../web/src/advent/calendar.ts';
 import { stored } from './helpers.ts';
 
-/** The days T4 (Das Gold des Drachen), C2 (Zwei Schreiber, ein Kassenbuch) and S3 (Das Schnappschloss) are on for now (the order is provisional). */
+/** The days T4 (Das Gold des Drachen), C2 (Zwei Schreiber, ein Kassenbuch), S3 (Das Schnappschloss) and C7 (Die Sanduhr der Audienz) are on for now (the order is provisional). */
 const T4_DAY = DAY_TO_DOOR.indexOf('T4') + 1;
 const C2_DAY = DAY_TO_DOOR.indexOf('C2') + 1;
 const S3_DAY = DAY_TO_DOOR.indexOf('S3') + 1;
+const C7_DAY = DAY_TO_DOOR.indexOf('C7') + 1;
 
 /** Opens the calendar as if today were `date` (the `?heute=` override). */
 async function openCalendar(page: Page, date: string) {
@@ -466,4 +467,131 @@ test('S3: the robber’s basket, the gift for Bertram, then "Wo gibt es das heut
   expect(await stored(page, 'points')).toBeNull();
   await page.getByTestId('advent-done').click();
   await expect(door(page, S3_DAY)).toHaveAttribute('data-status', 'finished');
+});
+
+async function openC7(page: Page) {
+  await openCalendar(page, '2026-12-24');
+  await door(page, C7_DAY).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Die Sanduhr der Audienz');
+  await expect(page.getByTestId('advent-door')).toContainText('Jeden Donnerstag hält Königin Mechthild Audienz');
+  await page.getByTestId('advent-next').click();
+}
+
+/** Sets the hourglass on the slider (its stops are 1, 5, 10, … 120 minutes) and lets the day run. */
+async function glassDay(page: Page, minutes: number) {
+  const index = minutes === 1 ? 0 : minutes / 5;
+  await page.getByTestId('c7-slider').fill(String(index));
+  await expect(page.getByTestId('c7-glass-value')).toHaveText(minutes === 1 ? '1 Minute' : `${minutes} Minuten`);
+  await page.getByTestId('c7-day').click();
+  await expect(page.getByTestId('c7-hall')).toHaveAttribute('data-over', 'true');
+}
+
+test('C7: the day runs in the throne hall: the people move, the speaker steps forward, the bell rings', async ({ page }) => {
+  await openC7(page);
+  await expect(page.locator('.c7-fig')).toHaveCount(20);
+  await expect(page.getByTestId('c7-clock')).toHaveText('8:00');
+  await page.getByTestId('c7-start').click();
+  await expect(page.getByTestId('c7-say')).toContainText('Gerbrand: die Wollpreise');
+  await expect(page.getByTestId('c7-clock')).not.toHaveText('8:00');
+  await page.getByTestId('queue-fast').click();
+  await expect(page.getByTestId('queue-fast')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('queue-skip').click();
+  await expect(page.getByTestId('c7-clock')).toHaveText('18:00');
+  await expect(page.getByTestId('c7-say')).toHaveText('Die Abendglocke läutet. Wer noch wartet, geht heim.');
+  await expect(page.locator('.c7-fig.gone')).toHaveCount(20);
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+});
+
+test('C7: as before, the rules, the hourglass on the slider with the scribe’s board, help', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openC7(page);
+
+  // Schritt 1: Gerbrand talks all day.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Wie bisher');
+  await page.getByTestId('c7-start').click();
+  await expect(page.getByTestId('c7-tally')).toHaveText('Durch die rechte Tür: 0 von 20.');
+  await expect(page.getByTestId('c7-hall')).toHaveAttribute('data-left', '20');
+  await page.getByTestId('advent-next').click();
+
+  // Schritt 2: three rules fail, the hourglass works but is too big.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Eine Regel');
+  await page.getByTestId('c7-rule-0').click();
+  await expect(page.getByTestId('c7-result')).toContainText('Der Graf ist um 8:42 fertig.');
+  await expect(page.getByTestId('c7-result')).toContainText('1 von 20');
+  await expect(page.getByTestId('c7-rule-0')).toHaveClass(/tried/);
+  await page.getByTestId('c7-rule-1').click();
+  await expect(page.getByTestId('c7-before')).toContainText('Nur ganz kurz, Majestät.');
+  await expect(page.getByTestId('c7-result')).toContainText('0 von 20');
+  await page.getByTestId('c7-rule-2').click();
+  await expect(page.getByTestId('c7-result')).toContainText('Um 9:00 ist der Saal leer.');
+  await expect(page.getByTestId('c7-hall')).toHaveAttribute('data-left', '10');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('c7-rule-3').click();
+  await expect(page.getByTestId('c7-result')).toContainText('Um 10:02 ist der Sand durchgelaufen');
+  await expect(page.getByTestId('c7-result')).toContainText('die Witwe stand bis 10:14 im Saal, und der Junge bis 10:18');
+  await expect(page.getByTestId('c7-hall')).toHaveAttribute('data-right', '18');
+  await page.getByTestId('advent-next').click();
+
+  // Schritt 3: the doc's table, row by row, sorted by the size of the hourglass.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Die Sanduhr einstellen');
+  await glassDay(page, 120);
+  await expect(page.getByTestId('c7-result')).toContainText('„Das geht besser“');
+  await glassDay(page, 1);
+  await expect(page.getByTestId('c7-result')).toContainText('400 Minuten gingen allein fürs Vortreten');
+  await glassDay(page, 5);
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  const rows = page.getByTestId('c7-board').locator('tbody tr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toHaveText(['1 Min.', '13', '9:09', '15:27', '400 Min.'].join(''));
+  await expect(rows.nth(1)).toHaveText(['5 Min.', '17', '8:18', '10:28', '178 Min.'].join(''));
+  await expect(rows.nth(2)).toHaveText(['120 Min.', '18', '10:18', '10:14', '40 Min.'].join(''));
+
+  // Help: the scholar sets the slider to 15.
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('advent-hints')).toContainText('Wo geht die Zeit hin?');
+  await page.getByTestId('advent-help').click();
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('c7-scholar')).toContainText('auf 15 Minuten');
+  await expect(page.getByTestId('c7-glass-value')).toHaveText('15 Minuten');
+  await page.getByTestId('c7-day').click();
+  await expect(page.getByTestId('c7-result')).toContainText('Die Witwe ist um 8:29 fertig, der Junge um 8:33, und 18 gehen zufrieden');
+  await expect(rows.nth(2)).toHaveText(['15 Min.', '18', '8:33', '8:29', '86 Min.'].join(''));
+  await expect(rows.nth(2)).toHaveAttribute('data-met', 'true');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+  await glassDay(page, 30);
+  await expect(rows.nth(3)).toHaveText(['30 Min.', '18', '8:48', '8:44', '60 Min.'].join(''));
+});
+
+test('C7: Neue Lage with Gerbrand’s sheet, then "Wo gibt es das heute?" and the Auflösung', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openC7(page);
+  await page.getByTestId('c7-start').click();
+  await page.getByTestId('advent-next').click();
+  await page.getByTestId('c7-rule-3').click();
+  await page.getByTestId('advent-next').click();
+  await glassDay(page, 20);
+  await expect(page.getByTestId('c7-result')).toContainText('So soll meine Audienz sein.');
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 4: Neue Lage');
+  await page.getByTestId('c7-week-0').click();
+  await expect(page.getByTestId('c7-scene')).toContainText('wieder wie am ersten Donnerstag');
+  await page.getByTestId('c7-week-1').click();
+  await expect(page.getByTestId('c7-scene')).toContainText('niemand hört ihn an');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('c7-week-2').click();
+  await expect(page.getByTestId('c7-sheet')).toContainText('Sanduhr: 20 Minuten');
+  await expect(page.getByTestId('c7-sheet')).toContainText('1. Donnerstag: 100 Minuten, stehen geblieben in Jahr 2.');
+  await expect(page.getByTestId('c7-sheet')).toContainText('6. Donnerstag: 68 Minuten, fertig mit Jahr 10.');
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');
+  await page.getByRole('button', { name: /Nur das Programm im Vordergrund/ }).click();
+  await expect(page.getByTestId('advent-reply')).toContainText('Dann würde die Musik verstummen');
+  await page.getByRole('button', { name: /viele hundertmal in der Sekunde/ }).click();
+  await expect(page.getByTestId('advent-resolution')).toContainText('Zeitscheiben-Verfahren');
+  expect(await stored(page, 'advent')).toEqual({ finished: ['C7'] });
+  expect(await stored(page, 'points')).toBeNull();
+  await page.getByTestId('advent-done').click();
+  await expect(door(page, C7_DAY)).toHaveAttribute('data-status', 'finished');
 });

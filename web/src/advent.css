@@ -1,8 +1,8 @@
 /*
  * The advent calendar (views/advent.ts): the grid of 24 doors, the shared door frame (phases, story, choices, scenes,
  * the help box, the Auflösung), T4's scene and gold pile (advent/dragon-view.ts), the Zeitleiste
- * (advent/timeline-view.ts), C2's ledger (advent/ledger-view.ts), the Karte des Reiches (advent/realm-view.ts) and S3
- * (advent/padlock-view.ts).
+ * (advent/timeline-view.ts), C2's ledger (advent/ledger-view.ts), the Karte des Reiches (advent/realm-view.ts), S3
+ * (advent/padlock-view.ts), the Warteschlange (advent/queue-view.ts) and C7's throne hall (advent/audience-view.ts).
  */
 :root {
   --advent-wood: #7a3b22;
@@ -1630,4 +1630,384 @@
 .s3-chronicle-box summary {
   cursor: pointer;
   font-weight: 600;
+}
+
+/* ------------------------------------------------------------ the Warteschlange (queue-view.ts) */
+
+.queue-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.queue-controls button[aria-pressed='true'] {
+  border-color: var(--advent-open);
+  background: var(--advent-open-bg);
+}
+
+.queue-board-wrap {
+  overflow-x: auto;
+}
+
+.queue-board {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-board caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.3rem;
+}
+
+.queue-board th,
+.queue-board td {
+  padding: 0.3rem 0.35rem;
+  border-bottom: 1px solid var(--advent-scene-border);
+  text-align: right;
+}
+
+.queue-board th {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.8rem;
+  vertical-align: bottom;
+}
+
+.queue-board th:first-child,
+.queue-board td:first-child {
+  text-align: left;
+}
+
+.queue-board tr.latest td {
+  background: var(--advent-open-bg);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ C7: the throne hall */
+
+.c7-game {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.c7-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.c7-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.c7-hall {
+  --c7-floor: #e9dfc8;
+  --c7-carpet: #b0413e;
+  --c7-dais: #c9b48a;
+  --c7-wall: #8c7a62;
+  --c7-throne: #8a5a2b;
+  --c7-door: #4a3524;
+  --c7-ink: #3a2f22;
+  --c7-skin: #f0c9a0;
+  --c7-bar: #3776ab;
+  --c7-sand: #d9a441;
+  --c7-glass: rgba(255, 255, 255, 0.55);
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--advent-scene-border);
+  background: var(--c7-floor);
+}
+
+@media (prefers-color-scheme: dark) {
+  .c7-hall {
+    --c7-floor: #2e2a22;
+    --c7-carpet: #7a2a28;
+    --c7-dais: #4f4532;
+    --c7-wall: #5a4c3a;
+    --c7-throne: #9a6a3a;
+    --c7-door: #15100b;
+    --c7-ink: #efe5cc;
+    --c7-skin: #e2b98f;
+    --c7-bar: #7aa7e0;
+    --c7-glass: rgba(255, 255, 255, 0.25);
+  }
+}
+
+.c7-hall-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.c7-sky {
+  fill: rgb(143, 200, 245);
+}
+
+.c7-sun {
+  fill: #ffd34d;
+  stroke: #ffb02e;
+  stroke-width: 2;
+}
+
+.c7-wall {
+  fill: var(--c7-wall);
+}
+
+.c7-floor {
+  fill: var(--c7-floor);
+}
+
+.c7-carpet {
+  fill: var(--c7-carpet);
+  opacity: 0.8;
+}
+
+.c7-dais {
+  fill: var(--c7-dais);
+}
+
+.c7-throne {
+  fill: var(--c7-throne);
+}
+
+.c7-door {
+  fill: var(--c7-door);
+}
+
+.c7-door-label,
+.c7-glass-label,
+.c7-count {
+  fill: var(--c7-ink);
+  font-size: 9px;
+}
+
+.c7-count {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.c7-clock {
+  fill: var(--c7-ink);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.c7-bell {
+  fill: var(--advent-gold-dark);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+
+.c7-bell.ringing path {
+  animation: c7-ring 0.5s ease-in-out 4 alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+
+@keyframes c7-ring {
+  from {
+    transform: rotate(-25deg);
+  }
+
+  to {
+    transform: rotate(25deg);
+  }
+}
+
+.c7-queen-robe {
+  fill: #6a3d9a;
+}
+
+.c7-crown {
+  fill: var(--advent-gold);
+  stroke: var(--advent-gold-dark);
+  stroke-width: 0.5;
+}
+
+.c7-skin {
+  fill: var(--c7-skin);
+}
+
+.c7-hat,
+.c7-hood,
+.c7-coif,
+.c7-kerchief {
+  fill: #4a3a2a;
+}
+
+.c7-kerchief,
+.c7-coif {
+  fill: #f2ede0;
+}
+
+.c7-hood {
+  fill: #2e2e36;
+}
+
+.c7-chain {
+  fill: none;
+  stroke: var(--advent-gold);
+  stroke-width: 1.2;
+}
+
+.c7-glass-frame {
+  stroke: var(--c7-throne);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.c7-glass-bulb {
+  fill: var(--c7-glass);
+  stroke: var(--c7-ink);
+  stroke-width: 0.8;
+}
+
+.c7-sand {
+  fill: var(--c7-sand);
+}
+
+.c7-fig {
+  transition:
+    transform 0.28s linear,
+    opacity 0.4s;
+}
+
+.c7-jump .c7-fig {
+  transition: none;
+}
+
+.c7-fig.gone {
+  opacity: 0;
+}
+
+.c7-fig.sad .c7-skin {
+  transform: translateY(1.5px);
+}
+
+.c7-bar {
+  fill: var(--c7-bar);
+}
+
+.c7-bar-more {
+  fill: none;
+  stroke: var(--c7-bar);
+  stroke-width: 1.2;
+}
+
+.c7-bar-label {
+  fill: var(--c7-ink);
+  font-size: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c7-fig,
+  .c7-bell.ringing path {
+    transition: none;
+    animation: none;
+  }
+}
+
+.c7-say {
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+  border-top: 1px solid var(--advent-scene-border);
+  background: var(--advent-scene-bg);
+  min-height: 1.5em;
+}
+
+.c7-goal {
+  margin: 0;
+  font-weight: 600;
+}
+
+.c7-tally {
+  font-weight: 700;
+}
+
+.c7-slider-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--advent-scene-border);
+  background: var(--advent-scene-bg);
+}
+
+.c7-slider-box.pointed {
+  outline: 3px dashed var(--advent-open);
+  outline-offset: 2px;
+}
+
+.c7-slider-label {
+  font-weight: 600;
+}
+
+.c7-slider {
+  width: 100%;
+  accent-color: var(--advent-gold-dark);
+}
+
+.c7-slider-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.c7-scholar {
+  margin: 0;
+  font-style: italic;
+}
+
+.c7-who summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.c7-who-list {
+  margin: 0.3rem 0 0;
+  padding-left: 1.4rem;
+  font-size: 0.9rem;
+}
+
+.c7-who-list li.home {
+  color: var(--muted);
+}
+
+.c7-sheet {
+  margin: 0.4rem 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.3rem;
+  background: #f6ecd2;
+  color: #3a2f22;
+  border: 1px solid #d8c69a;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .c7-sheet {
+    background: #3a3222;
+    color: #efe5cc;
+    border-color: #5a4c34;
+  }
+}
+
+.c7-sheet figcaption {
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+
+.c7-sheet ol {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
 }

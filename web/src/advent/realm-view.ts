@@ -2,8 +2,11 @@
  * Die Karte des Reiches in the browser (data and routes in realm.ts): land, the river, forests, roads (with their length
  * if the door wants it), castles, seats, the monastery, ford and bridge, each with its name. On top, door by door:
  * figures sitting at a place (robbers with their sack, a hut), messengers that walk routes carrying what they carry
- * (chest, open chest, key, basket, letter), marks on places and roads, small tags beside places (T6's tablets), and
- * an overlay layer for anything else (S5's threads between people). Used by S3, later S5 and T6.
+ * (chest, open chest, key, basket, letter), marks on places and roads, small tags beside places (T6's tablets),
+ * speech bubbles at a place (what a robber says when he stops a messenger: shown the moment it happens, at the spot),
+ * and an overlay layer for anything else (S5's threads between people). Used by S3, later S5 and T6.
+ *
+ * `focus` zooms to a few places; names that would be cut off at the edge of the zoomed view are hidden.
  */
 import { h, svg } from '../dom.ts';
 import { drawnLength, placeOf, pointAlong, roadBetween, type Place, type Realm } from './realm.ts';
@@ -96,12 +99,28 @@ export interface Walker {
   route: readonly string[];
   carry: CarryLook;
   look?: WalkerLook;
-  /** He is stopped here for a while (a robber), carrying `carry` meanwhile; then he goes on, unless it is the end. */
-  pause?: { at: string; carry?: CarryLook };
+  /**
+   * He is stopped here for a while (a robber), carrying `carry` meanwhile; then he goes on, unless it is the end.
+   * `say`: a bubble pops up at the place the moment he is stopped (it stays until the door clears it).
+   */
+  pause?: { at: string; carry?: CarryLook; say?: Bubble };
+  /** Called once, the moment he reaches the pause (at once with `ms` 0): the door can count what just happened. */
+  onStop?(): void;
   /** What he carries once he has arrived (default: the same). */
   arrive?: CarryLook;
   /** Disappears on arrival (into a robber's sack). */
   vanish?: boolean;
+}
+
+/** A speech bubble at a place: `bad` (red), `good` (green) or plain. */
+export interface Bubble {
+  text: string;
+  mood?: 'bad' | 'good';
+  /** Offset of the bubble's tip from the place (default: just above it). */
+  dx?: number;
+  dy?: number;
+  /** Does not cover a bubble already there (a shrug should not hide what just went wrong at the same spot). */
+  weak?: boolean;
 }
 
 export interface Figure {
@@ -136,7 +155,11 @@ export interface RealmMap {
   markRoad(a: string, b: string, mark: string | undefined): void;
   /** A small tag beside a place; undefined removes it. */
   tag(id: string, text: string | undefined): void;
+  /** Figures sitting at places; a badge that changed since the last call bumps once. */
   setFigures(figures: readonly Figure[]): void;
+  /** A speech bubble at a place (one per place, the newest wins); undefined removes it. */
+  bubble(id: string, bubble: Bubble | undefined): void;
+  clearBubbles(): void;
   /** Messengers walk their routes; resolves when all have arrived (at once with `ms` 0). Starting again stops the last. */
   walk(walkers: readonly Walker[], ms: number): Promise<void>;
   /** Removes all walkers and stops a walk. */
@@ -183,11 +206,14 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
   const overlay = el('g', { class: 'rm-overlay' });
   const places = el('g', { class: 'rm-places' });
   const placeEls = new Map<string, SVGGElement>();
+  const labelEls = new Map<string, SVGTextElement>();
   const tags = new Map<string, SVGGElement>();
   for (const p of realm.places) {
     const g = group(`<circle class="rm-ring" r="15"/>${ICON[p.kind]}`, { class: `rm-place rm-${p.kind}`, transform: `translate(${p.x} ${p.y})`, 'data-place': p.id });
     const below = p.kind === 'forest' ? 24 : p.kind === 'castle' ? 20 : p.kind === 'ford' || p.kind === 'bridge' ? 15 : 17;
-    g.append(el('text', { class: `rm-label${p.kind === 'castle' ? ' rm-label-big' : ''}`, y: below }, p.name));
+    const label = el('text', { class: `rm-label${p.kind === 'castle' ? ' rm-label-big' : ''}`, y: below }, p.name);
+    labelEls.set(p.id, label);
+    g.append(label);
     if (o.onPlace) {
       g.setAttribute('tabindex', '0');
       g.setAttribute('role', 'button');
@@ -205,7 +231,10 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
   }
   const figures = el('g', { class: 'rm-figures' });
   const walkers = el('g', { class: 'rm-walkers' });
-  art.append(places, overlay, figures, walkers);
+  const bubbles = el('g', { class: 'rm-bubbles' });
+  const bubbleEls = new Map<string, SVGGElement>();
+  const badges = new Map<string, string | undefined>();
+  art.append(places, overlay, figures, walkers, bubbles);
   const root = h('div', { class: 'rm', 'data-testid': 'realm-map' }, art);
 
   let token = 0;
@@ -224,6 +253,8 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
     root,
     overlay,
     focus(ids) {
+      for (const l of labelEls.values()) l.classList.remove('rm-label-off');
+      for (const g of placeEls.values()) g.classList.remove('rm-place-off');
       if (!ids?.length) return void art.setAttribute('viewBox', full.join(' '));
       const ps = ids.map((id) => placeOf(realm, id));
       const x0 = Math.min(...ps.map((p) => p.x)) - 44;
@@ -231,6 +262,14 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
       const x1 = Math.max(...ps.map((p) => p.x)) + 44;
       const y1 = Math.max(...ps.map((p) => p.y)) + 34;
       art.setAttribute('viewBox', `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+      // A name cut off at the edge reads as a typo ("ilde"): hide it, the road leading out is enough.
+      for (const p of realm.places) {
+        const half = p.name.length * 3.6 + 2;
+        const below = Number(labelEls.get(p.id)!.getAttribute('y'));
+        const off = p.x - half < x0 || p.x + half > x1 || p.y + below > y1 || p.y < y0;
+        labelEls.get(p.id)!.classList.toggle('rm-label-off', off);
+        placeEls.get(p.id)!.classList.toggle('rm-place-off', p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1);
+      }
     },
     markPlace(id, mark) {
       const g = placeEls.get(id);
@@ -260,7 +299,18 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
         ...list.map((f) => {
           const p = placeOf(realm, f.at);
           const g = group(FIGURE[f.look], { class: `rm-figure rm-figure-${f.look}`, transform: `translate(${p.x + (f.dx ?? 0)} ${p.y + (f.dy ?? 0)})`, 'data-figure': f.id });
-          if (f.badge && f.badge !== '0') g.append(el('circle', { class: 'rm-badge', cx: 12, cy: -8, r: 5.5 }), el('text', { class: 'rm-badge-n', x: 12, y: -5.5 }, f.badge));
+          if (f.badge && f.badge !== '0') {
+            const wide = f.badge.length > 1;
+            const b = el(
+              'g',
+              { class: 'rm-badge-g' },
+              el('rect', { class: 'rm-badge', x: wide ? 5 : 6, y: -14, width: wide ? 14 : 12, height: 12, rx: 6 }),
+              el('text', { class: 'rm-badge-n', x: 12, y: -5.2 }, f.badge),
+            );
+            if (badges.has(f.id) && badges.get(f.id) !== f.badge) b.classList.add('rm-bump');
+            g.append(b);
+          }
+          badges.set(f.id, f.badge);
           if (f.label) g.append(el('title', {}, f.label));
           return g;
         }),
@@ -279,7 +329,7 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
         const length = drawnLength(realm, w.route);
         const idx = w.pause ? w.route.indexOf(w.pause.at) : -1;
         const pauseAt = idx < 0 ? -1 : drawnLength(realm, w.route.slice(0, idx + 1));
-        return { w, g, carry, length, pauseAt, shown: w.carry as CarryLook };
+        return { w, g, carry, length, pauseAt, shown: w.carry as CarryLook, fired: false };
       });
       const longest = Math.max(1, ...items.map((i) => i.length));
       const speed = longest / Math.max(1, ms * 0.7);
@@ -303,6 +353,11 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
         const at = pointAlong(realm, it.w.route, s);
         it.g.setAttribute('transform', `translate(${at.x.toFixed(1)} ${(at.y - 2).toFixed(1)})`);
         const atPause = paused || (it.pauseAt >= 0 && arrived && it.pauseAt >= it.length);
+        if (it.pauseAt >= 0 && s >= it.pauseAt && !it.fired) {
+          it.fired = true;
+          if (it.w.pause?.say) map.bubble(it.w.pause.at, it.w.pause.say);
+          it.w.onStop?.();
+        }
         setCarry(it, atPause && it.w.pause?.carry ? it.w.pause.carry : arrived ? (it.w.arrive ?? it.w.carry) : it.w.carry);
         it.g.classList.toggle('stopped', atPause);
         if (arrived && it.w.vanish) it.g.classList.add('vanished');
@@ -330,6 +385,36 @@ export function createRealmMap(realm: Realm, o: MapOptions = {}): RealmMap {
         for (const it of items) place(it, 0);
         frame = requestAnimationFrame(tick);
       });
+    },
+    bubble(id, b) {
+      if (b?.weak && bubbleEls.has(id)) return;
+      bubbleEls.get(id)?.remove();
+      bubbleEls.delete(id);
+      if (!b) return;
+      const p = placeOf(realm, id);
+      const w = Math.max(18, b.text.length * 5.9 + 10);
+      const x = p.x + (b.dx ?? 0);
+      // Keep the bubble inside the (possibly zoomed) view: its body slides sideways, the tip stays at the spot.
+      const [vx, vy, vw] = (art.getAttribute('viewBox') ?? '0 0 0 0').split(' ').map(Number) as [number, number, number];
+      const y = Math.max(vy + 21, p.y + (b.dy ?? -22));
+      const room = w / 2 - 6;
+      const sx = Math.max(-room, Math.min(room, Math.max(vx + 2 - (x - w / 2), 0) + Math.min(vx + vw - 2 - (x + w / 2), 0)));
+      const g = el(
+        'g',
+        { class: `rm-bubble${b.mood ? ` rm-bubble-${b.mood}` : ''}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, 'data-bubble': id },
+        el(
+          'g',
+          { class: 'rm-bubble-pop' },
+          el('path', { d: `M${(sx - w / 2).toFixed(1)} -19 h${w.toFixed(1)} v14 H4 l-4 5 l-4 -5 H${(sx - w / 2).toFixed(1)}Z` }),
+          el('text', { x: sx.toFixed(1), y: -8.6 }, b.text),
+        ),
+      );
+      bubbleEls.set(id, g);
+      bubbles.append(g);
+    },
+    clearBubbles() {
+      bubbleEls.clear();
+      bubbles.replaceChildren();
     },
     clearWalkers() {
       stopWalk();

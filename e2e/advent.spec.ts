@@ -434,11 +434,16 @@ test('S3: six months with each order: one lock for all, own locks, armed men, th
 
   // One lock for all: three good months, then the key from Ried opens everything in the Dunkelwald.
   await page.getByTestId('s3-order-0').click();
+  // While the months run the choices step aside; the picked order stays above the map.
+  await expect(page.getByTestId('s3-order-1')).toBeHidden();
+  await expect(page.getByTestId('s3-picked')).toContainText('Ein Schloss für alle');
   for (let i = 0; i < 3; i++) await page.getByTestId('s3-month-button').click();
   await expect(page.getByTestId('s3-read')).toHaveText('0');
-  await expect(page.getByTestId('s3-order-1')).toBeDisabled();
   await page.getByTestId('s3-month-button').click();
   await expect(page.getByTestId('s3-latest')).toContainText('Diebe brechen in die Burg Ried ein');
+  // The key from Ried opens Friedrich's chest the same month: the robber's bubble says so.
+  await expect(page.locator('[data-bubble="dunkelwald"]')).toContainText('Offen!');
+  await expect(page.getByTestId('s3-read')).toHaveText('1');
   await expect(page.getByTestId('s3-sacks').locator('[data-robber="dunkelwald"] [aria-label="Schlüssel aus Ried"]')).toBeVisible();
   await page.getByTestId('s3-month-button').click();
   await page.getByTestId('s3-month-button').click();
@@ -450,9 +455,16 @@ test('S3: six months with each order: one lock for all, own locks, armed men, th
   await page.getByTestId('s3-slow-button').click();
   await expect(page.getByTestId('s3-slow')).toContainText('Juni: Hier ging es schief');
   await expect(page.locator('[data-place="dunkelwald"].mark-alert')).toHaveCount(1);
+  await expect(page.locator('[data-bubble="dunkelwald"]')).toContainText('Ein Schlüssel!');
 
-  // Own locks: Bertram's key is copied at the Furt on its way out.
-  await sixMonths(page, 1);
+  // Own locks: Bertram's key is copied at the Furt on its way out. "Bis August" halts once in March, where it went wrong.
+  await page.getByTestId('s3-order-1').click();
+  await page.getByTestId('s3-run').click();
+  await expect(page.getByTestId('s3-month')).toHaveAttribute('data-month', '1');
+  await expect(page.locator('[data-bubble="furt"]')).toContainText('Abdruck!');
+  await expect(page.getByTestId('s3-run')).toBeEnabled();
+  await page.getByTestId('s3-run').click();
+  await expect(page.getByTestId('s3-month')).toHaveAttribute('data-month', '6');
   await expect(page.getByTestId('s3-read')).toHaveText('4');
   await expect(page.getByTestId('s3-board')).toContainText('Mai: Bertram');
   await expect(page.getByTestId('s3-sacks').locator('[data-robber="furt"]')).toHaveAttribute('data-count', '1');
@@ -482,6 +494,10 @@ test('S3: six months with each order: one lock for all, own locks, armed men, th
   await expect(page.getByTestId('s3-read')).toHaveText('0');
   await expect(page.getByTestId('s3-chronicle')).toContainText('Der König schickt Adelheid einen neuen Korb.');
   await expect(page.getByTestId('s3-verdict')).toContainText('kein Bericht wurde gelesen');
+  await expect(page.getByTestId('s3-plaque')).toHaveClass(/none-read/);
+  await expect(page.locator('[data-place="burg"].mark-good')).toHaveCount(1);
+  await expect(page.locator('[data-bubble="burg"]')).toContainText('Alles nur für mich!');
+  await expect(page.getByTestId('s3-order-0')).toBeHidden();
   await expect(page.getByTestId('s3-slow-button')).toBeHidden();
   await expect(page.getByTestId('advent-next')).toBeVisible();
 });
@@ -500,23 +516,27 @@ test('S3: the robber’s basket, the gift for Bertram, then "Wo gibt es das heut
   await expect(page.getByTestId('s3-basket-scene')).toContainText('Ein Schlüssel war nie dabei.');
   await expect(page.getByTestId('advent-next')).toBeHidden();
   await page.getByTestId('s3-try-1').click();
+  await expect(page.getByTestId('s3-basket')).toContainText('Pah! Weg damit!');
   await expect(page.getByTestId('s3-basket')).toHaveAttribute('data-shut', '1');
   await expect(page.getByTestId('s3-basket')).toHaveAttribute('data-thrown', 'true');
-  await expect(page.getByTestId('s3-basket-scene')).toContainText('wirft ihn in den Fluss');
+  await expect(page.getByTestId('s3-basket-scene')).toContainText('wirft den Korb in den Fluss');
   await page.getByTestId('advent-next').click();
 
   // Schritt 3: the king's lock spoils the surprise, Bertram's key is copied, his own snap lock works.
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Neue Lage');
+  await expect(page.locator('[data-place="mathilde"]')).toBeHidden();
   await page.getByTestId('s3-gift-0').click();
   await expect(page.getByTestId('s3-gift-scene')).toContainText('Die Überraschung ist dahin.');
+  await expect(page.locator('[data-bubble="bertram"]')).toContainText('Geht nicht auf!');
   await expect(page.getByTestId('s3-gift-0')).toHaveClass(/tried/);
   await page.getByTestId('s3-gift-3').click();
-  await expect(page.getByTestId('s3-gift-scene')).toContainText('drückt den Schlüssel in Wachs');
+  await expect(page.getByTestId('s3-gift-scene')).toContainText('drückt ihn in Wachs');
   await page.getByTestId('s3-gift-1').click();
   await expect(page.getByTestId('s3-gift-scene')).toContainText('steht verschlossen bei Bertram herum');
   await expect(page.getByTestId('advent-next')).toBeHidden();
   await page.getByTestId('s3-gift-2').click();
   await expect(page.getByTestId('s3-gift-scene')).toContainText('Lesen kann sie nur er');
+  await expect(page.locator('[data-bubble="bertram"]')).toContainText('Offen! Nur für mich.');
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');

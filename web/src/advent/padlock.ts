@@ -166,10 +166,10 @@ export function simulate(strategy: Strategy): Month[] {
       phases.push({ trips });
       if (strategy === 'own') {
         chronicle.push('Zwölf Boten bringen den Fürsten ihre Schlüssel. Alle kommen an.');
-        chronicle.push('An der Furt hält ein Räuber den Boten zu Bertram an, drückt den Schlüssel in Wachs und lässt ihn weiterziehen. Niemand merkt etwas.');
+        chronicle.push('An der Furt drückt der Räuber Bertrams Schlüssel heimlich in Wachs und lässt den Boten ziehen. Niemand merkt etwas.');
       } else {
         chronicle.push('Zwölf Boten bringen den Fürsten je einen Korb offener Schnappschlösser.');
-        chronicle.push('Im Dunkelwald erbeutet der Räuber Adelheids Korb. Er probiert herum und kann damit nur Dinge verschließen.');
+        chronicle.push('Im Dunkelwald erbeutet der Räuber Adelheids Korb. Damit kann er nur zuschließen.');
         phases.push({ trips: [{ seat: STOLEN_BASKET, route: routeFromCastle(STOLEN_BASKET), cargo: 'basket', walker: 'messenger' }] });
         chronicle.push('Der König schickt Adelheid einen neuen Korb.');
       }
@@ -180,15 +180,15 @@ export function simulate(strategy: Strategy): Month[] {
       const thief = (cargo: Cargo): Trip => ({ seat: 'ried', route: ['ried', 'dunkelwald'], cargo, walker: 'thief' });
       if (strategy === 'snap') {
         phases.push({ trips: [thief('basket')] });
-        chronicle.push('Diebe brechen in die Burg Ried ein. Sie finden nur offene Schlösser. Einen Schlüssel gibt es in Ried nicht.');
+        chronicle.push('Diebe brechen in die Burg Ried ein. Sie finden nur offene Schlösser, keinen Schlüssel.');
       } else {
         phases.push({ trips: [thief('key')] });
         sacks.dunkelwald.push({ kind: 'key', of: 'ried', month: m });
         keys.dunkelwald.add(shared ? 'all' : 'ried');
         chronicle.push(
           shared
-            ? 'Diebe brechen in die Burg Ried ein, und der Schlüssel des Grafen ist weg. Er taucht im Säckchen des Räubers im Dunkelwald auf. Es ist derselbe Schlüssel, den alle Fürsten haben.'
-            : 'Diebe brechen in die Burg Ried ein, und der Schlüssel des Grafen ist weg. Er taucht im Säckchen des Räubers im Dunkelwald auf. Er passt nur an die Truhen aus Ried.',
+            ? 'Diebe brechen in die Burg Ried ein und bringen den Schlüssel in den Dunkelwald. Es ist derselbe Schlüssel, den alle Fürsten haben.'
+            : 'Diebe brechen in die Burg Ried ein und bringen den Schlüssel in den Dunkelwald. Er passt nur an die Truhen aus Ried.',
         );
       }
     }
@@ -202,7 +202,7 @@ export function simulate(strategy: Strategy): Month[] {
       if (!robber) return { seat, route, cargo: 'chest', walker };
       const opens = keys[robber].has('all') || keys[robber].has(seat);
       if (strategy === 'escort' && !LOST_FIGHTS.some(([lm, ls]) => lm === m && ls === seat)) {
-        chronicle.push(`${AT[robber]}: Überfall auf den Boten von ${nameOf(seat)}. Die Begleiter jagen den Räuber davon.`);
+        chronicle.push(`${AT[robber]}: Überfall auf ${nameOf(seat)}s Boten. Die Begleiter verjagen den Räuber.`);
         return { seat, route, cargo: 'chest', walker, stop: { at: robber, outcome: 'driven-off' } };
       }
       if (opens) read.push({ seat, month: m, by: robber });
@@ -210,16 +210,16 @@ export function simulate(strategy: Strategy): Month[] {
       if (!keeps(robber)) {
         chronicle.push(
           opens
-            ? `${AT[robber]}: Der Räuber hält den Boten von ${nameOf(seat)} an, öffnet die Truhe mit dem nachgemachten Schlüssel, liest, schließt wieder zu und lässt ihn ziehen.`
-            : `${AT[robber]}: Der Räuber hält den Boten von ${nameOf(seat)} an, bekommt die Truhe nicht auf und lässt ihn ziehen.`,
+            ? `${AT[robber]}: Der Räuber öffnet ${nameOf(seat)}s Truhe mit dem nachgemachten Schlüssel, liest, schließt wieder zu und lässt den Boten ziehen.`
+            : `${AT[robber]}: Der Räuber bekommt ${nameOf(seat)}s Truhe nicht auf und lässt den Boten ziehen.`,
         );
         return { seat, route, cargo: 'chest', walker, stop: { at: robber, outcome: opens ? 'read' : 'looked' } };
       }
       sacks[robber].push({ kind: 'chest', of: seat, month: m, ...(opens ? { read: true } : {}) });
       chronicle.push(
         opens
-          ? `${AT[robber]}: Überfall auf den Boten von ${nameOf(seat)}.${fought} Der Räuber öffnet die Truhe mit dem Schlüssel aus Ried und liest.`
-          : `${AT[robber]}: Überfall auf den Boten von ${nameOf(seat)}. Die Truhe bleibt zu.`,
+          ? `${AT[robber]}: Überfall auf ${nameOf(seat)}s Boten.${fought} Der Schlüssel aus Ried passt, der Räuber liest.`
+          : `${AT[robber]}: Überfall auf ${nameOf(seat)}s Boten. Die Truhe bleibt zu.`,
       );
       return { seat, route: routeUntil(route, robber), cargo: 'chest', walker, stop: { at: robber, outcome: opens ? 'read' : 'kept' } };
     });

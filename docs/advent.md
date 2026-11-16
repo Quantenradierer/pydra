@@ -141,8 +141,12 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 - Screen: `web/src/advent/realm-view.ts`, `createRealmMap(realm, { lengths, onPlace })`: draws everything with names;
   `setFigures` (robbers with a sack and a count, a hut), `walk(walkers, ms)` (messengers, escorts, thieves carrying a
   chest, an opened chest, a key, a basket or a letter; they can be stopped at a place for a while, vanish on arrival;
-  `ms` 0 for reduced motion), `markPlace`/`markRoad`, `tag` (T6's tablets), `focus(ids)` (zoom to a few places, S5),
-  `overlay` (S5's threads). `carryIcon` draws one carried thing for lists below the map.
+  `ms` 0 for reduced motion), `markPlace`/`markRoad` (`alert` ring, `good` gold glow, `from`/`to`), `tag` (T6's
+  tablets), `bubble(id, { text, mood, dx, dy })` (a speech bubble at a place, red `bad` / green `good` / plain, kept
+  inside the view; a walker's `pause.say` pops one the moment he is stopped, and `onStop` lets the door count it right
+  then), `focus(ids)` (zoom to a few places; names that would be cut off at the edge and places outside are hidden),
+  `overlay` (S5's threads). A robber's badge that changed bumps once. Place names are 12 px on the drawing (about
+  11 px on a phone). `carryIcon` draws one carried thing for lists below the map.
 
 ## S3 Das Schnappschloss
 
@@ -156,13 +160,23 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   taken and replaced, the thieves find no key). `firstMishap` gives the moment "Noch einmal langsam" stops at.
   `tryBasket` (step 2) and `giftPlan` (step 3) are pure too. Unit tests check all of it.
 - Screen: `web/src/advent/padlock-view.ts`, door data `web/src/advent/doors/s3-padlock.ts`.
-- Steps: (1) pick an order, "Ein Monat vergeht" six times: messengers walk, robbers' badges and the sack list fill,
-  the board "Berichte, die der Feind gelesen hat" lists each read report; a wrong order is struck through, "Noch
-  einmal langsam" replays the month it went wrong and halts at the place (ring), then the player picks again; snap
-  locks end the step. (2) The robber's basket: hold a lock to the chest, press one shut (it lies on the ground), look
-  for a key; after the first two he throws the basket into the river. (3) Neue Lage on the zoomed map (Albrecht,
-  Furt, Bertram, Königsburg): the king's lock (he opens it), Albrecht's own (stays shut), Bertram's key (copied at the
-  Furt), Bertram's snap lock (basket there, chest back; ends the step).
+- Steps: (1) pick an order (the choices sit under the map; while the months run they step aside and the picked
+  order stands above the map, "anders wählen" until the first month), then "Ein Monat vergeht" or "Bis August" (runs
+  the months on their own and halts once at the month it first goes wrong, e.g. March for own locks, June for one
+  lock for all; pressed again it runs to the end). Messengers walk; where a robber stops one a bubble says what he
+  got ("Zu! Mist.", "Zu.", "Offen!", "Abdruck!", "Au! Weg hier!" for the armed men, "Ein Schlüssel!" when the thieves
+  of Ried arrive), and the plaque "Gelesen: n" above the map and the robbers' badges go up at that moment. Under the
+  map only the current month's news (red where something was read or a key got away), all months collapsed below;
+  the list of read reports and the sacks below that. A wrong order: the verdict, the choices come back with it
+  struck through, "Noch einmal langsam" scrolls back to the map, replays the month it went wrong and halts at the
+  place (ring and bubble). Snap locks end the step: the castle glows, "Alles nur für mich!", every robber "Alles zu!",
+  the plaque turns green at 0, the choices go away. (2) The robber's basket, each try played out with a bubble: the
+  open lock goes to the chest and rattles ("Passt nicht!"), a lock clicks shut and drops to the ground ("Klick … und
+  jetzt?"), the basket is tipped out ("Kein Schlüssel?!"); after the first two the basket flies into the river with a
+  splash ("Pah! Weg damit!"). (3) Neue Lage on the zoomed map, now above the choices (Albrecht, Furt, Bertram,
+  Königsburg): the king's lock ("Geht nicht auf!" at Bertram, "Für mich? Wie nett!" at the castle), Albrecht's own
+  (stays shut), Bertram's key ("Abdruck!" at the Furt), Bertram's snap lock ("Danke!" for the basket, then "Offen! Nur
+  für mich." and a glow at Bertram; ends the step).
 - Help level 3 (steps 1 and 3): "Beim Schmied", a snap lock to press shut and open with the king's key, and the right
   choice gets a dashed outline.
 - Choices not in the doc: the twelve lords' names (Ried, Adelheid, Friedrich, Leopold, Mathilde, Albrecht, Bertram,

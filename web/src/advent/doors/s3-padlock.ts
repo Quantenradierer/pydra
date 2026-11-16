@@ -20,8 +20,8 @@ export const S3: Door = {
       kind: 'play',
       title: 'Wie reisen die Berichte?',
       prompt: [
-        'Auf der Karte: die Königsburg in der Mitte, zwölf Fürstensitze und drei Räuber, im Dunkelwald, im Tannenwald und an der Furt. Unter der Karte siehst du, was sie erbeutet haben.',
-        'Wähle, wie die Berichte reisen sollen.',
+        'Jeden Monat schickt jeder der zwölf Fürsten eine Truhe zur Königsburg. Drei Räuber lauern: im Dunkelwald, im Tannenwald und an der Furt.',
+        'Wähle unter der Karte, wie die Berichte reisen sollen.',
       ],
       help: HELP,
       mount: travelGame,

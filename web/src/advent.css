@@ -1884,7 +1884,7 @@
 }
 
 .rm-label {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   text-anchor: middle;
   fill: var(--rm-label);
@@ -1895,7 +1895,7 @@
 }
 
 .rm-label-big {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 
@@ -2110,9 +2110,78 @@
   vertical-align: middle;
 }
 
+.rm-label-off,
+.rm-place-off {
+  display: none;
+}
+
+.rm-place.mark-good .rm-ring {
+  stroke: var(--advent-gold);
+  stroke-width: 3;
+  fill: color-mix(in srgb, var(--advent-gold) 25%, transparent);
+  animation: rm-pulse 1.6s ease-in-out infinite;
+}
+
+.rm-bubble path {
+  fill: var(--surface, #fff);
+  stroke: var(--rm-wall-line);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+.rm-bubble text {
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--fg, #1d1a16);
+}
+
+.rm-bubble-bad path {
+  fill: var(--rm-read);
+  stroke: #6e1f15;
+}
+
+.rm-bubble-bad text,
+.rm-bubble-good text {
+  fill: #fff;
+}
+
+.rm-bubble-good path {
+  fill: #2f7d3a;
+  stroke: #1b4d22;
+}
+
+.rm-bubble-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: rm-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+@keyframes rm-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+
+.rm-badge-g.rm-bump {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rm-bump 0.5s ease-out;
+}
+
+@keyframes rm-bump {
+  40% {
+    transform: scale(1.7);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rm-place.mark-alert .rm-ring,
-  .rm-walker.stopped .rm-carry {
+  .rm-place.mark-good .rm-ring,
+  .rm-walker.stopped .rm-carry,
+  .rm-bubble-pop,
+  .rm-badge-g.rm-bump {
     animation: none;
   }
 }
@@ -2331,19 +2400,307 @@
   fill: none;
 }
 
-.s3-basket {
-  transition: transform 0.8s ease-in;
-}
-
-.s3-basket.thrown {
-  opacity: 0.85;
-}
-
 .s3-splash path {
   fill: none;
   stroke: #e8f3fb;
   stroke-width: 2;
   stroke-linecap: round;
+}
+
+.s3-splash ellipse {
+  fill: none;
+  stroke: #e8f3fb;
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+
+.s3-splash {
+  animation: s3-splash 0.6s ease-out 0.9s both;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+@keyframes s3-splash {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+/* The basket flies from the robber into the river (it is drawn where it lands). */
+.s3-fly-river {
+  animation: s3-fly-river 0.95s ease-in both;
+  opacity: 0.85;
+}
+
+@keyframes s3-fly-river {
+  0% {
+    transform: translate(-166px, 16px) rotate(0deg);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(-90px, -80px) rotate(-160deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0, 0) rotate(-340deg);
+  }
+}
+
+.s3-fly-river,
+.s3-tip,
+.s3-try-hold,
+.s3-chest-rattle,
+.s3-robber,
+.s3-drop,
+.s3-say-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* An open lock held to the chest: over, rattle, back into the basket. */
+.s3-try-hold {
+  animation: s3-try-hold 1.8s ease-in-out both;
+  opacity: 0;
+}
+
+@keyframes s3-try-hold {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  35%,
+  65% {
+    transform: translate(70px, -4px) rotate(0deg);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(72px, -4px) rotate(14deg);
+  }
+  55% {
+    transform: translate(70px, -4px) rotate(-14deg);
+  }
+  99% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.s3-chest-rattle {
+  animation: s3-rattle 0.18s linear 0.65s 4;
+}
+
+@keyframes s3-rattle {
+  50% {
+    transform: translate(0.5px, 0) rotate(3deg);
+  }
+}
+
+.s3-drop {
+  animation: s3-drop 0.6s cubic-bezier(0.5, 0, 0.7, 1.4) both;
+}
+
+@keyframes s3-drop {
+  from {
+    transform: translate(-30px, -60px);
+  }
+}
+
+.s3-click {
+  font-size: 15px;
+  font-weight: 800;
+  fill: var(--advent-gold-dark);
+  animation: s3-click 1.4s ease-out both;
+}
+
+@keyframes s3-click {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.s3-tip {
+  animation: s3-tip 0.9s ease-in-out;
+}
+
+@keyframes s3-tip {
+  30%,
+  60% {
+    transform: rotate(-70deg);
+  }
+}
+
+.s3-spill {
+  animation: s3-click 1.6s ease-out both;
+}
+
+.s3-grumble {
+  animation: s3-grumble 0.5s ease-in-out;
+}
+
+@keyframes s3-grumble {
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+
+.s3-throw {
+  animation: s3-throw 0.6s ease-out;
+}
+
+@keyframes s3-throw {
+  40% {
+    transform: translate(10px, -6px) rotate(14deg);
+  }
+}
+
+.s3-say path {
+  fill: #fffaf0;
+  stroke: #3a3022;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.s3-say text {
+  font-size: 12px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #3a3022;
+}
+
+.s3-say.angry path {
+  fill: var(--rm-read, #d9483b);
+}
+
+.s3-say.angry text {
+  fill: #fff;
+}
+
+.s3-say-pop {
+  animation: rm-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s3-basket-art * {
+    animation: none !important;
+  }
+
+  .s3-try-hold,
+  .s3-spill,
+  .s3-click {
+    display: none;
+  }
+}
+
+/* The month and the count of read reports, as a strip on top of the map. */
+.s3-mapbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.s3-plaque {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.s3-plaque strong {
+  font-size: 1.15rem;
+  min-width: 1ch;
+  text-align: center;
+}
+
+.s3-plaque.has-read {
+  border-color: var(--red);
+  background: var(--red-bg);
+}
+
+.s3-plaque.none-read {
+  border-color: var(--green, #2f7d3a);
+  background: var(--green-bg, #e6f4e8);
+}
+
+.s3-plaque.bump {
+  animation: s3-plaque-bump 0.5s ease-out;
+}
+
+@keyframes s3-plaque-bump {
+  35% {
+    transform: scale(1.25);
+  }
+}
+
+.s3-picked {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.s3-picked p {
+  margin: 0;
+}
+
+.s3-picked .key {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.s3-picked-text {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.s3-picked .link {
+  margin-left: 0.3rem;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: none;
+  color: var(--accent, #2c6aa0);
+  text-decoration: underline;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.s3-game .advent-scene li[data-bad='true'] {
+  color: var(--red);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s3-plaque.bump {
+    animation: none;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

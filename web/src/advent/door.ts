@@ -11,7 +11,7 @@
  * All texts are German, the door's own words; no points, no stars: success shows in the game itself.
  */
 
-/** A paragraph. `„…“` quotes and *kursiv* are kept as they are written; `*text*` renders in italics. */
+/** A paragraph. `„…“` quotes are kept as they are written; `*text*` renders in italics, `` `text` `` as code. */
 export type Text = string;
 
 /** The help behind "Rat des Hofgelehrten": (1) what to look at, (2) a concrete suggestion, (3) he shows it once. */

@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY_TO_DOOR } from '../web/src/advent/calendar.ts';
 import { stored } from './helpers.ts';
 
-/** The day T4 (Das Gold des Drachen) is on for now (the order is provisional). */
+/** The days T4 (Das Gold des Drachen) and C2 (Zwei Schreiber, ein Kassenbuch) are on for now (the order is provisional). */
 const T4_DAY = DAY_TO_DOOR.indexOf('T4') + 1;
+const C2_DAY = DAY_TO_DOOR.indexOf('C2') + 1;
 
 /** Opens the calendar as if today were `date` (the `?heute=` override). */
 async function openCalendar(page: Page, date: string) {
@@ -155,4 +156,175 @@ test('T4 to the end: halving wins in 10, the million in 20, then "Wo gibt es das
 
   await page.getByTestId('advent-done').click();
   await expect(door(page, T4_DAY)).toHaveAttribute('data-status', 'finished');
+});
+
+// ------------------------------------------------------------------ C2
+
+/** Presses "Weiter" for these people (0, 1, 2 …) one after the other. */
+async function turns(page: Page, ...who: number[]) {
+  for (const w of who) await page.getByTestId(`timeline-go-${w}`).click();
+}
+const book = (page: Page) => page.getByTestId('ledger-value');
+
+test('C2: replaying the autumn on the Zeitleiste (110, 80, 130 with the scholar), all 20 orders, and who did it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openCalendar(page, '2026-12-24');
+  await door(page, C2_DAY).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Zwei Schreiber, ein Kassenbuch');
+  await expect(page.getByTestId('advent-door')).toContainText('In der Schatzkammer der Stadt Lindau steht ein Kassenbuch.');
+  await page.getByTestId('advent-next').click();
+
+  // Aufgabe 1: Arnold, then Berthold: 110.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Nachspielen');
+  await expect(page.getByTestId('ledger-task')).toContainText('Aufgabe 1 von 3');
+  await expect(book(page)).toHaveText('100');
+  await turns(page, 0);
+  await expect(page.getByTestId('timeline-holding-0')).toContainText('Tafel: 100');
+  await turns(page, 0, 0);
+  await expect(page.getByTestId('timeline-actor-0')).toHaveAttribute('data-state', 'done');
+  await turns(page, 1, 1, 1);
+  await expect(book(page)).toHaveText('110');
+  await expect(page.getByTestId('ledger-after')).toContainText('So sollte es sein.');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('ledger-next-task').click();
+
+  // Aufgabe 2: 110 is not what was asked; the story's order gives 80.
+  await expect(page.getByTestId('ledger-task')).toContainText('Bring das Buch auf 80');
+  await turns(page, 0, 0, 0, 1, 1, 1);
+  await expect(page.getByTestId('ledger-after')).toContainText('Das Buch zeigt 110, nicht 80.');
+  await page.getByTestId('timeline-reset').click();
+  await expect(page.getByTestId('timeline')).toHaveAttribute('data-steps', '0');
+  await turns(page, 0, 1, 0, 1, 0, 1);
+  await expect(book(page)).toHaveText('80');
+  await expect(page.getByTestId('timeline-log')).toContainText('Berthold trägt ein: 80 (vorher 130).');
+  await page.getByTestId('ledger-next-task').click();
+
+  // Aufgabe 3 with all three levels of help: the scholar makes the first step, then points the way to 130.
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('advent-hints')).toContainText('Was steht auf Bertholds Tafel');
+  await page.getByTestId('advent-help').click();
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('timeline')).toHaveAttribute('data-steps', '1');
+  for (let i = 0; i < 6 && !(await page.getByTestId('ledger-next-task').isVisible()); i++) await page.locator('[data-pointed]').click();
+  await expect(book(page)).toHaveText('130');
+  await expect(page.getByTestId('ledger-after')).toContainText('Jetzt fehlen die 20 Taler für die Fackeln');
+
+  // All orders at a glance; tapping one plays it.
+  await page.getByTestId('ledger-next-task').click();
+  await expect(page.getByTestId('ledger-overview')).toContainText('Es gibt 20 Reihenfolgen für die sechs Schritte. Nur 2 ergeben 110, 9 ergeben 80, 9 ergeben 130.');
+  await expect(page.locator('.ledger-order')).toHaveCount(20);
+  await page.getByTestId('ledger-order-110-1').click();
+  await expect(book(page)).toHaveText('110');
+  await expect(page.getByTestId('timeline-log').locator('li')).toHaveCount(6);
+  await expect(page.getByTestId('timeline-log').locator('li').first()).toHaveText('Berthold liest ab: 100.');
+  await page.getByTestId('timeline-program-toggle').click();
+  await expect(page.getByTestId('timeline-program')).toContainText('# Berthold\ntafel = buch\ntafel = tafel - 20\nbuch = tafel\n# Arnold');
+  await page.getByTestId('advent-next').click();
+
+  // Wer war es? Wrong guesses get a scene and the player chooses again.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Wer war es?');
+  await page.getByRole('button', { name: 'Arnold.' }).click();
+  await expect(page.getByTestId('advent-scene')).toContainText('Arnold hat die 30 Taler richtig eingetragen');
+  await page.getByRole('button', { name: /Niemand/ }).click();
+  await expect(page.getByTestId('advent-scene')).toContainText('Dann lässt er Arnold gehen.');
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Eine Regel finden');
+});
+
+/** Opens C2 and goes on to step `n` (3: Eine Regel finden), solving the steps before it. */
+async function c2Step(page: Page, n: 3 | 4) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openCalendar(page, '2026-12-24');
+  await door(page, C2_DAY).click();
+  await page.getByTestId('advent-next').click();
+  for (const goal of [[0, 0, 0, 1, 1, 1], [0, 1, 0, 1, 0, 1], [1, 0, 1, 0, 1, 0]]) {
+    await turns(page, ...goal);
+    await page.getByTestId('ledger-next-task').click();
+  }
+  await page.getByTestId('advent-next').click();
+  await page.getByRole('button', { name: /Niemand/ }).click();
+  await page.getByTestId('advent-next').click();
+  if (n === 4) {
+    await page.getByTestId('ledger-rule-2').click();
+    await turns(page, 0, 0, 0, 1, 1, 1);
+    await page.getByTestId('advent-next').click();
+  }
+}
+
+test('C2: the Kämmerer’s rules: quick reckoning and checking break, taking the book along always gives 110', async ({ page }) => {
+  await c2Step(page, 3);
+  // Schneller rechnen: only two cards each, and 80 still happens.
+  await page.getByTestId('ledger-rule-0').click();
+  await expect(page.getByTestId('ledger-rule-scene')).toContainText('Rechnet schneller');
+  await expect(page.getByTestId('timeline-actor-0').locator('.tl-card')).toHaveCount(2);
+  await expect(page.getByTestId('ledger-rule-1')).toBeDisabled();
+  await turns(page, 0, 1, 0, 1);
+  await expect(book(page)).toHaveText('80');
+  await expect(page.getByTestId('ledger-after')).toContainText('Wie schnell sie rechnen, ist egal.');
+  await expect(page.getByTestId('ledger-rule-0')).toBeDisabled();
+  await expect(page.getByTestId('ledger-rule-0')).toHaveClass(/tried/);
+
+  // Nachsehen: Arnold checks, Berthold slips in, Arnold writes: 130.
+  await page.getByTestId('ledger-rule-1').click();
+  await expect(page.getByTestId('timeline-actor-0').locator('.tl-card')).toHaveCount(4);
+  await turns(page, 0, 0, 0);
+  await expect(page.getByTestId('timeline-log')).toContainText('Arnold sieht nach: Es steht noch 100 im Buch, alles stimmt.');
+  await turns(page, 1, 1, 1, 1, 0);
+  await expect(book(page)).toHaveText('130');
+  await expect(page.getByTestId('ledger-after')).toContainText('zwischen Nachsehen und Eintragen passt ein anderer hinein');
+
+  // The book goes along: the other waits on the bench; the scholar finds no way to 80 or 130.
+  await page.getByTestId('ledger-rule-2').click();
+  await turns(page, 0);
+  await expect(page.getByTestId('timeline-actor-1')).toHaveAttribute('data-state', 'waiting');
+  await expect(page.getByTestId('timeline-go-1')).toBeDisabled();
+  await expect(page.getByTestId('ledger-where')).toHaveText('Das Pult ist leer: Das Buch ist bei Arnold.');
+  for (let i = 0; i < 3; i++) await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('ledger-scholar')).toContainText('keinen Weg zu 80 oder 130');
+  await turns(page, 0, 0, 1, 1, 1);
+  await expect(book(page)).toHaveText('110');
+  await expect(page.getByTestId('ledger-after')).toContainText('nur noch 2 Reihenfolgen, und beide ergeben 110');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+});
+
+test('C2: Neue Lage with the Ratsherren, then "Wo gibt es das heute?" and the Auflösung', async ({ page }) => {
+  await c2Step(page, 4);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 4: Neue Lage');
+  // With the book rule, Lambert has to wait while Gotthard has the book.
+  await turns(page, 1);
+  await expect(page.getByTestId('timeline-actor-2')).toHaveAttribute('data-state', 'waiting');
+  await expect(page.getByTestId('ledger-after')).toContainText('Lambert muss auf die Bank, bis Gotthard das Buch zurückbringt.');
+
+  // Not looking at all: the council doesn't know what it can spend.
+  await page.getByTestId('ledger-council-0').click();
+  await expect(page.getByTestId('ledger-rule-scene')).toContainText('Der Rat weiß nicht mehr, was er ausgeben kann.');
+  await expect(page.getByTestId('ledger-council-0')).toBeDisabled();
+
+  // Looking whenever they want: Gotthard reads 100 while Berthold is changing it.
+  await page.getByTestId('ledger-council-1').click();
+  await turns(page, 0, 1, 0, 0);
+  await expect(page.getByTestId('ledger-after')).toContainText('Gotthard hat 100 Taler gelesen, während Berthold noch rechnete');
+  await expect(book(page)).toHaveText('80');
+
+  // Readers together, a writer alone.
+  await page.getByTestId('ledger-council-2').click();
+  await turns(page, 1, 2);
+  await expect(page.getByTestId('ledger-where')).toHaveText('Gotthard und Lambert sehen hinein.');
+  await expect(page.getByTestId('timeline-actor-0')).toHaveAttribute('data-state', 'waiting');
+  await turns(page, 1, 2, 0);
+  await expect(page.getByTestId('timeline-actor-1')).toHaveAttribute('data-state', 'done');
+  await turns(page, 0, 0);
+  await expect(page.getByTestId('ledger-after')).toContainText('Gotthard und Lambert haben zusammen hineingesehen');
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');
+  await page.getByRole('button', { name: /Nichts, Computer sind schnell genug/ }).click();
+  await expect(page.getByTestId('advent-reply')).toContainText('Schneller rechnen hat beim Kassenbuch auch nicht geholfen');
+  await page.getByRole('button', { name: /Den Platz beim Ansehen und Buchen/ }).click();
+  await expect(page.getByTestId('advent-resolution')).toContainText('Wettlaufsituation');
+  await expect(page.getByTestId('advent-resolution').locator('code')).toHaveText('with sperre:');
+  expect(await stored(page, 'advent')).toEqual({ finished: ['C2'] });
+  expect(await stored(page, 'points')).toBeNull();
+  await page.getByTestId('advent-done').click();
+  await expect(door(page, C2_DAY)).toHaveAttribute('data-status', 'finished');
 });

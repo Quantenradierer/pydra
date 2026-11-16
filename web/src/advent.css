@@ -1,6 +1,7 @@
 /*
  * The advent calendar (views/advent.ts): the grid of 24 doors, the shared door frame (phases, story, choices, scenes,
- * the help box, the Auflösung), and T4's scene and gold pile (advent/dragon-view.ts).
+ * the help box, the Auflösung), T4's scene and gold pile (advent/dragon-view.ts), the Zeitleiste
+ * (advent/timeline-view.ts) and C2's ledger (advent/ledger-view.ts).
  */
 :root {
   --advent-wood: #7a3b22;
@@ -600,6 +601,363 @@
   border: 1px solid var(--advent-scene-border);
 }
 
+/* ------------------------------------------------------------ the Zeitleiste (C2, C1) */
+
+.tl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.tl-center {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--advent-scene-bg);
+  border: 1px solid var(--advent-scene-border);
+}
+
+.tl-people {
+  display: grid;
+  grid-template-columns: repeat(var(--tl-people, 2), minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.tl-actor {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tl-figure {
+  display: flex;
+  justify-content: center;
+}
+
+.tl-person {
+  width: 3.6rem;
+  height: auto;
+}
+
+.tl-skin {
+  fill: #f1c9a5;
+  stroke: #8a5a3a;
+  stroke-width: 1;
+}
+
+.tl-robe {
+  stroke: rgb(0 0 0 / 0.35);
+  stroke-width: 1;
+}
+
+.tl-hat,
+.tl-hood {
+  fill: #3b2a20;
+}
+
+.tl-chain {
+  fill: none;
+  stroke: var(--advent-gold);
+  stroke-width: 1.6;
+}
+
+.tl-chain-coin {
+  fill: var(--advent-gold);
+}
+
+.tl-body {
+  transition: transform 0.3s ease;
+}
+
+.tl-bench {
+  fill: var(--advent-wood);
+  stroke: var(--advent-wood);
+  stroke-width: 2.5;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.tl-hourglass {
+  fill: var(--advent-gold);
+  stroke: var(--advent-wood-dark);
+  stroke-width: 1;
+  opacity: 0;
+}
+
+.tl-sand {
+  fill: var(--advent-gold-dark);
+  stroke: none;
+}
+
+/* Who must wait sits on the bench, with an hourglass over his head. */
+.tl-actor[data-state='waiting'] {
+  background: var(--advent-scene-bg);
+}
+
+.tl-actor[data-state='waiting'] .tl-body {
+  transform: translateY(9px);
+}
+
+.tl-actor[data-state='waiting'] .tl-bench,
+.tl-actor[data-state='waiting'] .tl-hourglass {
+  opacity: 1;
+}
+
+.tl-actor[data-state='waiting'] .tl-hourglass {
+  animation: tl-turn 2.4s ease-in-out infinite;
+  transform-origin: 30px 4px;
+}
+
+@keyframes tl-turn {
+  0%,
+  70% {
+    transform: rotate(0);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+.tl-actor[data-state='done'] {
+  border-color: var(--advent-finished);
+}
+
+.tl-name {
+  margin: 0;
+  font-size: 0.95rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tl-holding {
+  min-height: 1.4rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.tl-holding p {
+  margin: 0;
+}
+
+.tl-go {
+  padding: 0.45rem 0.3rem;
+}
+
+.tl-go.pointed {
+  outline: 3px solid var(--advent-open);
+  outline-offset: 2px;
+  background: var(--advent-open-bg);
+}
+
+.tl-go.pointed::after {
+  content: ' · hier';
+  font-weight: 600;
+  color: var(--advent-open);
+}
+
+.tl-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.tl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+.tl-card.current {
+  border: 2px solid var(--advent-open);
+  background: var(--advent-open-bg);
+}
+
+.tl-card.done {
+  opacity: 0.55;
+}
+
+.tl-card.done .tl-card-label::before {
+  content: '✓ ';
+  color: var(--advent-finished);
+}
+
+.tl-py {
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.tl-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tl-controls h3 {
+  margin: 0 auto 0 0;
+  font-size: 1rem;
+}
+
+.tl-log {
+  margin: 0;
+  padding-left: 1.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.92rem;
+}
+
+.tl-log .tl-empty {
+  list-style: none;
+  margin-left: -1.6rem;
+  color: var(--muted);
+}
+
+.tl-program {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ C2: the ledger */
+
+.ledger-game {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.ledger-task {
+  margin: 0;
+}
+
+.ledger-desk {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 0.8rem;
+}
+
+.ledger-lectern {
+  grid-row: span 2;
+  width: 6rem;
+  height: auto;
+}
+
+.ledger-wood,
+.ledger-wood-top {
+  fill: var(--advent-wood);
+}
+
+.ledger-page {
+  fill: #fdf6e3;
+  stroke: var(--advent-wood-dark);
+  stroke-width: 1;
+}
+
+.ledger-lines {
+  stroke: #a08a6a;
+  stroke-width: 1;
+}
+
+.ledger-lectern.away .ledger-book-art {
+  opacity: 0;
+}
+
+.ledger-book-art {
+  transition: opacity 0.3s ease;
+}
+
+.ledger-book {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ledger-book strong {
+  font-size: 1.6rem;
+}
+
+.ledger-where {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.ledger-tablet.stale {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.ledger-has-book {
+  color: var(--advent-open);
+  font-weight: 600;
+}
+
+.ledger-scholar {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--advent-open);
+  background: var(--surface);
+}
+
+.ledger-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ledger-overview p,
+.ledger-group h4 {
+  margin: 0;
+}
+
+.ledger-group h4 {
+  font-size: 0.95rem;
+  margin-bottom: 0.3rem;
+}
+
+.ledger-group.right h4 {
+  color: var(--advent-finished);
+}
+
+.ledger-orders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ledger-order {
+  padding: 0.3rem 0.5rem;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-size: 0.85rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dragon-tail {
     animation: none;
@@ -607,7 +965,13 @@
   .dragon-sky,
   .dragon-sun,
   .pile-gold,
-  .pile-mark {
+  .pile-mark,
+  .tl-body,
+  .tl-bench,
+  .ledger-book-art {
     transition: none;
+  }
+  .tl-actor[data-state='waiting'] .tl-hourglass {
+    animation: none;
   }
 }

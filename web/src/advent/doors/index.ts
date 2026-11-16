@@ -1,5 +1,6 @@
 /** The built doors by their code; which day shows which door is in calendar.ts (DAY_TO_DOOR). */
 import type { Door } from '../door.ts';
+import { C2 } from './c2-ledger.ts';
 import { T4 } from './t4-dragon.ts';
 
-export const DOORS: Readonly<Record<string, Door>> = { T4 };
+export const DOORS: Readonly<Record<string, Door>> = { T4, C2 };

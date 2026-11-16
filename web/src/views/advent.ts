@@ -16,9 +16,10 @@ export const LAYOUT = [14, 3, 21, 9, 1, 17, 6, 24, 11, 19, 4, 13, 22, 8, 16, 2, 
 
 const LETTERS = 'ABCD';
 
-/** A paragraph; `*text*` is set in italics. */
+/** A paragraph; `*text*` is set in italics, `` `text` `` as code. */
 function para(text: Text, attrs: Record<string, string> = {}): HTMLParagraphElement {
-  return h('p', attrs, ...text.split('*').map((part, i) => (i % 2 === 1 ? h('em', {}, part) : part)));
+  const italics = (t: string) => t.split('*').map((part, i) => (i % 2 === 1 ? h('em', {}, part) : part));
+  return h('p', attrs, ...text.split('`').flatMap((part, i) => (i % 2 === 1 ? [h('code', {}, part)] : italics(part))));
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -14,15 +14,23 @@ type Mood = 'wait' | 'lick' | 'grin' | 'grumpy';
 
 // ------------------------------------------------------------------ the scene
 
-const SKY_DAY = [143, 208, 255];
-const SKY_DUSK = [240, 150, 90];
-const SKY_NIGHT = [40, 36, 70];
-
-const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * t)).join(',')})`;
+/** Sky keyframes in HSL; the hue runs 204 → 382 → 250 so noon turns lilac and pink at dusk, never grey. */
+const SKY: readonly (readonly [number, number, number, number])[] = [
+  // [t, hue, saturation %, lightness %]
+  [0, 204, 100, 78],
+  [0.55, 300, 55, 78],
+  [0.8, 382, 85, 66],
+  [1, 610, 35, 22],
+];
 
 /** Sky colour when `t` (0 = noon, 1 = sunset) of the day has gone. */
-function skyAt(t: number): string {
-  return t < 0.7 ? mix(SKY_DAY, SKY_DUSK, t / 0.7) : mix(SKY_DUSK, SKY_NIGHT, (t - 0.7) / 0.3);
+export function skyAt(t: number): string {
+  const k = Math.max(1, SKY.findIndex(([at]) => at >= t));
+  const [t0, ...a] = SKY[k - 1]!;
+  const [t1, ...b] = SKY[k]!;
+  const f = t1 === t0 ? 1 : Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+  const [hue, sat, light] = a.map((v, i) => v + (b[i]! - v) * f) as [number, number, number];
+  return `hsl(${Math.round(hue % 360)} ${Math.round(sat)}% ${Math.round(light)}%)`;
 }
 
 const SCENE = `<svg class="dragon-scene-art" viewBox="0 0 360 170" role="img" aria-hidden="true">
@@ -49,13 +57,14 @@ const SCENE = `<svg class="dragon-scene-art" viewBox="0 0 360 170" role="img" ar
       <path class="dragon-mouth dragon-mouth-grin" d="M10 8 Q 20 15 30 7"/>
       <path class="dragon-mouth dragon-mouth-grumpy" d="M12 11 Q 20 6 28 10"/>
       <path class="dragon-tongue" d="M24 9 Q 30 18 36 12"/>
+      <g class="dragon-smoke"><circle cx="32" cy="-2" r="3"/><circle cx="38" cy="-9" r="4"/><circle cx="35" cy="-18" r="5"/></g>
     </g>
   </g>
-  <g class="dragon-hans" transform="translate(236 104)">
+  <g class="dragon-hans" transform="translate(236 104)"><g class="dragon-hans-move">
     <circle class="dragon-hans-head" cx="0" cy="0" r="5"/>
     <path class="dragon-hans-hat" d="M-6 -3 L0 -11 L6 -3Z"/>
     <path class="dragon-hans-body" d="M0 5 V22 M0 10 L-7 17 M0 10 L7 15 M0 22 L-5 33 M0 22 L5 33"/>
-  </g>
+  </g></g>
 </svg>`;
 
 export interface DragonScene {
@@ -63,6 +72,8 @@ export interface DragonScene {
   /** Places the sun: `used` of `tries` gone. */
   setSun(used: number, tries: number): void;
   setMood(mood: Mood): void;
+  /** How the round ended: Hans runs off ('won'), Hans trembles in the dark ('lost'), or neither (undefined). */
+  setEnd(end: 'won' | 'lost' | undefined): void;
   /** What the dragon says (a speech line under the picture). */
   say(text: string): void;
 }
@@ -85,6 +96,10 @@ export function createDragonScene(): DragonScene {
     setMood(mood) {
       root.dataset.mood = mood;
     },
+    setEnd(end) {
+      if (end) root.dataset.end = end;
+      else delete root.dataset.end;
+    },
     say(text) {
       speech.textContent = text;
       speech.hidden = text === '';
@@ -98,6 +113,11 @@ export interface Pile {
   root: HTMLElement;
   /** Shows what is still possible; the view zooms so the golden part stays big enough to tap. */
   show(h: Hoard): void;
+  /**
+   * Shows the dragon's answer: first the cut in the old view (the given-up side turns grey, his word stands at the
+   * guess), then, after `ms`, the zoom to what is left. Returns a function that finishes at once.
+   */
+  cut(h: Hoard, ms: number): () => void;
   /** Marks a number (the help's "here", or the number about to be guessed); undefined hides it. */
   mark(kind: 'help' | 'pick', value: number | undefined): void;
 }
@@ -109,54 +129,136 @@ export function viewWindow(lo: number, hi: number, max: number): [number, number
   return [Math.max(1, lo - width), Math.min(max, hi + width)];
 }
 
+const ARROW: Record<Answer, string> = { mehr: 'mehr ▶', weniger: '◀ weniger', richtig: 'richtig!' };
+
 export function createPile(onPick?: (value: number) => void): Pile {
   const grey = h('div', { class: 'pile-grey' });
   const gold = h('div', { class: 'pile-gold', 'data-testid': 'dragon-gold' });
   const helpMark = h('div', { class: 'pile-mark pile-mark-help', 'data-testid': 'dragon-help-mark', hidden: true });
   const pickMark = h('div', { class: 'pile-mark pile-mark-pick', hidden: true });
+  // Before the guess: how much each side would keep. After it: the dragon's word at the guess.
+  const below = h('span', { class: 'pile-side', 'data-testid': 'dragon-split-below', hidden: true });
+  const above = h('span', { class: 'pile-side', 'data-testid': 'dragon-split-above', hidden: true });
+  const word = h('span', { class: 'pile-word', 'data-testid': 'dragon-word', hidden: true });
+  const top = h('div', { class: 'pile-top', 'aria-hidden': 'true' }, below, above, word);
   const bar = h('div', { class: 'pile-bar' }, grey, gold, helpMark, pickMark);
   const from = h('span', { class: 'pile-end' });
   const to = h('span', { class: 'pile-end' });
   const zoom = h('span', { class: 'pile-zoom' });
-  const root = h('div', { class: 'dragon-pile', 'data-testid': 'dragon-pile' }, bar, h('div', { class: 'pile-scale' }, from, zoom, to));
+  const root = h('div', { class: 'dragon-pile', 'data-testid': 'dragon-pile' }, top, bar, h('div', { class: 'pile-scale' }, from, zoom, to));
   let win: [number, number] = [1, 1000];
   let state: Hoard | undefined;
-  const pct = (v: number) => `${(100 * (v - win[0])) / (win[1] - win[0] + 1)}%`;
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const span = () => win[1] - win[0] + 1;
+  const pct = (v: number) => (100 * (v - win[0])) / span();
+  const centre = (v: number) => pct(v) + 50 / span();
+  const clamp = (x: number) => Math.min(88, Math.max(12, x));
   const marks = { help: undefined as number | undefined, pick: undefined as number | undefined };
   const place = (el: HTMLElement, v: number | undefined) => {
     el.hidden = v === undefined || v < win[0] || v > win[1];
     if (v !== undefined) {
-      el.style.left = `calc(${pct(v)} + ${50 / (win[1] - win[0] + 1)}%)`;
+      el.style.left = `${centre(v)}%`;
       el.dataset.value = String(v);
     }
+  };
+  /** The two counts over the gold on either side of the pick; the bigger one is what the dragon would keep. */
+  const split = () => {
+    const v = marks.pick;
+    const hd = state;
+    const inside = hd !== undefined && v !== undefined && hd.state === 'playing' && v >= hd.lo && v <= hd.hi && hd.lo < hd.hi;
+    below.hidden = above.hidden = !inside;
+    if (!inside) return;
+    const nBelow = v - hd.lo;
+    const nAbove = hd.hi - v;
+    below.textContent = nBelow === 0 ? 'nichts' : num(nBelow);
+    above.textContent = nAbove === 0 ? 'nichts' : num(nAbove);
+    below.style.left = `${clamp((pct(hd.lo) + pct(v)) / 2)}%`;
+    above.style.left = `${clamp((centre(v) + pct(hd.hi + 1)) / 2)}%`;
+    below.classList.toggle('bigger', nBelow > nAbove);
+    above.classList.toggle('bigger', nAbove >= nBelow);
+    below.dataset.n = String(nBelow);
+    above.dataset.n = String(nAbove);
+  };
+  const paintGold = (hd: Hoard) => {
+    gold.style.left = `${pct(hd.lo)}%`;
+    gold.style.width = `${(100 * left(hd)) / span()}%`;
+    gold.hidden = left(hd) <= 0;
   };
   if (onPick) {
     bar.classList.add('pickable');
     bar.addEventListener('click', (e) => {
       const r = bar.getBoundingClientRect();
       const x = Math.min(0.9999, Math.max(0, (e.clientX - r.left) / r.width));
-      onPick(win[0] + Math.floor(x * (win[1] - win[0] + 1)));
+      onPick(win[0] + Math.floor(x * span()));
     });
   }
+  const show = (hd: Hoard) => {
+    if (pending !== undefined) clearTimeout(pending);
+    pending = undefined;
+    state = hd;
+    const next = viewWindow(hd.lo, hd.hi, hd.max);
+    const rezoom = next[0] !== win[0] || next[1] !== win[1];
+    win = next;
+    // A new view is a jump, not a slide: the gold must not seem to grow back.
+    root.classList.toggle('instant', rezoom);
+    paintGold(hd);
+    if (rezoom) void root.offsetWidth;
+    root.classList.remove('instant');
+    from.textContent = num(win[0]);
+    to.textContent = num(win[1]);
+    const zoomed = win[0] !== 1 || win[1] !== hd.max;
+    zoom.textContent = zoomed ? `Ausschnitt, der ganze Haufen geht von 1 bis ${num(hd.max)}` : '';
+    root.classList.toggle('zoomed', zoomed);
+    if (hd.guesses.length === 0) {
+      word.hidden = true;
+      delete word.dataset.value;
+    }
+    // His word stays at the guess, wherever that is in the new view (or goes, if it is out of view).
+    if (rezoom && word.dataset.value !== undefined) {
+      const v = Number(word.dataset.value);
+      word.hidden = v < win[0] || v > win[1];
+      word.style.left = `${clamp(centre(v))}%`;
+    }
+    place(helpMark, marks.help);
+    place(pickMark, marks.pick);
+    split();
+  };
   return {
     root,
-    show(hd) {
+    show,
+    cut(hd, ms) {
+      if (pending !== undefined && state) show(state);
+      const g = hd.guesses.at(-1);
       state = hd;
-      win = viewWindow(hd.lo, hd.hi, hd.max);
-      gold.style.left = pct(hd.lo);
-      gold.style.width = `${(100 * left(hd)) / (win[1] - win[0] + 1)}%`;
-      gold.hidden = left(hd) <= 0;
-      from.textContent = num(win[0]);
-      to.textContent = num(win[1]);
-      const zoomed = win[0] !== 1 || win[1] !== hd.max;
-      zoom.textContent = zoomed ? `Nur ein Ausschnitt: Der ganze Haufen geht von 1 bis ${num(hd.max)}.` : '';
-      root.classList.toggle('zoomed', zoomed);
-      place(helpMark, marks.help);
-      place(pickMark, marks.pick);
+      marks.pick = undefined;
+      place(pickMark, undefined);
+      split();
+      paintGold(hd);
+      if (g) {
+        word.hidden = g.value < win[0] || g.value > win[1];
+        word.textContent = ARROW[g.answer];
+        word.dataset.answer = g.answer;
+        word.dataset.value = String(g.value);
+        word.style.left = `${clamp(centre(g.value))}%`;
+        word.classList.remove('pop');
+        void word.offsetWidth;
+        word.classList.add('pop');
+      }
+      const finish = () => show(hd);
+      if (ms <= 0) finish();
+      else pending = setTimeout(finish, ms);
+      return finish;
     },
     mark(kind, value) {
       marks[kind] = value;
-      if (state) place(kind === 'help' ? helpMark : pickMark, value);
+      if (kind === 'pick' && value !== undefined) {
+        word.hidden = true;
+        delete word.dataset.value;
+      }
+      if (state) {
+        place(kind === 'help' ? helpMark : pickMark, value);
+        split();
+      }
     },
   };
 }
@@ -234,6 +336,7 @@ export function hansDream(ctx: PlayContext): PlayWidget {
     hd = guess(hd, v);
     scene.say(`${v}? „${ANSWER_WORD[hd.guesses.at(-1)!.answer]}“`);
     paint();
+    pile.cut(hd, 0);
   };
   let timer: ReturnType<typeof setInterval> | undefined;
   if (reduced(ctx)) {
@@ -285,27 +388,41 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
     'aria-label': `Deine Zahl, 1 bis ${num(o.max)}`,
     placeholder: `1 bis ${num(o.max)}`,
   });
+  const go = h('button', { type: 'button', class: 'primary', 'data-testid': 'dragon-guess' }, 'Raten');
+  /** The number in the box, if it is one the dragon accepts. */
+  const typed = (): number | undefined => {
+    const v = Number(input.value);
+    return input.value.trim() !== '' && Number.isInteger(v) && v >= 1 && v <= o.max ? v : undefined;
+  };
+  const pickChanged = () => {
+    const v = typed();
+    pile.mark('pick', v);
+    go.textContent = v === undefined ? 'Raten' : `${num(v)} raten`;
+  };
   const pile = createPile((v) => {
     input.value = String(v);
-    pile.mark('pick', v);
+    problem.textContent = '';
+    pickChanged();
   });
+  input.addEventListener('input', pickChanged);
   const sun = h('p', { class: 'dragon-sun-left', 'data-testid': 'dragon-tries' });
   const problem = h('p', { class: 'dragon-problem', role: 'alert' });
-  const go = h('button', { type: 'button', class: 'primary', 'data-testid': 'dragon-guess' }, 'Raten');
   const form = h('form', { class: 'dragon-form' }, input, go);
   const again = h('button', { type: 'button', class: 'primary', 'data-testid': 'dragon-again', hidden: true }, 'Noch einmal, die Sonne geht wieder auf');
   const after = h('div', { class: 'dragon-after', 'data-testid': 'dragon-after', hidden: true });
-  const root = h('div', { class: 'dragon-game' }, scene.root, sun, counter.root, pile.root, form, problem, log.root, after, again);
+  const root = h('div', { class: 'dragon-game' }, scene.root, counter.root, pile.root, sun, form, problem, log.root, after, again);
   let hd = newHoard(o.max, o.tries);
   let helpLevel = 0;
+  const pause = ctx.reducedMotion ? 0 : 750;
 
+  /** Everything but the pile (which shows the cut first and zooms after). */
   const paint = () => {
     scene.setSun(hd.guesses.length, hd.tries);
-    pile.show(hd);
     counter.show(hd);
     log.show(hd);
     const n = hd.tries - hd.guesses.length;
     sun.textContent = hd.state === 'playing' ? (n === 1 ? 'Die Sonne reicht noch für einen Versuch.' : `Die Sonne reicht noch für ${n} Versuche.`) : '';
+    sun.classList.toggle('last', hd.state === 'playing' && n <= 2);
     pile.mark('help', helpLevel >= 3 && hd.state === 'playing' ? middle(hd) : undefined);
     form.hidden = hd.state !== 'playing';
   };
@@ -313,31 +430,36 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
   const start = () => {
     hd = newHoard(o.max, o.tries);
     scene.setMood('wait');
+    scene.setEnd(undefined);
     scene.say(o.intro);
     after.hidden = true;
     again.hidden = true;
     problem.textContent = '';
     input.value = '';
-    pile.mark('pick', undefined);
+    pickChanged();
+    pile.show(hd);
     paint();
   };
 
   const submit = (e?: Event) => {
     e?.preventDefault();
     if (hd.state !== 'playing') return;
-    const v = Number(input.value);
-    if (input.value.trim() === '' || !Number.isInteger(v) || v < 1 || v > o.max) {
-      problem.textContent = `Der Drache will eine ganze Zahl von 1 bis ${num(o.max)} hören.`;
+    const fromKeyboard = document.activeElement === input;
+    const v = typed();
+    if (v === undefined) {
+      problem.textContent = `Tippe auf den Goldhaufen oder gib eine ganze Zahl von 1 bis ${num(o.max)} ein.`;
       return;
     }
     problem.textContent = '';
     hd = guess(hd, v);
     const g = hd.guesses.at(-1)!;
     input.value = '';
-    pile.mark('pick', undefined);
+    pickChanged();
+    pile.cut(hd, pause);
     if (hd.state === 'won') {
       scene.setMood('grumpy');
-      scene.say(`${num(v)}? „Richtig“, knurrt Glutzahn.`);
+      scene.setEnd('won');
+      scene.say(`${num(v)}? „Richtig“, knurrt Glutzahn, und Rauch steigt ihm aus der Nase.`);
       after.hidden = false;
       after.replaceChildren(...o.won(hd).map((p) => h('p', {}, p)));
       paint();
@@ -347,23 +469,25 @@ export function guessGame(ctx: PlayContext, o: GuessOptions): PlayWidget {
     const word = ANSWER_WORD[g.answer];
     if (hd.state === 'lost') {
       scene.setMood('grin');
+      scene.setEnd('lost');
       scene.say(`${num(v)}? „${word}“ Die Sonne ist untergegangen.`);
       after.hidden = false;
-      after.replaceChildren(h('p', {}, `Noch ${num(left(hd))} Zahlen waren möglich.`), h('p', {}, o.lost(hd)));
+      after.replaceChildren(h('p', {}, left(hd) === 1 ? 'Nur noch eine Zahl war möglich, aber die Sonne ist weg.' : `Noch ${num(left(hd))} Zahlen waren möglich.`), h('p', {}, o.lost(hd)));
       again.hidden = false;
     } else {
       scene.setMood(left(hd) * 4 <= o.max ? 'grumpy' : 'wait');
       scene.say(g.wasted ? `${num(v)}? „${word} Das habe ich dir doch schon gesagt.“` : `${num(v)}? „${word}“`);
     }
     paint();
-    (hd.state === 'lost' ? again : input).focus({ preventScroll: true });
+    if (hd.state === 'lost') again.focus({ preventScroll: true });
+    else if (fromKeyboard) input.focus({ preventScroll: true });
   };
 
   form.addEventListener('submit', submit);
   go.addEventListener('click', submit);
   again.addEventListener('click', () => {
     start();
-    input.focus({ preventScroll: true });
+    scene.root.scrollIntoView({ block: 'nearest', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
   });
   start();
   return {

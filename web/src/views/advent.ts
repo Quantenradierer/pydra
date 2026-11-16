@@ -126,6 +126,9 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
         ...phases.map((p, i) => h('li', { class: i < phase ? 'done' : i === phase ? 'current' : '', ...(i === phase ? { 'aria-current': 'step' } : {}) }, p)),
       );
       show(header(title, () => showCalendar(), 'Zurück zum Kalender'), trail, h('section', { class: 'advent-body', 'data-testid': 'advent-door', 'data-door': door.id, 'data-phase': String(phase) }, ...body));
+      // On a phone the trail is one line that scrolls sideways: keep the current phase in sight.
+      const current = trail.children[phase] as HTMLElement | undefined;
+      if (current) trail.scrollLeft += current.getBoundingClientRect().left - trail.getBoundingClientRect().left - 16;
     };
 
     const nextButton = (label: string, onclick: () => void, testId = 'advent-next') => h('button', { type: 'button', class: 'primary advent-next', 'data-testid': testId, onclick }, label);
@@ -190,20 +193,27 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
           h('span', { class: 'text' }, c.text),
         ),
       );
-      frame(i + 1, stepHeading(i, s.title), ...s.prompt.map((p) => para(p)), h('div', { class: 'advent-choices' }, ...buttons), scene, helpBox(s.help, () => {}), next);
+      frame(i + 1, stepHeading(i, s.title), ...s.prompt.map((p) => para(p)), h('div', { class: 'advent-choices' }, ...buttons), scene, next, helpBox(s.help, () => {}));
     };
 
     const playStep = (i: number, s: PlayStep, goOn: () => void) => {
       const next = nextButton('Weiter', goOn);
       next.hidden = true;
+      let mounted = false;
       const w: PlayWidget = s.mount({
         done: () => {
+          // Already shown: done() may come again (e.g. a door that lets the player play on).
+          if (!next.hidden) return;
           next.hidden = false;
+          if (!mounted) return;
+          // The way on must not hide below the help box or off-screen; bring it up once the scene has had a moment.
+          setTimeout(() => next.isConnected && next.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }), reducedMotion() ? 0 : 600);
         },
         chosen: (k) => chosen[k],
         reducedMotion: reducedMotion(),
       });
-      frame(i + 1, stepHeading(i, s.title), ...(s.prompt ?? []).map((p) => para(p)), w.root, helpBox(s.help, (level) => w.showHelp?.(level)), next);
+      frame(i + 1, stepHeading(i, s.title), ...(s.prompt ?? []).map((p) => para(p)), w.root, next, helpBox(s.help, (level) => w.showHelp?.(level)));
+      mounted = true;
       cleanup = () => w.dispose?.();
     };
 

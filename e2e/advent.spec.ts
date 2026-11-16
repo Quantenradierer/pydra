@@ -103,7 +103,7 @@ test('T4: Hans’ dream, then guessing against the dragon who never commits, hel
   await page.getByTestId('dragon-again').click();
   await expect(page.getByTestId('dragon-left')).toHaveAttribute('data-left', '1000');
   await page.getByTestId('advent-help').click();
-  await expect(page.getByTestId('advent-hints')).toContainText('egal was der Drache sagt');
+  await expect(page.getByTestId('advent-hints')).toContainText('je nachdem was der Drache sagt');
   await expect(page.getByTestId('dragon-help-mark')).toBeHidden();
   await page.getByTestId('advent-help').click();
   await expect(page.getByTestId('advent-hints')).toContainText('beide Antworten gleich viel');
@@ -114,11 +114,19 @@ test('T4: Hans’ dream, then guessing against the dragon who never commits, hel
   await guess(page, 500);
   await expect(page.getByTestId('dragon-help-mark')).toHaveAttribute('data-value', '750');
 
-  // Tapping the pile picks a number to guess.
+  // Tapping the pile picks a number to guess; above the pile stands what each side would keep, and the button names it.
   const bar = page.locator('.pile-bar');
   const box = (await bar.boundingBox())!;
   await bar.click({ position: { x: box.width * 0.75, y: box.height / 2 } });
-  expect(Number(await page.getByTestId('dragon-input').inputValue())).toBeGreaterThan(1);
+  const picked = Number(await page.getByTestId('dragon-input').inputValue());
+  expect(picked).toBeGreaterThan(500);
+  await expect(page.getByTestId('dragon-guess')).toHaveText(`${picked} raten`);
+  await expect(page.getByTestId('dragon-split-below')).toHaveAttribute('data-n', String(picked - 501));
+  await expect(page.getByTestId('dragon-split-above')).toHaveAttribute('data-n', String(1000 - picked));
+  // After the guess his word stands on the pile.
+  await page.getByTestId('dragon-guess').click();
+  await expect(page.getByTestId('dragon-word')).toBeVisible();
+  await expect(page.getByTestId('dragon-split-below')).toBeHidden();
 });
 
 test('T4 to the end: halving wins in 10, the million in 20, then "Wo gibt es das heute?" and the Auflösung', async ({ page }) => {

@@ -30,14 +30,16 @@ on Home. The calendar is German only; its Home card is translated.
 2. **Steps**, one after the other, each with "Schritt n: Titel":
    - `choice`: prompt and choices; each choice has its scene. `next: true` leads on ("Weiter"), `next: false` shows the
      scene and lets the player choose again (the tried choice is struck through).
-   - `play`: the door's own widget (`mount(ctx)`); it calls `ctx.done()` when the player made it, then "Weiter" shows.
+   - `play`: the door's own widget (`mount(ctx)`); it calls `ctx.done()` when the player made it, then "Weiter" shows
+     and, if it is off-screen, scrolls into view after a moment (not when `done()` comes while mounting).
      `ctx.chosen(step)` reads an earlier choice, `ctx.reducedMotion` asks to skip animations.
    - `help` (optional, three texts): the button "Rat des Hofgelehrten" shows one level per press; a play widget also
      gets `showHelp(level)` (level 3: the scholar shows it in the game).
 3. **Wo gibt es das heute?**: one question, four answers (shuffled), one right. A wrong answer shows its `reply`
    and the player picks again; the right one shows the **Auflösung** and marks the door finished.
 
-A row of phases on top shows where the player is. Progress: only the finished door codes, under the storage key
+"Weiter" stands right under the step, the help box below it. A row of phases on top shows where the player is: one
+line that scrolls sideways with soft edges, the current phase scrolled into view. Progress: only the finished door codes, under the storage key
 `advent` (`{ finished: ["T4"] }`); a door is played in one go and starts from its story when reopened.
 
 Paragraphs render `*text*` in italics and `` `text` `` as code.
@@ -51,6 +53,12 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 - Screen: `web/src/advent/dragon-view.ts` (scene SVG with Glutberg, dragon, Hans and the sun that sinks one step per
   try; the gold pile as a number line that turns grey and zooms in once the gold is less than a third; "Noch möglich"
   with the trail 1.000 → 500 → …), door data `web/src/advent/doors/t4-dragon.ts`.
+- Before a guess (tap on the pile or a typed number) a mark stands at the number, and over the gold on each side how
+  many numbers that side keeps (the bigger one bold); the button reads "750 raten". After a guess the given-up side
+  turns grey in the old view with the dragon's word ("mehr ▶" / "◀ weniger") at the guess, and after 0.75 s the pile
+  zooms (as a jump, so the gold never seems to grow back; no pause with reduced motion). The sky goes noon blue →
+  lilac → pink → night (HSL, never grey); the tries line turns red with two left. A win: Hans runs off and the dragon
+  snorts smoke; a loss: Hans trembles in the dark. The input only gets the focus back when the guess was typed.
 - Steps: (1) Hans’ dream, a time-lapse of 1, 2, 3 … (990 left at sunset), (2) guess 1–1000 with 10 tries, (3) the
   estimate "Wie viele Versuche brauchst du jetzt höchstens?" (every answer leads on with the dragon’s reaction), (4)
   guess 1–1,000,000 with 20 tries; the win compares what was needed with the estimate. A lost round can be played again.

@@ -156,17 +156,27 @@
   color: var(--muted);
 }
 
+/* One line that scrolls sideways (the current phase is scrolled into view), so the game starts higher up. */
 .advent-phases {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0.1rem;
   display: flex;
-  flex-wrap: wrap;
   gap: 0.3rem;
   font-size: 0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Soft edges show there is more to either side. */
+  mask-image: linear-gradient(to right, transparent 0, #000 0.8rem, #000 calc(100% - 1.5rem), transparent);
+}
+
+.advent-phases::-webkit-scrollbar {
+  display: none;
 }
 
 .advent-phases li {
+  flex: none;
+  white-space: nowrap;
   padding: 0.1rem 0.55rem;
   border-radius: 1rem;
   border: 1px solid var(--border);
@@ -602,6 +612,121 @@
   border: 1px solid var(--advent-scene-border);
 }
 
+/* Before a guess: what each side would keep (the bigger one is what the dragon keeps). After it: his word. */
+.pile-top {
+  position: relative;
+  height: 1.8rem;
+}
+
+.pile-side,
+.pile-word {
+  position: absolute;
+  bottom: 0.15rem;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 0.05rem 0.5rem;
+  border-radius: 1rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.pile-side {
+  border: 1px solid var(--advent-scene-border);
+  background: var(--advent-scene-bg);
+  color: var(--muted);
+}
+
+.pile-side.bigger {
+  border-color: var(--advent-gold-dark);
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.pile-word {
+  background: #8e2c20;
+  color: #fff3d6;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.pile-word[data-answer='richtig'] {
+  background: var(--advent-gold);
+  color: #2a1d00;
+}
+
+.pile-word.pop {
+  animation: pile-pop 0.35s ease-out;
+}
+
+@keyframes pile-pop {
+  0% {
+    transform: translateX(-50%) scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: translateX(-50%) scale(1.15);
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+.dragon-pile.instant .pile-gold,
+.dragon-pile.instant .pile-mark {
+  transition: none;
+}
+
+.dragon-sun-left.last {
+  color: #c0532b;
+  font-weight: 600;
+}
+
+/* The end of a round: Hans runs off down the hill, or trembles in the dark; Glutzahn snorts smoke when he loses. */
+.dragon-hans-move {
+  transition: transform 1.8s ease-in;
+}
+
+.dragon-scene[data-end='won'] .dragon-hans-move {
+  transform: translateX(150px);
+}
+
+.dragon-scene[data-end='lost'] .dragon-hans-move {
+  animation: dragon-tremble 0.18s linear infinite;
+}
+
+@keyframes dragon-tremble {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(1.5px);
+  }
+}
+
+.dragon-smoke {
+  fill: #9a9aa2;
+  opacity: 0;
+}
+
+.dragon-scene[data-end='won'] .dragon-smoke {
+  animation: dragon-smoke 1.6s ease-out 3;
+}
+
+@keyframes dragon-smoke {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
 /* ------------------------------------------------------------ the Zeitleiste (C2, C1) */
 
 .tl {
@@ -960,9 +1085,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dragon-tail {
+  .dragon-tail,
+  .pile-word.pop,
+  .dragon-scene[data-end='lost'] .dragon-hans-move,
+  .dragon-scene[data-end='won'] .dragon-smoke {
     animation: none;
   }
+  .dragon-hans-move,
   .dragon-sky,
   .dragon-sun,
   .pile-gold,

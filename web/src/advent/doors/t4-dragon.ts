@@ -3,7 +3,7 @@ import type { Door, Help } from '../door.ts';
 import { guessGame, hansDream } from '../dragon-view.ts';
 
 const HELP: Help = [
-  'Schau, wie viel nach deinem Versuch übrig bleibt, egal was der Drache sagt.',
+  'Tippe auf den Haufen und schau auf die zwei Zahlen darüber: So viel bleibt übrig, je nachdem was der Drache sagt. Rechne mit der größeren.',
   'Rate so, dass beide Antworten gleich viel übrig lassen.',
   'Ich zeige auf die Mitte des Haufens, der noch golden ist. Rate diese Zahl, und nach jeder Antwort wieder die Mitte.',
 ];
@@ -30,7 +30,7 @@ export const T4: Door = {
     {
       kind: 'play',
       title: 'Selbst raten',
-      prompt: ['Tipp eine Zahl ein oder tippe auf den Goldhaufen. Die Sonne reicht für zehn Versuche.'],
+      prompt: ['Tippe auf den Goldhaufen oder gib eine Zahl ein. Die Sonne reicht für zehn Versuche.'],
       help: HELP,
       mount: (ctx) =>
         guessGame(ctx, {

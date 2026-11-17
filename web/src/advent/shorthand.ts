@@ -268,6 +268,24 @@ export const BEST: Record<Chronicle['id'], Table> = {
   dragon: ['/', '-/', '--/', '---/', '----'],
 };
 
+/**
+ * Huffman's way, as the "Was steckt dahinter?" card shows it in Python: take the two rarest groups, put „/“ in front
+ * of every sign in the one and „-“ in the other, join them, until one group is left. Gives every word a sign.
+ */
+export function huffman(ch: Chronicle): Code[] {
+  const n = counts(ch);
+  const signs: Code[] = ch.words.map(() => '');
+  let heap: { n: number; ws: number[] }[] = n.map((k, w) => ({ n: k, ws: [w] }));
+  while (heap.length > 1) {
+    heap = heap.sort((a, b) => a.n - b.n);
+    const [left, right] = heap.splice(0, 2) as [(typeof heap)[0], (typeof heap)[0]];
+    for (const w of left.ws) signs[w] = '/' + signs[w];
+    for (const w of right.ws) signs[w] = '-' + signs[w];
+    heap.push({ n: left.n + right.n, ws: [...left.ws, ...right.ws] });
+  }
+  return signs;
+}
+
 // ------------------------------------------------------------------ Notker's advice
 
 export type Advice =

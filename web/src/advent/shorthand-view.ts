@@ -16,6 +16,7 @@
  */
 import { h, svg } from '../dom.ts';
 import type { PlayContext, PlayWidget } from './door.ts';
+import { explainCard } from './shorthand-explain.ts';
 import {
   advice,
   allCodes,
@@ -97,23 +98,22 @@ function hurryButton(pace: Pacer, reduced: boolean) {
 
 // ------------------------------------------------------------------ words
 
-const q = (s: string) => `„${s}“`;
 /** Quoted inside someone's speech: ‚…‘. */
 const qi = (s: string) => `‚${s}‘`;
-const quoteWords = (ch: Chronicle, ws: readonly number[]) => q(ws.map((w) => ch.words[w]).join(' '));
+const quoteWords = (ch: Chronicle, ws: readonly number[]) => qi(ws.map((w) => ch.words[w]).join(' '));
 const times = (n: number) => (n === 1 ? 'einmal' : `${n}-mal`);
 const NUMBER_WORDS = ['keiner', 'einer', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
 const stellen = (n: number) => (n === 1 ? 'einer Stelle' : `${NUMBER_WORDS[n] ?? n} Stellen`);
 
-/** What the abbot asks at a place where he stops. */
+/** What the abbot asks at a place where he stops (inside his speech, so with ‚…‘). */
 export function puzzle(ch: Chronicle, table: Table, run: Run): string {
   const t = run.trouble!;
   if (t.readings.length > 1) {
     const shown = t.readings.slice(0, 4).map((r) => `${quoteWords(ch, r)}?`);
-    return `${q(run.strokes)}: ${shown.join(' ')}${t.readings.length > 4 ? ' …' : ''}`;
+    return `${qi(run.strokes)} – ${shown.join(' ')}${t.readings.length > 4 ? ' …' : ''}`;
   }
   const d = t.doubt!;
-  return `${q(table[d.short]!)}: schon ${q(ch.words[d.short]!)}, oder wird es noch ${q(ch.words[d.long]!)}?`;
+  return `${qi(table[d.short]!)} – schon ${qi(ch.words[d.short]!)}, oder wird es noch ${qi(ch.words[d.long]!)}?`;
 }
 
 function adviceText(ch: Chronicle, table: Table, a: Advice): string {
@@ -190,11 +190,6 @@ function person(name: string, art: string, testId: string) {
 
 // ------------------------------------------------------------------ the desk: people, strip, parchment
 
-interface Mark {
-  at: number;
-  label: string;
-}
-
 function strokesInto(parent: HTMLElement, code: Code) {
   for (const s of code) parent.append(h('span', { class: s === '/' ? 'n6-s n6-slash' : 'n6-s n6-dash' }, s));
 }
@@ -205,51 +200,36 @@ export function createDesk(ch: Chronicle, pace: Pacer) {
   const max = writtenOut(ch);
   const number = h('span', { class: 'n6-strip-n', 'data-testid': 'n6-cost' }, String(max));
   const paper = h('div', { class: 'n6-strip-paper' });
-  const marksBox = h('div', { class: 'n6-strip-marks' });
+  // The scrap of parchment Notker has left: the strip has to fit in it.
+  const roomEl = h('div', { class: 'n6-room', hidden: true }, h('span', { class: 'n6-room-label' }));
+  const fitChip = h('span', { class: 'n6-goal', 'data-testid': 'n6-goal-fit' });
+  const readChip = h('span', { class: 'n6-goal', 'data-testid': 'n6-goal-read' });
+  const goals = h('div', { class: 'n6-goals', hidden: true }, fitChip, readChip);
   const strip = h(
     'div',
     { class: 'n6-strip', 'data-testid': 'n6-strip', 'data-cost': String(max) },
-    h('div', { class: 'n6-strip-head' }, number, h('span', { class: 'n6-strip-unit' }, 'Zeichen für die fünf Wörter')),
-    h('div', { class: 'n6-strip-track' }, paper, marksBox),
+    h('div', { class: 'n6-strip-head' }, number, h('span', { class: 'n6-strip-unit' }, 'Zeichen')),
+    h('div', { class: 'n6-strip-track' }, roomEl, paper),
+    goals,
   );
-  const readingsBubble = h('p', { class: 'n6-readings', 'data-testid': 'n6-readings', hidden: true });
   const text = h('div', { class: 'n6-text' });
-  const parchment = h('div', { class: 'n6-parchment', 'data-testid': 'n6-parchment' }, text, readingsBubble);
+  const parchment = h('div', { class: 'n6-parchment', 'data-testid': 'n6-parchment' }, text);
   const top = h('div', { class: 'n6-top' }, notker.root, strip, abbot.root);
   const says = h('div', { class: 'n6-says' }, notker.bubble, abbot.bubble);
-  const root = h('div', { class: 'n6-desk', 'data-testid': 'n6-desk' }, top, says, parchment);
+  const slotEl = h('div', { class: 'n6-slot' });
+  const root = h('div', { class: 'n6-desk', 'data-testid': 'n6-desk' }, top, says, slotEl, parchment);
 
   let table: Code[] = blankTable(ch);
   let runEls: { el: HTMLElement; run: Run }[] = [];
   let pieceEls: HTMLElement[] = [];
-  let marks: Mark[] = [];
-
-  const placeReadings = (el: HTMLElement, textOf: string) => {
-    readingsBubble.hidden = false;
-    readingsBubble.textContent = textOf;
-    const pr = parchment.getBoundingClientRect();
-    const er = el.getBoundingClientRect();
-    const width = Math.min(pr.width - 16, 300);
-    readingsBubble.style.maxWidth = `${width}px`;
-    const bw = Math.min(width, readingsBubble.offsetWidth || width);
-    const left = Math.max(8, Math.min(er.left - pr.left + er.width / 2 - bw / 2, pr.width - bw - 8));
-    readingsBubble.style.left = `${left}px`;
-    // On the upper lines the bubble hangs below the place, else above it.
-    const below = er.top - pr.top < pr.height / 2;
-    readingsBubble.classList.toggle('n6-below', below);
-    readingsBubble.style.top = `${below ? er.bottom - pr.top : er.top - pr.top}px`;
-    readingsBubble.style.setProperty('--tail', `${Math.max(10, Math.min(bw - 10, er.left - pr.left + er.width / 2 - left))}px`);
-    readingsBubble.classList.remove('n6-pop');
-    void readingsBubble.offsetWidth;
-    readingsBubble.classList.add('n6-pop');
-  };
+  let room: number | undefined;
 
   const showRun = (i: number) => {
     const r = runEls[i];
     if (!r) return;
     for (const x of runEls) x.el.classList.remove('n6-asked');
     r.el.classList.add('n6-asked');
-    placeReadings(r.el, puzzle(ch, table, r.run));
+    abbot.say(`„${puzzle(ch, table, r.run)}“`, 'sad', 'bad');
   };
 
   const drawStrip = (c: number) => {
@@ -261,10 +241,15 @@ export function createDesk(ch: Chronicle, pace: Pacer) {
       void number.offsetWidth;
       number.classList.add('n6-bump');
     }
-    marksBox.replaceChildren(
-      ...marks.map((m, i) => h('span', { class: 'n6-mark', style: `left:${(m.at / max) * 100}%; --row:${i}` }, h('span', {}, `${m.label} ${m.at}`))),
-    );
-    strip.style.setProperty('--rows', String(Math.max(1, marks.length)));
+    strip.classList.toggle('n6-over', room !== undefined && c > room);
+    if (room !== undefined) paper.style.setProperty('--room', `${(room / c) * 100}%`);
+    if (room === undefined) return;
+    const fits = c <= room;
+    const reads = runEls.length === 0;
+    fitChip.textContent = `${fits ? '✓' : '✗'} Passt aufs Pergament`;
+    fitChip.dataset.ok = String(fits);
+    readChip.textContent = `${reads ? '✓' : '✗'} Der Abt liest alles`;
+    readChip.dataset.ok = String(reads);
   };
 
   const desk = {
@@ -278,7 +263,6 @@ export function createDesk(ch: Chronicle, pace: Pacer) {
     /** Writes the passage with a table; the words in `fresh` get fresh ink. */
     write(t: Table, fresh: readonly number[] = []) {
       table = [...t];
-      readingsBubble.hidden = true;
       runEls = [];
       pieceEls = [];
       const pieces = layout(ch, table);
@@ -302,7 +286,11 @@ export function createDesk(ch: Chronicle, pace: Pacer) {
               el.setAttribute('tabindex', '0');
               el.setAttribute('aria-label', `Hier stockt der Abt: ${puzzle(ch, table, p)}`);
               el.dataset.testid = 'n6-trouble';
-              el.addEventListener('click', () => showRun(i));
+              el.addEventListener('click', () => {
+                showRun(i);
+                // The answer is the abbot's bubble: bring it into view if the player has scrolled down.
+                if (abbot.bubble.getBoundingClientRect().top < 0) says.scrollIntoView({ block: 'start', behavior: 'smooth' });
+              });
               el.addEventListener('keydown', (ev) => {
                 if (ev.key === 'Enter' || ev.key === ' ') {
                   ev.preventDefault();
@@ -319,17 +307,33 @@ export function createDesk(ch: Chronicle, pace: Pacer) {
       parchment.dataset.troubles = String(runEls.length);
       drawStrip(cost(ch, table));
     },
-    marks(m: Mark[]) {
-      marks = m;
+    /** How much parchment there is: a dashed scrap on the strip and the two goals under it. */
+    room(at: number) {
+      room = at;
+      roomEl.hidden = false;
+      roomEl.style.width = `${(at / max) * 100}%`;
+      roomEl.firstElementChild!.textContent = `Platz für ${at}`;
+      goals.hidden = false;
       drawStrip(cost(ch, table));
     },
-    /** Shows the abbot's readings at the first (or the i-th) place he stops. */
+    /** Puts controls between the speech bubbles and the parchment, where the eye already is. */
+    slot(...els: HTMLElement[]) {
+      slotEl.append(...els);
+    },
+    slotFirst(el: HTMLElement) {
+      slotEl.prepend(el);
+    },
+    run(i: number): Run | undefined {
+      return runEls[i]?.run;
+    },
+    /** The abbot says his readings at the first (or the i-th) place he stops. */
     ask(i = 0) {
       showRun(i);
     },
-    hideReadings() {
-      readingsBubble.hidden = true;
+    /** Outlines the first place he stops without a word (he has just said something else). */
+    point(i = 0) {
       for (const x of runEls) x.el.classList.remove('n6-asked');
+      runEls[i]?.el.classList.add('n6-asked');
     },
     get troubleCount() {
       return runEls.length;
@@ -347,7 +351,6 @@ export function createDesk(ch: Chronicle, pace: Pacer) {
         if (i >= 0) {
           el.classList.add('n6-stopped');
           showRun(i);
-          abbot.say('„Hm …?“', 'sad');
           await pace.wait(opts.stop?.(i) ?? 1500);
         } else await pace.wait(per);
         el.classList.remove('n6-now');
@@ -368,6 +371,8 @@ type Desk = ReturnType<typeof createDesk>;
 
 interface TableOpts {
   locked?: boolean;
+  /** Only the cards (Notker's own table in Schritt 1). */
+  cardsOnly?: boolean;
   onChange?(t: Code[], w: number): void;
 }
 
@@ -396,6 +401,7 @@ export function createTable(ch: Chronicle, start: Table, opts: TableOpts = {}) {
     const delta = h('span', { class: 'n6-key-delta' });
     const b = h('button', { type: 'button', class: 'n6-key', 'data-testid': testId, 'aria-label': aria }, h('span', { class: 'n6-key-label' }, label), delta);
     b.addEventListener('click', () => {
+      for (const k of keys) k.b.classList.remove('s13-nudge');
       const next = act(table[sel]!);
       if (next === undefined || locked) return;
       set(sel, next);
@@ -415,7 +421,7 @@ export function createTable(ch: Chronicle, start: Table, opts: TableOpts = {}) {
 
   const cardRow = h('div', { class: 'n6-cards', role: 'group', 'aria-label': 'Notkers Zeichentafel' }, ...cards.map((c) => c.card));
   const keyRow = h('div', { class: 'n6-keys' }, ...keys.map((k) => k.b));
-  const root = h('div', { class: 'n6-table', 'data-testid': 'n6-table' }, cardRow, keyRow);
+  const root = h('div', { class: 'n6-table', 'data-testid': 'n6-table' }, cardRow, opts.cardsOnly ? null : keyRow);
 
   function draw() {
     cards.forEach(({ card, sign, price }, w) => {
@@ -493,6 +499,10 @@ export function createTable(ch: Chronicle, start: Table, opts: TableOpts = {}) {
     /** One card after the other lights up (Notker writing them one by one). */
     light(w: number | undefined) {
       cards.forEach(({ card }, i) => card.classList.toggle('n6-lit', i === w));
+    },
+    /** The „/“ key nods until a key is used. */
+    beckon() {
+      keys[0]!.b.classList.add('s13-nudge');
     },
     pulseCounts(on: boolean) {
       root.classList.toggle('n6-pulse-counts', on);
@@ -600,7 +610,8 @@ function editor(ch: Chronicle, start: Table, onChange: (t: Code[], w: number) =>
       onChange(t, w);
     },
   });
-  const box = h('div', { class: 'n6-editor' }, ed.root);
+  // The cards and keys go on the desk; the tree, once open, below it.
+  const box = h('div', { class: 'n6-editor' });
   const showTree = () => {
     if (tree) return;
     tree = createTree(ch, (code) => {
@@ -617,6 +628,7 @@ function editor(ch: Chronicle, start: Table, onChange: (t: Code[], w: number) =>
   ed.root.addEventListener('click', () => tree?.draw(ed.table, ed.selected));
   if (scriptorium.tree) showTree();
   return { ed, root: box, showTree };
+
 }
 
 // ------------------------------------------------------------------ Schritt 1: Notker's table
@@ -626,11 +638,12 @@ export function notkerGame(ctx: PlayContext): PlayWidget {
   const hurry = hurryButton(pace, ctx.reducedMotion);
   const desk = createDesk(REALM, pace);
   desk.write(blankTable(REALM));
-  desk.marks([{ at: 103, label: 'ausgeschrieben' }]);
-  const table = createTable(REALM, NOTKER, { locked: true });
-  desk.notker.say('„Pergament ist teuer. Ich habe mir Zeichen ausgedacht!“', 'happy');
-  const go = h('button', { type: 'button', class: 'primary n6-go', 'data-testid': 'n6-write' }, 'Notker schreibt mit seiner Tafel ab');
+  const table = createTable(REALM, NOTKER, { locked: true, cardsOnly: true });
+  desk.notker.say('„Pergament ist teuer. Ich kürze ab, mit Strichen!“', 'happy');
+  const go = h('button', { type: 'button', class: 'primary n6-go s13-nudge', 'data-testid': 'n6-write' }, 'Notker schreibt ab');
   const after = h('p', { class: 'n6-after', 'data-testid': 'n6-after', hidden: true });
+  const card = explainCard('code');
+  desk.slot(table.root, go, hurry.el, after);
 
   go.addEventListener('click', async () => {
     go.hidden = true;
@@ -647,21 +660,24 @@ export function notkerGame(ctx: PlayContext): PlayWidget {
     desk.notker.say('„63 statt 103! Viel dünner.“', 'happy');
     desk.notker.hop();
     await pace.wait(1200);
+    desk.notker.say('', 'calm');
     desk.abbot.say('„Zeig her, Bruder.“', 'calm');
     await pace.wait(800);
     // The first two places he puzzles over; after that he only shakes his head.
     await desk.read({ per: 45, stop: (i) => (i < 2 ? 2000 : 450) });
     hurry.stop();
     desk.ask(0);
-    desk.abbot.say(`„An ${stellen(desk.troubleCount)} weiß ich nicht weiter. Heißt das ‚König‘ oder ‚und der‘?“`, 'sad', 'bad');
+    desk.abbot.say(`„${puzzle(REALM, NOTKER, desk.run(0)!)} Ich weiß nicht weiter.“`, 'sad', 'bad');
     desk.notker.say('„Oh.“', 'sad');
     after.hidden = false;
-    after.textContent = 'Tippe eine rote Stelle an, und der Abt sagt, was er dort alles lesen könnte.';
+    const n = desk.troubleCount;
+    after.textContent = `${n === 1 ? 'Eine rote Stelle' : `${NUMBER_WORDS[n]![0]!.toUpperCase()}${NUMBER_WORDS[n]!.slice(1)} rote Stellen`}. Tippe eine an: Was liest der Abt dort?`;
+    card.show();
     ctx.done();
   });
 
   return {
-    root: h('div', { class: 'n6-game', 'data-testid': 'n6-step1' }, desk.root, hurry.el, table.root, go, after),
+    root: h('div', { class: 'n6-game', 'data-testid': 'n6-step1' }, desk.root, card.el),
     dispose: () => pace.dispose(),
   };
 }
@@ -672,13 +688,13 @@ export function notkerGame(ctx: PlayContext): PlayWidget {
 function react(desk: Desk, ch: Chronicle, t: Table, explain: boolean): boolean {
   const n = troubles(ch, t).length;
   if (n > 0) {
-    desk.ask(0);
+    desk.point(0);
     let why = '';
     if (explain) {
       const [a, b] = conflicts(t)[0]!;
       why = t[a] === t[b] ? ` ${qi(ch.words[a]!)} und ${qi(ch.words[b]!)} haben dasselbe Zeichen.` : ` ${qi(t[a]!)} ist der Anfang von ${qi(t[b]!)}.`;
     }
-    desk.abbot.say(`„Hier stocke ich, an ${stellen(n)}.${why}“`, 'sad', 'bad');
+    desk.abbot.say(`„Hier stocke ich, an ${stellen(n)}.${why || ' Tipp drauf!'}“`, 'sad', 'bad');
     desk.notker.say('', 'sad');
     return false;
   }
@@ -720,27 +736,29 @@ export function tableGame(ctx: PlayContext): PlayWidget {
   const start = blankTable(ch);
   scriptorium.table = [...start];
   desk.write(start);
-  desk.marks([
-    { at: 103, label: 'ausgeschrieben' },
-    { at: 63, label: 'Notker' },
-  ]);
-  desk.notker.say('„Gib jedem Wort ein Zeichen. Ich schreibe sofort um.“', 'calm');
-  desk.abbot.say('„Und ich lese mit.“', 'calm');
+  desk.room(goal(ch));
+  desk.notker.say(`„Nur noch Platz für ${goal(ch)} Zeichen. Und der Abt muss alles lesen!“`, 'calm');
+  const card = explainCard('prefix');
 
   const box = editor(ch, start, (t, w) => {
     desk.write(t, [w]);
     scriptorium.table = t;
     if (react(desk, ch, t, explain) && !finished) {
       finished = true;
-      void payoff(desk, box.ed, ch, t, pace, hurry, ctx.done, () => {
+      void payoff(desk, box.ed, ch, t, pace, hurry, () => {
+        card.show();
+        ctx.done();
+      }, () => {
         desk.abbot.say('„… und dankte dem Kloster. Ich lese alles, Bruder!“', 'happy', 'good');
         if (cost(ch, t) === 61) desk.notker.say('„61! Zwei Zeichen weniger als meine Tafel, und der Abt liest alles.“', 'happy', 'good');
       });
     } else desk.glow(finished && content(ch, t));
   });
+  box.ed.beckon();
+  desk.slot(box.ed.root, hurry.el);
 
   return {
-    root: h('div', { class: 'n6-game', 'data-testid': 'n6-step2' }, desk.root, hurry.el, box.root),
+    root: h('div', { class: 'n6-game', 'data-testid': 'n6-step2' }, desk.root, box.root, card.el),
     showHelp(level) {
       if (level === 1) {
         explain = true;
@@ -781,9 +799,10 @@ export function dragonGame(ctx: PlayContext): PlayWidget {
   const old = oldTable();
   const oldCost = cost(ch, old);
   desk.write(blankTable(ch));
-  desk.marks([{ at: writtenOut(ch), label: 'ausgeschrieben' }]);
-  desk.notker.say('„Eine Chronik über Drachen! Meine neue Tafel nehme ich einfach weiter.“', 'happy');
+  desk.room(goal(ch));
+  desk.notker.say(`„Drachen! Wieder nur Platz für ${goal(ch)}. Wie kürze ich ab?“`, 'happy');
   desk.abbot.say('', 'calm');
+  const card = explainCard('huffman');
   const scene = h('div', { class: 'advent-scene', 'data-testid': 'n6-dragon-scene', hidden: true });
   const front = h('div', { class: 'n6-front', 'data-testid': 'n6-front', hidden: true });
   let help: 1 | 2 | 3 | 0 = 0;
@@ -812,17 +831,16 @@ export function dragonGame(ctx: PlayContext): PlayWidget {
     desk.glow(false);
     if (k === 0) {
       desk.write(old, [0, 3]);
-      desk.marks([{ at: writtenOut(ch), label: 'ausgeschrieben' }]);
-      desk.abbot.say(readable(ch, old) ? '„Lesen kann ich es.“' : '„Hier stocke ich.“', 'calm');
-      desk.notker.say(`„${oldCost}? Das ist ja kaum dünner!“`, 'sad', 'bad');
-      say(`„Drache“ steht zehnmal da, „Feuer“ dreimal, und beide stehen nicht auf der alten Tafel. Ausgeschrieben kosten sie 75 Zeichen. Der Streifen zeigt ${oldCost}.`, 'Du darfst noch einmal wählen.');
+      desk.abbot.say('', 'calm');
+      desk.notker.say(`„${oldCost}? ‚Drache‘ und ‚Feuer‘ stehen ja gar nicht auf der Tafel!“`, 'sad', 'bad');
+      say('Die beiden häufigen Drachenwörter bleiben ausgeschrieben. Wähle noch einmal.');
       tried(0);
     } else if (k === 1) {
       desk.write(blankTable(ch));
       desk.parchment.classList.add('n6-no-dragons');
       desk.abbot.say('„Bruder Notker! Eine Chronik lässt nichts weg. Ob es Drachen gibt, entscheidet nicht der Abschreiber.“', 'sad', 'bad');
       desk.notker.say('„Verzeihung, ehrwürdiger Vater.“', 'sad');
-      say('Der Abt schaut streng. Die Chronik muss vollständig sein.', 'Du darfst noch einmal wählen.');
+      say('Eine Chronik muss vollständig sein. Wähle noch einmal.');
       window.setTimeout(() => desk.parchment.classList.remove('n6-no-dragons'), ctx.reducedMotion ? 0 : 1600);
       tried(1);
     } else {
@@ -836,17 +854,16 @@ export function dragonGame(ctx: PlayContext): PlayWidget {
 
   function build() {
     desk.write(old);
-    desk.marks([
-      { at: writtenOut(ch), label: 'ausgeschrieben' },
-      { at: oldCost, label: 'alte Tafel' },
-    ]);
-    desk.notker.say('„Eine eigene Tafel. Welches Wort bekommt das kürzeste Zeichen?“', 'calm');
-    desk.abbot.say('„Ich lese mit.“', 'calm');
+    desk.notker.say('„Eine eigene Tafel! Welches Wort bekommt das kürzeste Zeichen?“', 'calm');
+    desk.abbot.say('', 'calm');
     box = editor(ch, old, (t, w) => {
       desk.write(t, [w]);
       if (react(desk, ch, t, help >= 1) && !finished) {
         finished = true;
-        void payoff(desk, box!.ed, ch, t, pace, hurry, ctx.done, () => {
+        void payoff(desk, box!.ed, ch, t, pace, hurry, () => {
+          card.show();
+          ctx.done();
+        }, () => {
           desk.abbot.say('„… Schlaf gut, Drache! Alles gelesen.“', 'happy', 'good');
           if (cost(ch, t) === 60) desk.notker.say('„60 statt 122! Und vorn ins Buch schreibe ich die Tafel.“', 'happy', 'good');
           showFront(t);
@@ -854,10 +871,12 @@ export function dragonGame(ctx: PlayContext): PlayWidget {
       } else desk.glow(finished && content(ch, t));
     });
     box.ed.select(0);
-    root.insertBefore(box.root, scene);
+    box.ed.beckon();
+    desk.slotFirst(box.ed.root);
+    root.insertBefore(box.root, front);
     if (help >= 2) box.ed.pulseCounts(true);
     if (help >= 3) scholar();
-    react(desk, ch, old, help >= 1);
+    if (help >= 1) react(desk, ch, old, true);
   }
 
   function showFront(t: Table) {
@@ -867,7 +886,8 @@ export function dragonGame(ctx: PlayContext): PlayWidget {
       ...ch.words.map((word, w) => {
         const sign = h('span', { class: 'n6-front-sign' });
         if (t[w]) strokesInto(sign, t[w]);
-        else sign.textContent = '–';
+        // Written out: the word stands in letters, no sign at all.
+        if (!t[w]) return h('span', { class: 'n6-front-item' }, `${word} ausgeschrieben`);
         return h('span', { class: 'n6-front-item' }, sign, ` ${word}`);
       }),
       h('small', {}, 'Die Tafel kostet eine halbe Zeile. Bei einem ganzen Buch lohnt sich das längst.'),
@@ -884,7 +904,8 @@ export function dragonGame(ctx: PlayContext): PlayWidget {
     box.ed.set(0, '/');
   }
 
-  const root = h('div', { class: 'n6-game', 'data-testid': 'n6-step3' }, desk.root, front, hurry.el, choices, scene);
+  desk.slot(choices, scene, hurry.el);
+  const root = h('div', { class: 'n6-game', 'data-testid': 'n6-step3' }, desk.root, front, card.el);
   return {
     root,
     showHelp(level) {

@@ -12,6 +12,8 @@ import {
   DRAGON,
   EXAMPLE,
   forEachReadable,
+  goal,
+  huffman,
   layout,
   NOTKER,
   prefixFree,
@@ -124,5 +126,27 @@ describe('N6: Schritt 3, the dragon', () => {
     expect(readable(DRAGON, BEST.dragon)).toBe(true);
     expect(best(DRAGON, true)).toBe(60);
     expect(best(DRAGON)).toBe(55);
+  });
+});
+
+describe('N6: the "Was steckt dahinter?" cards', () => {
+  it('Huffman’s way gives every word a sign, no sign begins another, and it makes the goal: 61 and 60', () => {
+    for (const [ch, n] of [[REALM, 61], [DRAGON, 60]] as const) {
+      const t = huffman(ch);
+      expect(t.every((c) => c.length > 0)).toBe(true);
+      expect(prefixFree(t)).toBe(true);
+      expect(readable(ch, t)).toBe(true);
+      expect(cost(ch, t)).toBe(n);
+      expect(goal(ch)).toBe(n);
+    }
+  });
+
+  it('the stroke-by-stroke reader of the card: „/--/-/“ is und König der', () => {
+    const tafel = ['/', '-/', '--/', '---/', '----'];
+    expect(readings('/--/-/', tafel)).toEqual([[0, 2, 1]]);
+  });
+
+  it('Notker’s table: „König“ and „und der“ give the same strokes', () => {
+    expect(NOTKER[2]).toBe(NOTKER[0]! + NOTKER[1]!);
   });
 });

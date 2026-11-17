@@ -6,22 +6,20 @@ export const N6: Door = {
   id: 'N6',
   title: 'Die Kurzschrift des Mönchs',
   story: [
-    'Im Kloster Lorsch schreibt Bruder Notker die Chronik des Reiches ab. Pergament ist teuer; ein dickes Buch kostet so viel wie ein Bauernhof. Wie damals üblich schreibt Notker die Wörter ohne Abstand aneinander.',
-    'Er hat eine Idee: Wörter, die ständig vorkommen, schreibt er mit Strichen. „und“ wird „/“, „der“ wird „//“, „König“ wird „///“. Seine Abschrift ist viel dünner.',
-    'Doch der Abt stößt beim Lesen auf „///“ und weiß nicht weiter: Heißt das „König“, „und der“, „der und“ oder „und und und“?',
-    'Du bist der Hofgelehrte. Hilf Notker, Pergament zu sparen, ohne dass etwas unlesbar wird.',
+    'Im Kloster Lorsch schreibt Bruder Notker die Chronik des Reiches ab, wie damals üblich ohne Abstand zwischen den Wörtern. Pergament ist teuer: Ein dickes Buch kostet so viel wie ein Bauernhof.',
+    'Darum will Notker häufige Wörter mit Strichen abkürzen. Du bist der Hofgelehrte und hilfst ihm. Aber der Abt muss die Abschrift noch lesen können.',
   ],
   steps: [
     {
       kind: 'play',
       title: 'Notkers Tafel',
-      prompt: ['Oben der Streifen: wie viel Pergament die fünf häufigen Wörter brauchen. Jeder Buchstabe und jeder Strich zählt eins.'],
+      prompt: ['Jeder Buchstabe und jeder Strich kostet ein Zeichen Pergament. Schau, ob der Abt Notkers Abkürzungen lesen kann.'],
       mount: notkerGame,
     },
     {
       kind: 'play',
       title: 'Eine eigene Tafel',
-      prompt: ['Wähle ein Wort und gib ihm Striche. Ein Wort ohne Zeichen wird ausgeschrieben. Der Abt soll alles lesen, und der Streifen soll so kurz wie möglich werden.'],
+      prompt: ['Tippe ein Wort an und gib ihm Striche. Ohne Striche bleibt es ausgeschrieben.'],
       help: [
         'Der Abt stockt, wenn ein Zeichen der Anfang eines anderen ist.',
         'Welches Wort kommt am häufigsten vor? Das sollte das kürzeste Zeichen bekommen.',
@@ -33,7 +31,7 @@ export const N6: Door = {
       kind: 'play',
       title: 'Die Drachenchronik',
       prompt: [
-        'Notker schreibt jetzt eine Chronik über Drachen. „Drache“ steht 10-mal im Abschnitt, „und“ 8-mal, „der“ 6-mal, „Feuer“ 3-mal, „König“ nur einmal. Wie soll er sie abkürzen?',
+        'Jetzt eine Chronik über Drachen. Hier kommen andere Wörter oft vor.',
       ],
       help: [
         'Was am häufigsten vorkommt, ist hier ein anderes Wort als in der Chronik des Reiches.',
@@ -56,7 +54,7 @@ export const N6: Door = {
     ],
   },
   resolution: [
-    'Das heißt *Datenkompression*. Die beste Tafel findet ein Verfahren von David Huffman (1952); es baut genau den Baum aus der Hilfe, von den seltensten Wörtern her. „Kein Zeichen ist der Anfang eines anderen“ heißt *präfixfrei*.',
+    'Das heißt *Datenkompression*. Die beste Tafel findet ein Verfahren von David Huffman (1952); es baut einen Baum wie Notkers Tafel (links „/“, rechts „-“), von den seltensten Wörtern her. „Kein Zeichen ist der Anfang eines anderen“ heißt *präfixfrei*.',
     'Auch das Morsealphabet folgt der Idee: Das häufige E ist ein einziger Punkt. Es braucht dafür allerdings Pausen zwischen den Buchstaben, weil es nicht präfixfrei ist.',
     'Und die Weber der Herzogin? Ihr Brief „1 1 1 1 1 2 2“ ließe sich anders kürzen: „5-mal 1, 2-mal 2“. Das heißt *Lauflängenkodierung* und lohnt sich, wo dasselbe oft hintereinander steht; viele Bildformate machen beides.',
   ],

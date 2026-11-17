@@ -370,6 +370,19 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   one stroke back, write out), each key showing what it would change („−20“). The tree (help level 3): an SVG
   binary tree four deep, „/“ left and „-“ right, the words hanging from their twigs (red when one is the beginning
   of another); tap a twig to hang the chosen word there (who hung there comes off).
+- UX pass (Nov 17): the goal in the picture: in steps 2 and 3 the strip has a dashed scrap of parchment ("Platz für
+  61" / "60", the goal number; Notker's wish: „Nur noch Platz für 61 Zeichen. Und der Abt muss alles lesen!“), the
+  paper beyond it turns red, and two goal chips under it („Passt aufs Pergament“, „Der Abt liest alles“, ✓/✗ at once).
+  No other marks (ausgeschrieben, Notker 63, alte Tafel 98 are gone). The controls sit on the desk between the
+  bubbles and the parchment (step 1: Notker's table as cards only and „Notker schreibt ab“, which nods; steps 2/3:
+  cards and keys, the „/“ key nods until a key is used; step 3: the three choices), the tree below the desk. The
+  abbot's readings are his speech bubble (no floating popup over the parchment); at the end of step 1 he says the
+  four readings of „///“ and "Elf rote Stellen. Tippe eine an" sits above the parchment. Story cut to two short
+  paragraphs, step texts to one or two short sentences, at most one bubble at a time (two for a direct reply).
+  After each step a folded "Was steckt dahinter?" card (`shorthand-explain.ts`, T14's pattern): Kodieren and a
+  mehrdeutiger Code (Morse needs pauses), präfixfrei with a stroke-by-stroke reader in Python (phone numbers, ZIP),
+  the Huffman code with `heapq` giving 60 (ZIP/PNG keep their table in front of the file); `huffman` in
+  shorthand.ts and a unit test check the cards' numbers (61 / 60, prefix-free, the reader's „/--/-/“).
 - Steps: (1) Notkers Tafel: "Notker schreibt mit seiner Tafel ab" writes word by word (103 → 63), then the abbot reads
   with his finger, puzzles over the first two places (König Heinrich: „///“ with the doc's four readings) and shakes
   his head at the other nine; eleven red places. (2) Eine eigene Tafel: from all written out; the abbot reacts at once
@@ -377,7 +390,7 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   when it is readable but long; readable at 61 or less: the abbot reads it all aloud, the parchment glows, Notker
   hops. (3) Die Drachenchronik: three choices in the scene: the old table (the player's from step 2; Drache and Feuer
   written out, 98 with the doc's table), leave the dragons out (struck through, the abbot objects), or its own table
-  (the editor starts from the old one, marks for 122 and the old table); at 60 or less the abbot reads to „Schlaf
+  (the editor starts from the old one); at 60 or less the abbot reads to „Schlaf
   gut, Drache!“ and the table appears "Vorn im Buch". "Schneller" while Notker writes and the abbot reads.
 - Help: step 2 as in the doc (level 1 also makes the abbot name the sign that is the beginning of another, level 2
   pulses the counts, level 3 opens the tree, which stays open for step 3); step 3 (not in the doc): which word is

@@ -1368,11 +1368,14 @@ test('N6: Notker writes with his table, 103 → 63, and the abbot stops eleven t
   await expect(page.getByTestId('advent-next')).toBeVisible();
   await expect(strip(page)).toHaveAttribute('data-cost', '63');
   await expect(page.getByTestId('n6-parchment')).toHaveAttribute('data-troubles', '11');
-  await expect(page.getByTestId('n6-readings')).toHaveText('„///“: „König“? „und der“? „der und“? „und und und“?');
-  await expect(page.getByTestId('n6-abbot-say')).toContainText('An elf Stellen weiß ich nicht weiter');
+  await expect(page.getByTestId('n6-abbot-say')).toHaveText('„‚///‘ – ‚König‘? ‚und der‘? ‚der und‘? ‚und und und‘? Ich weiß nicht weiter.“');
+  await expect(page.getByTestId('n6-after')).toContainText('Elf rote Stellen');
   // Another place: tap it and the abbot says what he could read there.
   await page.getByTestId('n6-trouble').nth(2).click();
-  await expect(page.getByTestId('n6-readings')).toContainText('„/////“');
+  await expect(page.getByTestId('n6-abbot-say')).toContainText('‚/////‘');
+  // What it was: a code that reads more than one way.
+  await page.getByTestId('n6-explain-code').locator('summary').click();
+  await expect(page.getByTestId('n6-explain-code')).toContainText('Morsealphabet');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -1382,12 +1385,17 @@ test('N6: an own table: the abbot stops at a prefix, Notker counts, the tree, th
   await page.getByTestId('advent-next').click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Eine eigene Tafel');
   await expect(strip(page)).toHaveAttribute('data-cost', '103');
+  // The goal in the picture: a scrap of parchment for 61, and the abbot reads all.
+  await expect(page.getByTestId('n6-notker-say')).toContainText('Platz für 61 Zeichen');
+  await expect(page.getByTestId('n6-goal-fit')).toHaveAttribute('data-ok', 'false');
+  await expect(page.getByTestId('n6-goal-read')).toHaveAttribute('data-ok', 'true');
   // The key shows what a stroke would change before it is pressed.
   await expect(page.getByTestId('n6-key-slash')).toContainText('−20');
   await sign(page, 0, '/');
   await expect(strip(page)).toHaveAttribute('data-cost', '83');
   await sign(page, 1, '//');
   await expect(page.getByTestId('n6-abbot-say')).toContainText('Hier stocke ich');
+  await expect(page.getByTestId('n6-goal-read')).toHaveAttribute('data-ok', 'false');
   await page.getByTestId('advent-help').click();
   await expect(page.getByTestId('n6-abbot-say')).toContainText('‚/‘ ist der Anfang von ‚//‘');
   // Readable, but Notker sees what is still written out.
@@ -1409,6 +1417,8 @@ test('N6: an own table: the abbot stops at a prefix, Notker counts, the tree, th
   await expect(page.getByTestId('advent-next')).toBeVisible();
   await expect(page.getByTestId('n6-notker-say')).toContainText('61! Zwei Zeichen weniger als meine Tafel');
   await expect(page.getByTestId('n6-parchment')).toHaveAttribute('data-troubles', '0');
+  await expect(page.getByTestId('n6-goal-fit')).toHaveAttribute('data-ok', 'true');
+  await expect(page.getByTestId('n6-explain-prefix')).toBeVisible();
 });
 
 test('N6: the dragon chronicle: the old table 98, no dragons, an own table 60; then "Wo gibt es das heute?"', async ({ page }) => {
@@ -1435,6 +1445,8 @@ test('N6: the dragon chronicle: the old table 98, no dragons, an own table 60; t
   await sign(page, 4, '----');
   await expect(strip(page)).toHaveAttribute('data-cost', '60');
   await expect(page.getByTestId('n6-front')).toContainText('Vorn im Buch');
+  await page.getByTestId('n6-explain-huffman').locator('summary').click();
+  await expect(page.getByTestId('n6-explain-huffman')).toContainText('Huffman');
   await expect(page.getByTestId('advent-next')).toBeVisible();
   await page.getByTestId('advent-next').click();
 

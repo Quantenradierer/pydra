@@ -256,10 +256,19 @@ test('T4: Hans’ dream, then guessing against the dragon who never commits, hel
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Hans’ Art');
   await expect(page.getByTestId('dragon-after')).toContainText('noch 990 Zahlen sind möglich');
   await expect(page.getByTestId('dragon-left')).toHaveAttribute('data-left', '990');
+  // What Hans did has a name: a folded card below the game.
+  await expect(page.getByTestId('t4-explain-linear')).toBeVisible();
+  await page.getByTestId('t4-explain-linear').locator('summary').click();
+  await expect(page.getByTestId('t4-explain-linear')).toContainText('Lineare Suche');
   await page.getByTestId('advent-next').click();
 
   // Schritt 2: 700 → "weniger", 699 left (the dragon keeps the bigger side).
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Selbst raten');
+  // The dragon's wish in one line; the tries left stand on the sun; the pile beckons until a number is picked.
+  await expect(page.getByTestId('dragon-say')).toHaveText('„Rate meine Zahl von 1 bis 1000, bevor die Sonne sinkt!“');
+  await expect(page.getByTestId('dragon-sun-n')).toHaveText('10');
+  await expect(page.getByTestId('dragon-pile')).toHaveClass(/dragon-beckon/);
+  await expect(page.getByTestId('t4-explain-binary')).toBeHidden();
   // The sun is the try counter.
   await expect(page.getByTestId('dragon-scene')).toHaveAttribute('data-sun', '10');
   await expect(page.locator('.dragon-sun-path circle:not(.gone)')).toHaveCount(9);
@@ -333,6 +342,8 @@ test('T4 to the end: halving wins in 10, the million in 20, then "Wo gibt es das
   expect(await halve(page)).toBe(10);
   await expect(page.getByTestId('dragon-trail')).toHaveText('1.000 → 500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1 → 1');
   await expect(page.getByTestId('dragon-after')).toContainText('Ich hatte mir gar keine Zahl gemerkt.');
+  await page.getByTestId('t4-explain-binary').locator('summary').click();
+  await expect(page.getByTestId('t4-explain-binary')).toContainText('Binäre Suche');
   await page.getByTestId('advent-next').click();
 
   // Schritt 3: the estimate is a choice with a scene; every choice leads on.
@@ -350,6 +361,8 @@ test('T4 to the end: halving wins in 10, the million in 20, then "Wo gibt es das
   await expect(page.getByTestId('dragon-split-above')).toBeVisible();
   expect(await halve(page)).toBe(20);
   await expect(page.getByTestId('dragon-after')).toContainText('Gebraucht hast du 20 Versuche, getippt hattest du 2000.');
+  await page.getByTestId('t4-explain-log').locator('summary').click();
+  await expect(page.getByTestId('t4-explain-log')).toContainText('print(versuche(1000000))  # 20');
   await page.getByTestId('advent-next').click();
 
   // Wo gibt es das heute? A wrong answer gets a reply, the right one the Auflösung.

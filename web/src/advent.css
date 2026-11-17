@@ -1369,9 +1369,17 @@
   fill: #ffd34d;
   stroke: #ffb02e;
   stroke-width: 3;
-  transition:
-    cx 0.9s ease-in-out,
-    cy 0.9s ease-in-out;
+}
+
+/* The sun moves as a group with its number: the tries still left. */
+.dragon-sun-g {
+  transition: transform 0.9s ease-in-out;
+}
+
+.dragon-sun-n {
+  fill: #7a4a00;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .dragon-hill-far {
@@ -1831,6 +1839,42 @@
   color: var(--red);
 }
 
+.dragon-log-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.dragon-log-caption {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Until the first number is picked, the pile beckons: tap me. */
+.dragon-beckon .pile-bar {
+  animation: dragon-beckon 1.4s ease-in-out infinite;
+  border-radius: 999px 999px 0 0;
+}
+
+@keyframes dragon-beckon {
+  0%,
+  100% {
+    filter: none;
+    transform: none;
+  }
+  50% {
+    filter: drop-shadow(0 0 6px #ffcf40);
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dragon-beckon .pile-bar {
+    animation: none;
+    filter: drop-shadow(0 0 5px #ffcf40);
+  }
+}
+
 .dragon-log {
   list-style: none;
   margin: 0;
@@ -1842,16 +1886,26 @@
 }
 
 .dragon-log li {
-  padding: 0.1rem 0.5rem;
-  border-radius: 1rem;
-  background: var(--code-bg);
+  padding: 0.1rem 0.3rem 0.1rem 0;
+}
+
+/* Plain text, not chips: the tries are a record, nothing to tap. */
+.dragon-log li:not(:last-child)::after {
+  content: ' ·';
+  color: var(--muted);
 }
 
 .dragon-log li.wasted {
   text-decoration: line-through;
 }
 
+.dragon-log li.dragon-log-richtig small {
+  color: inherit;
+}
+
 .dragon-log li.dragon-log-richtig {
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
   background: var(--advent-gold);
   color: #2a1d00;
   font-weight: 600;
@@ -2880,7 +2934,7 @@
   .dragon-hans-step,
   .dragon-sun-path circle,
   .dragon-sky,
-  .dragon-sun,
+  .dragon-sun-g,
   .pile-gold,
   .pile-mark,
   .tl-body,

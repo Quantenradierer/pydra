@@ -16,15 +16,14 @@ export const T4: Door = {
   id: 'T4',
   title: 'Das Gold des Drachen',
   story: [
-    'Im Glutberg haust der alte Drache Glutzahn. Er hat den Knecht Hans gefangen und spricht: „Ich habe zwischen 1 und 1000 Goldstücke. Rate die Zahl, dann darfst du gehen. Nach jedem Versuch sage ich dir nur ‚mehr‘ oder ‚weniger‘. Aber bei Sonnenuntergang habe ich Hunger.“',
-    'Hans rät: 1? „Mehr.“ 2? „Mehr.“ 3? „Mehr.“ Die Sonne steht schon tief.',
-    'Du bist der Hofgelehrte und darfst Hans einen Rat zurufen. Besser noch: Du rätst selbst.',
+    'Im Glutberg haust der alte Drache Glutzahn. Er hat den Knecht Hans gefangen: „Ich habe 1 bis 1000 Goldstücke. Rate, wie viele, dann darfst du gehen. Ich sage nur ‚mehr‘ oder ‚weniger‘. Bei Sonnenuntergang habe ich Hunger.“',
+    'Du bist der Hofgelehrte. Hilf Hans!',
   ],
   steps: [
     {
       kind: 'play',
       title: 'Hans’ Art',
-      prompt: ['Hans rät weiter, immer eine Zahl mehr. Jeder Versuch kostet ein Stück Sonne.'],
+      prompt: ['Schau zu: Hans rät 1, 2, 3 … Jeder Versuch kostet ein Stück Sonne.'],
       mount: hansDream,
     },
     {
@@ -36,10 +35,11 @@ export const T4: Door = {
         guessGame(ctx, {
           max: 1000,
           tries: 10,
-          intro: '„Zwischen 1 und 1000“, brummt Glutzahn. „Die Sonne reicht für zehn Versuche.“',
+          intro: '„Rate meine Zahl von 1 bis 1000, bevor die Sonne sinkt!“',
+          lesson: 'binary',
           won: () => [
-            'Dann grinst er: „Soll ich dir etwas verraten? Ich hatte mir gar keine Zahl gemerkt. Ich habe immer das gesagt, was mehr Gold übrig ließ. Aber wer jedes Mal halbiert, dem bleibt am Ende nur eine einzige Zahl.“',
-            '„Geh, Hans.“ Hans rennt den Berg hinunter, so schnell er kann.',
+            'Dann grinst er: „Ich hatte mir gar keine Zahl gemerkt. Ich sagte immer, was mehr Gold übrig ließ. Aber wer halbiert, dem bleibt am Ende nur eine Zahl.“',
+            'Hans rennt den Berg hinunter, so schnell er kann.',
           ],
           lost: () => 'Glutzahn grinst: „Soll ich dir etwas verraten? Ich hatte mir gar keine Zahl gemerkt. Ich habe immer das gesagt, was mehr Gold übrig ließ. Ein Glückstreffer war da nie drin.“',
         }),
@@ -48,8 +48,8 @@ export const T4: Door = {
       kind: 'choice',
       title: 'Neue Lage',
       prompt: [
-        'Am nächsten Morgen liegt Glutzahn vor dem Burgtor. „In meiner großen Schatzkammer können es auch bis zu eine Million Goldstücke sein“, grinst er. „Rate, Hofgelehrter, sonst hole ich mir Hans zurück. Dafür gebe ich dir doppelt so viel Sonne.“',
-        'Wie viele Versuche brauchst du jetzt höchstens?',
+        'Am Morgen liegt Glutzahn vor dem Burgtor: „In meiner Schatzkammer sind es bis zu eine Million. Rate, sonst hole ich Hans zurück!“',
+        'Für 1000 Zahlen hast du 10 Versuche gebraucht. Wie viele brauchst du jetzt höchstens?',
       ],
       choices: [
         { text: '20', next: true, scene: ['„Zwanzig?“ Glutzahn zieht eine Augenbraue hoch. „Das werden wir sehen.“'] },
@@ -61,13 +61,14 @@ export const T4: Door = {
     {
       kind: 'play',
       title: 'Bis zu einer Million',
-      prompt: ['Der Haufen ist tausendmal so groß, die Sonne reicht für zwanzig Versuche.'],
+      prompt: ['Der Haufen ist tausendmal so groß. Die Sonne reicht für zwanzig Versuche.'],
       help: HELP,
       mount: (ctx) =>
         guessGame(ctx, {
           max: 1_000_000,
           tries: 20,
-          intro: '„Zwischen 1 und einer Million“, brummt Glutzahn. „Und merken werde ich mir wieder nichts.“',
+          intro: '„Rate meine Zahl von 1 bis einer Million!“',
+          lesson: 'log',
           previewFromStart: true,
           won: (hd) => {
             const pick = ctx.chosen(ESTIMATE_STEP);

@@ -125,11 +125,12 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   out gets the same answer and wastes a try. Halving needs exactly 10 tries for 1–1000 and 20 for 1–1,000,000; fewer
   never win (unit tests).
 - Screen: `web/src/advent/dragon-view.ts` (scene SVG with Glutberg, dragon, Hans and the sun that sinks one step per
-  try along faint marks, one per try still left: the sun is the try counter, there is no tries text until "Noch 2
-  Versuche!"; on a phone the SVG slices off the top of the sky so scene, pile and input fit on one screen; the gold pile
+  try along faint marks, one per try still left: the sun is the try counter, the number of tries left stands on it, and
+  "Noch 2 Versuche!" joins it at the end; on a phone the SVG slices off the top of the sky so scene, pile and input fit on one screen; the gold pile
   as a number line drawn as a mound of stacked coins that turns grey and zooms in once the gold is less than a third;
-  one status line "Noch möglich: 700 · 301 bis 1.000"; the trail 1.000 → 500 → … only once the round is over; the
-  input's placeholder is the current range), door data `web/src/advent/doors/t4-dragon.ts`.
+  one status line "Noch möglich: 700 · 301 bis 1.000"; the trail "So schrumpfte das Gold: 1.000 → 500 → …" only once
+  the round is over; the tries below the pile under "Hans’ Versuche:" / "Deine Versuche:"; the zoomed pile says
+  "vergrößert, der ganze Haufen geht von 1 bis 1.000"; the input's placeholder is the current range), door data `web/src/advent/doors/t4-dragon.ts`.
 - Before a guess (tap on the pile or a typed number) a mark stands at the number; the button reads "750 raten". Over the
   gold on each side stands how many numbers that side keeps (the bigger one bold), but not in the first round of step
   2, so the halving is the player's to find: it shows from help level 1 on, after a lost round, and in the million
@@ -145,6 +146,14 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   estimate "Wie viele Versuche brauchst du jetzt höchstens?" (every answer leads on with the dragon’s reaction), (4)
   guess 1–1,000,000 with 20 tries; the win compares what was needed with the estimate. A lost round can be played again.
 - Help level 3 marks the middle of the golden part, after every answer again.
+- Clarity: the story is two short paragraphs; the dragon says each round's wish in one line („Rate meine Zahl von 1 bis
+  1000, bevor die Sonne sinkt!“); the pile glows and bobs until the first number is picked or typed. Step 3 reminds
+  "Für 1000 Zahlen hast du 10 Versuche gebraucht" before asking, and no longer gives away the 20 tries.
+- "Was steckt dahinter?" (`web/src/advent/dragon-explain.ts`, the T14 card pattern): after the dream *lineare Suche*
+  (a `for` loop over 1..1000, `in` on a list, Strg+F), after the win in step 2 *binäre Suche* with `lo`/`hi` finding the
+  same 427 in 9 tries instead of 427, the cheating dragon as the worst case (contacts in a phone); the tries under the
+  pile are plain text, not chips, after the million the *Logarithmus* as a halving
+  `versuche(n)` (10, 20, 33 for eight billion people; a database index). dragon.test.ts runs the cards' loops.
 
 ## The Fadenbrett (S13, later T13)
 

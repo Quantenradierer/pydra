@@ -101,3 +101,39 @@ describe('the cunning dragon', () => {
     expect(guess(h, 2.5)).toBe(h);
   });
 });
+
+describe('the "Was steckt dahinter?" cards (dragon-explain.ts)', () => {
+  it('linear: counting from 1 finds 427 on the 427th try', () => {
+    let versuche = 0;
+    for (let zahl = 1; zahl <= 1000; zahl++) {
+      versuche++;
+      if (zahl === 427) break;
+    }
+    expect(versuche).toBe(427);
+  });
+
+  it('binary: halving finds 427 on the 9th try', () => {
+    let [lo, hi, versuche] = [1, 1000, 0];
+    for (;;) {
+      const mitte = Math.floor((lo + hi) / 2);
+      versuche++;
+      if (mitte === 427) break;
+      if (mitte < 427) lo = mitte + 1;
+      else hi = mitte - 1;
+    }
+    expect(versuche).toBe(9);
+  });
+
+  it('log: halving until one is left, plus naming it, is 10, 20 and 33 tries', () => {
+    const versuche = (n: number) => {
+      let zahl = 0;
+      while (n > 1) {
+        n = Math.floor(n / 2);
+        zahl++;
+      }
+      return zahl + 1;
+    };
+    expect([versuche(1000), versuche(1_000_000), versuche(8_000_000_000)]).toEqual([10, 20, 33]);
+    expect([versuche(1000), versuche(1_000_000), versuche(8_000_000_000)]).toEqual([triesNeeded(1000), triesNeeded(1_000_000), triesNeeded(8_000_000_000)]);
+  });
+});

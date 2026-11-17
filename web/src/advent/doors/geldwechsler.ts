@@ -1,6 +1,6 @@
 /**
- * Door G1, "Der Geldwechsler" (day 1): a sorting game. The moneychanger sorts a stack of coins by weight, but only
- * with the moves a computer has; the game counts the weighings and expects nothing. Rules in scale.ts, picture in
+ * Door G1, "Der Geldwechsler" (day 1): a sorting game with hidden weights (version 2). The moneychanger sorts coins
+ * whose weights he cannot see, using only the scale; the game remembers what follows from his weighings. Rules in scale.ts, picture in
  * scale-view.ts, cards in scale-explain.ts.
  */
 import type { Door } from '../door.ts';
@@ -10,32 +10,32 @@ export const geldwechsler: Door = {
   id: 'G1',
   title: 'Der Geldwechsler',
   story: [
-    'Der Geldwechsler hat einen Beutel Münzen bekommen. Manche sind beschnitten, also leichter. Er soll sie nach Gewicht ordnen: die leichteste oben, die schwerste unten.',
-    'Aber heute arbeitet er wie ein Rechner: Er darf immer nur zwei Münzen wiegen. Du siehst jedes Gewicht und zählst die Wägungen mit.',
+    'Der Geldwechsler hat einen Beutel Münzen bekommen. Sie sehen alle gleich aus, aber jede wiegt anders. Er soll sie ordnen: die leichteste links, die schwerste rechts.',
+    'Das Gewicht kennt er nicht. Nur die Waage verrät, welche von zwei Münzen leichter ist. Und er merkt sich jede Wägung: Wer weiß, dass A leichter als B und B leichter als C ist, muss A und C nicht mehr wiegen.',
   ],
   steps: [
     {
       kind: 'play',
-      title: 'Oben drauf',
-      prompt: ['Sortiere den Stapel: die leichteste Münze nach oben.'],
+      title: 'Die Waage',
+      prompt: ['Wiege die Münzen und lege sie ins Regal, bis alle Zeichen grün sind.'],
       mount: (ctx) => scaleGame(1, ctx),
     },
     {
       kind: 'play',
-      title: 'Oben oder unten',
-      prompt: ['Sortiere wieder. Jetzt darf eine Münze auch unter einen Stapel.'],
+      title: 'Zwei Lehrlinge',
+      prompt: ['Zwei Reihen sind schon geordnet. Mische sie ins Regal.'],
       mount: (ctx) => scaleGame(2, ctx),
     },
     {
       kind: 'play',
       title: 'Der Teiler',
-      prompt: ['Sortiere mit einem Teiler: leichtere Münzen nach links, schwerere nach rechts.'],
+      prompt: ['Teile mit einer Münze: Leichtere kommen nach links, schwerere nach rechts.'],
       mount: (ctx) => scaleGame(3, ctx),
     },
     {
       kind: 'play',
-      title: 'Nur die Mitte',
-      prompt: ['Finde die Münze auf dem gesuchten Platz. Du musst nicht alles sortieren.'],
+      title: 'Der große Beutel',
+      prompt: ['Ordne den ganzen Beutel mit so wenigen Wägungen wie möglich.'],
       mount: (ctx) => scaleGame(4, ctx),
     },
   ],
@@ -48,7 +48,7 @@ export const geldwechsler: Door = {
       },
       {
         text: 'Ein Router wiegt jedes Datenpaket auf einer kleinen Waage.',
-        reply: 'Nein, ein Router wiegt nichts. Denk an die Stapel, die du gemischt hast.',
+        reply: 'Nein, ein Router wiegt nichts. Denk an die Reihen, die du gemischt hast.',
       },
       {
         text: 'Beim Speichern werden Dateien beschnitten, damit sie leichter sind.',
@@ -61,7 +61,7 @@ export const geldwechsler: Door = {
     ],
   },
   resolution: [
-    'Das Wiegen heißt in der Informatik ein *Vergleich*. Gute Sortierverfahren kommen mit wenigen Vergleichen aus: *Mergesort* mischt sortierte Stapel, *Quicksort* teilt an einem Teiler. Wer nur eine bestimmte Münze sucht, die Mitte etwa, muss nicht alles sortieren: Das ist *Quickselect*.',
-    'Pythons `sorted()` und `list.sort()` nutzen *Timsort*: Es sucht Läufe, die schon sortiert sind, und mischt sie wie in Kapitel 1. Darum ist ein fast sortierter Stapel dort so billig.',
+    'Das Wiegen heißt in der Informatik ein *Vergleich*. Gute Sortierverfahren kommen mit wenigen Vergleichen aus: *Mergesort* mischt sortierte Reihen, *Quicksort* teilt an einem Teiler. Und der Rechner merkt sich jeden Vergleich: Aus a < b und b < c folgt a < c, ohne zu wiegen.',
+    'Pythons `sorted()` und `list.sort()` nutzen *Timsort*: Es sucht Läufe, die schon sortiert sind, und mischt sie wie die Lehrlinge in Kapitel 2. Auch `sorted()` sieht keine Gewichte, nur das Ergebnis von `<`.',
   ],
 };

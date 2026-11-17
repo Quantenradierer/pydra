@@ -1,7 +1,7 @@
 /**
- * "Was steckt dahinter?" for Der Geldwechsler: after a chapter is solved, folded cards below the game name what the
- * player just did (patience sorting and merge sort, the double-ended queue, quicksort and its divider, Timsort) with a
- * few lines of Python. They never interrupt play; they stay folded until tapped.
+ * "Was steckt dahinter?" for Der Geldwechsler (version 2): after a level is solved, folded cards below the game name
+ * what the player just did (comparing and transitivity, merge sort, quicksort and its divider, why sorted() sees no
+ * weights either, Timsort) with a few lines of Python. They never interrupt play; they stay folded until tapped.
  */
 import { h } from '../dom.ts';
 import type { Chapter } from './scale.ts';
@@ -22,16 +22,35 @@ const code = (...lines: string[]) =>
 const CARDS: Record<Chapter, readonly { title: string; body: () => Node[] }[]> = {
   1: [
     {
-      title: 'Was steckt dahinter? Stapel und Mischen',
+      title: 'Was steckt dahinter? Vergleichen',
       body: () => [
         p(
-          'Du hast erst ',
-          b('sortierte Läufe'),
-          ' gelegt (jeder Stapel ist in sich sortiert, so macht es das „Patience Sorting“) und sie dann ',
-          b('zusammengemischt'),
-          ': Das ist ',
+          'Jede Wägung ist ein ',
+          b('Vergleich'),
+          ': Du erfährst nur, welche von zwei Münzen leichter ist, nie das Gewicht. Die Tafel ist das Gedächtnis des Rechners. Er schließt daraus noch mehr: Aus ',
+          c('a < b'),
+          ' und ',
+          c('b < c'),
+          ' folgt ',
+          c('a < c'),
+          ', ohne zu wiegen. Das heißt ',
+          b('Transitivität'),
+          '.',
+        ),
+        code('a, b, c = 17, 9, 23', 'print(b < a)  # True', 'print(a < c)  # True', 'print(b < c)  # folgt schon daraus'),
+      ],
+    },
+  ],
+  2: [
+    {
+      title: 'Was steckt dahinter? Mergesort',
+      body: () => [
+        p(
+          'Du hast zwei fertige Reihen ',
+          b('gemischt'),
+          ': Es genügt, die vordersten Münzen zu wiegen, die leichtere kommt ins Regal. Bei zusammen n Münzen sind das höchstens n − 1 Wägungen. Zuerst kleine Reihen sortieren und sie dann mischen heißt ',
           b('Mergesort'),
-          '. Zwei sortierte Stapel zu mischen ist billig: Es braucht höchstens a + b − 1 Wägungen, der Rest folgt gratis.',
+          '.',
         ),
         code(
           'def mischen(a, b):',
@@ -43,29 +62,7 @@ const CARDS: Record<Chapter, readonly { title: string; body: () => Node[] }[]> =
           '            ergebnis.append(b.pop(0))',
           '    return ergebnis + a + b  # der Rest ist gratis',
         ),
-        p(
-          'Ähnlich große Stapel zu mischen ist billiger als einen großen Stapel immer wieder mit einer einzelnen Münze: Das hast du an der Zahl deiner Wägungen gesehen.',
-        ),
-      ],
-    },
-  ],
-  2: [
-    {
-      title: 'Was steckt dahinter? Beide Enden',
-      body: () => [
-        p(
-          'Ein Stapel, an dem man oben und unten anlegen darf, heißt in Python ',
-          c('deque'),
-          ' („double-ended queue“). Mit weniger, längeren Stapeln wird das Mischen billiger.',
-        ),
-        code(
-          'from collections import deque',
-          'stapel = deque([9, 12])',
-          'stapel.appendleft(5)  # oben drauf',
-          'stapel.append(20)  # unten drunter',
-          'print(list(stapel))  # [5, 9, 12, 20]',
-        ),
-        p('Ein ', c('deque'), ' ist an beiden Enden schnell. Bei einer normalen Liste ist das vordere Ende langsam, weil alles nachrücken muss.'),
+        p('Lag eine ganze Reihe vor der anderen (Stufe 3), war eine einzige Wägung genug.'),
       ],
     },
   ],
@@ -76,7 +73,7 @@ const CARDS: Record<Chapter, readonly { title: string; body: () => Node[] }[]> =
         p(
           'Der Teiler heißt ',
           b('Pivot'),
-          '. Jede Münze wird einmal mit ihm gewogen: leichter nach links, schwerer nach rechts. Dann sortiert man jede Seite für sich weiter. Das ist ',
+          '. Jede Münze wird einmal mit ihm gewogen: leichter nach links, schwerer nach rechts. Beide Seiten müssen nie miteinander verglichen werden. Dann teilst du jede Seite für sich weiter. Das ist ',
           b('Quicksort'),
           '.',
         ),
@@ -90,47 +87,26 @@ const CARDS: Record<Chapter, readonly { title: string; body: () => Node[] }[]> =
           '    return quicksort(links) + [teiler] + quicksort(rechts)',
         ),
         p(
-          'Ein Teiler aus der Mitte halbiert die Arbeit. Ist er zufällig die leichteste oder schwerste Münze, teilt er nichts, und bei 8 Münzen können es bis zu 28 Wägungen werden (etwa n²/2). Darum wird der Teiler zufällig gezogen.',
-        ),
-      ],
-    },
-    {
-      title: 'Und in Python? sorted()',
-      body: () => [
-        code('muenzen = [9, 12, 11, 17, 20, 24, 27, 31]', 'print(sorted(muenzen))  # [9, 11, 12, 17, …]'),
-        p(
-          c('sorted()'),
-          ' benutzt ',
-          b('Timsort'),
-          ': Es sucht fertig sortierte Läufe in den Daten und mischt sie zusammen, wie in Kapitel 1. Beim fast sortierten Stapel (Level 3) gibt es nur wenige lange Läufe, darum ist es dort besonders schnell. Vergleiche, wie viele Wägungen du dort in Kapitel 1 und in Kapitel 3 gebraucht hast.',
+          'Ein Teiler aus der Mitte halbiert die Arbeit. Ist er die leichteste oder schwerste Münze, teilt er nichts. Darum wird der Teiler in Python zufällig gezogen.',
         ),
       ],
     },
   ],
   4: [
     {
-      title: 'Was steckt dahinter? Quickselect',
+      title: 'Und in Python? sorted()',
       body: () => [
         p(
-          'Du hast nur den Stapel geordnet, in dem der gesuchte Platz liegt, die anderen blieben liegen. Das ist ',
-          b('Quickselect'),
-          ': Quicksort, das nach dem Teilen nur eine Seite weiterverfolgt.',
+          c('sorted()'),
+          ' sieht auch keine Gewichte, nur das Ergebnis von ',
+          c('<'),
+          '. Es muss genau tun, was du getan hast: vergleichen und sich merken.',
         ),
-        code(
-          'def finde(muenzen, platz):  # platz: 0 = leichteste',
-          '    teiler = random.choice(muenzen)',
-          '    links = [m for m in muenzen if m < teiler]',
-          '    rechts = [m for m in muenzen if m > teiler]',
-          '    if platz < len(links):',
-          '        return finde(links, platz)',
-          '    if platz == len(links):',
-          '        return teiler',
-          '    return finde(rechts, platz - len(links) - 1)',
-        ),
+        code('muenzen = [9, 12, 11, 17, 20, 24, 27, 31]', 'print(sorted(muenzen))  # [9, 11, 12, 17, …]'),
         p(
-          'Im Schnitt braucht das nur etwa 2 bis 3 Wägungen pro Münze, Sortieren dagegen etwa n · log n. So findet man den Median (die Mitte), den ',
-          c('statistics.median'),
-          ' berechnet, ohne alles zu sortieren.',
+          'Dahinter steckt ',
+          b('Timsort'),
+          ': Es sucht Läufe, die schon sortiert sind (wie die Lehrlinge in Kapitel 2), und mischt sie. Bei fast sortierten Daten, wie in Stufe 3, ist das besonders billig.',
         ),
       ],
     },
@@ -139,7 +115,7 @@ const CARDS: Record<Chapter, readonly { title: string; body: () => Node[] }[]> =
 
 /** The cards of a chapter, as folded `<details>`. */
 export function explainCards(chapter: Chapter): HTMLElement[] {
-  return CARDS[chapter].map((card, i) =>
+  return CARDS[chapter].map((card) =>
     h(
       'details',
       { class: 'sc-explain advent-resolution', 'data-testid': 'scale-explain' },

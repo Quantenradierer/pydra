@@ -1,268 +1,259 @@
 /**
- * Der Geldwechsler (door G1): the rules of the sorting game, without any view. Coins are plain weights (unique in a
- * level); a stack is an array with its top coin first. Three chapters share the same three levels:
+ * Der Geldwechsler (door G1), version 2: the rules of the sorting game, without any view. The coins look alike, their
+ * weights are hidden until the level is solved; the only truth is a weighing (a comparison). The game remembers every
+ * weighing as "a < b" and closes it transitively (a < b and b < c prove a < c), so a pair that follows from earlier
+ * weighings answers "Das weißt du schon" and costs nothing.
  *
- *   1  Oben drauf:      take a coin, weigh it with the top of a substack (lighter: on top) or start a new substack;
- *                       then merge the substacks two at a time (merge sort).
- *   2  Oben oder unten: as 1, and a coin may also be weighed with the bottom of a substack (heavier: underneath).
- *   3  Der Teiler:      quicksort: draw a divider, weigh every coin with it (left or right), then open the piles again.
- *   4  Nur die Mitte:   the same divider moves, but the goal is one coin at a given place (quickselect): only the pile
- *                       that holds that place needs to be opened, everything else may stay unsorted.
- *
- * Only a weighing ("Wägung") costs anything; every other move is free. Nothing here fails: any count is fine.
+ * The table holds trays (piles of coins not yet on the shelf), the shelf is the row to be sorted. Two verbs: weigh two
+ * coins (1 Wägung), place a coin in a gap of the shelf (free). From chapter 3 on there is also the Teiler: a coin picked
+ * as divider, against which every other coin of its pile is weighed and sent left (lighter) or right (heavier).
+ * The level is solved when all coins are on the shelf and every neighbouring pair is proven in order.
  */
 
 export type Chapter = 1 | 2 | 3 | 4;
 export type Level = 1 | 2 | 3;
+export type Mark = '<' | '>' | '?';
 
-/** The same three stacks in every chapter: 5 mixed, 8 mixed, 8 almost sorted (two neighbours swapped). */
-export const LEVELS: Readonly<Record<Level, readonly number[]>> = {
-  1: [17, 9, 23, 12, 30],
-  2: [21, 8, 34, 15, 27, 11, 38, 19],
-  3: [9, 12, 11, 17, 20, 24, 27, 31],
-};
-
-export const LEVEL_LABEL: Readonly<Record<Level, string>> = {
-  1: '5 Münzen',
-  2: '8 Münzen',
-  3: '8, fast sortiert',
-};
-
-/** Chapter 4: bigger bags and the place (1 = lightest) of the one coin that is wanted. */
-export const SELECT_LEVELS: Readonly<Record<Level, { coins: readonly number[]; place: number; label: string }>> = {
-  1: { coins: [23, 9, 31, 14, 40, 18, 27], place: 4, label: 'Mitte von 7' },
-  2: { coins: [33, 12, 45, 21, 8, 39, 17, 28, 50, 24, 36], place: 6, label: 'Mitte von 11' },
-  3: { coins: [19, 44, 7, 31, 26, 52, 13, 38, 22, 47, 10, 34, 29, 16, 41], place: 13, label: '3. schwerste von 15' },
-};
-
-export const levelCoins = (chapter: Chapter, level: Level): readonly number[] => (chapter === 4 ? SELECT_LEVELS[level].coins : LEVELS[level]);
-export const levelLabel = (chapter: Chapter, level: Level): string => (chapter === 4 ? SELECT_LEVELS[level].label : LEVEL_LABEL[level]);
-export const levelPlace = (chapter: Chapter, level: Level): number | null => (chapter === 4 ? SELECT_LEVELS[level].place : null);
-
-/** A small seeded random (mulberry32), so tests are repeatable. */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+export interface LevelDef {
+  label: string;
+  /** Hidden weight of coin A, B, C, ... (unique). */
+  weights: readonly number[];
+  /** Chapter 2: the coins that start as rows, already in order (ids; lengths add up to the number of coins). */
+  rows?: readonly number[];
 }
 
-export const isSorted = (coins: readonly number[]) => coins.every((c, i) => i === 0 || coins[i - 1]! < c);
+/** Weights are not in the order of the letters (except where a level says "fast sortiert"), so the letter tells nothing. */
+export const LEVELS: Readonly<Record<Chapter, Readonly<Record<Level, LevelDef>>>> = {
+  1: {
+    1: { label: '4 Münzen', weights: [23, 9, 31, 17] },
+    2: { label: '5 Münzen', weights: [17, 9, 23, 12, 30] },
+    3: { label: '6 Münzen', weights: [21, 8, 34, 15, 27, 11] },
+  },
+  // Rows: coins 0..k-1 are the first row, the rest the second; each row ascends with its letters.
+  2: {
+    1: { label: '3 + 3', weights: [12, 31, 47, 9, 25, 38], rows: [3, 3] },
+    2: {
+      label: '4 + 4',
+      weights: [5, 14, 22, 35, 9, 18, 27, 41],
+      rows: [4, 4],
+    },
+    3: {
+      label: '4 + 4, glatt',
+      weights: [4, 9, 13, 17, 21, 26, 30, 34],
+      rows: [4, 4],
+    },
+  },
+  3: {
+    1: { label: '7 Münzen', weights: [23, 9, 31, 14, 40, 18, 27] },
+    2: { label: '8 Münzen', weights: [21, 8, 34, 15, 27, 11, 38, 19] },
+    3: { label: '9 Münzen', weights: [33, 12, 45, 21, 8, 39, 17, 28, 50] },
+  },
+  4: {
+    1: { label: '8 Münzen', weights: [19, 44, 7, 31, 26, 52, 13, 38] },
+    2: { label: '10 Münzen', weights: [33, 12, 45, 21, 8, 39, 17, 28, 50, 24] },
+    3: { label: '8, fast sortiert', weights: [9, 12, 11, 17, 20, 24, 27, 31] },
+  },
+};
 
-/** One weighing: the two coins on the scale, `a` the one that was in hand (or the top of the first stack). */
-export interface Weighing {
-  a: number;
-  b: number;
+export const LEVEL_LIST: readonly Level[] = [1, 2, 3];
+export const CHAPTER_NAME: Readonly<Record<Chapter, string>> = {
+  1: 'Die Waage',
+  2: 'Zwei Lehrlinge',
+  3: 'Der Teiler',
+  4: 'Der große Beutel',
+};
+
+export const letter = (id: number): string => String.fromCharCode(65 + id);
+
+/** Weights are unique in every level (so a weighing always has a winner). */
+export const uniqueWeights = (w: readonly number[]) => new Set(w).size === w.length;
+
+export type Tray =
+  | { kind: 'pile'; ids: number[] }
+  | {
+      kind: 'split';
+      d: number;
+      rest: number[];
+      left: number[];
+      right: number[];
+      orig: number[];
+    };
+
+/** What a weighing said: `lo` is the lighter coin. `known`: it followed from earlier weighings, no Wägung used. */
+export interface Outcome {
+  kind: 'weighed' | 'known';
+  lo: number;
+  hi: number;
 }
 
-/** Merging two sorted stacks like in merge sort: the two top coins are weighed, the lighter goes on, until one side is empty. */
-export function mergeSorted(a: readonly number[], b: readonly number[]): { merged: number[]; steps: Weighing[] } {
-  const merged: number[] = [];
-  const steps: Weighing[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    steps.push({ a: a[i]!, b: b[j]! });
-    merged.push(a[i]! < b[j]! ? a[i++]! : b[j++]!);
-  }
-  merged.push(...a.slice(i), ...b.slice(j));
-  return { merged, steps };
-}
-
-/** Chapter 3's row: piles still to sort, single coins that have their place, and the pile being worked on. */
-export type Seg = { kind: 'pile'; coins: number[] } | { kind: 'coin'; coin: number; divider: boolean } | { kind: 'open' };
-
-export type Phase = 'take' | 'hold' | 'draw' | 'merge' | 'pick' | 'done';
-
-export class Table {
-  old: number[];
-  hand: number | null = null;
-  /** Chapters 1 and 2: the sorted substacks, in the order they were started. */
-  subs: number[][] = [];
-  /** Chapter 3: the divider of the pile being worked on, its two piles, and the row they will go into. */
-  divider: number | null = null;
-  left: number[] = [];
-  right: number[] = [];
-  row: Seg[] = [{ kind: 'open' }];
-  comparisons = 0;
-  last: (Weighing & { lighter: boolean }) | null = null;
-  /** The new stack: set when everything is sorted. */
-  result: number[] | null = null;
+export class Game {
+  readonly n: number;
+  readonly weights: readonly number[];
+  readonly hasDivider: boolean;
+  /** lt[a][b]: a is proven lighter than b. */
+  private lt: boolean[][];
+  shelf: number[] = [];
+  trays: Tray[] = [];
+  count = 0;
+  /** Real weighings, oldest first. */
+  slate: { lo: number; hi: number }[] = [];
 
   constructor(
     readonly chapter: Chapter,
-    coins: readonly number[],
-    private random: () => number = Math.random,
-    /** Chapter 4: the wanted place, 1 = lightest. */
-    readonly place: number | null = null,
+    def: LevelDef,
   ) {
-    this.old = [...coins];
-    this.size = coins.length;
-  }
-
-  readonly size: number;
-
-  /** Chapters 3, 4: the divider moves. */
-  private get divide(): boolean {
-    return this.chapter >= 3;
-  }
-
-  /** Chapter 4: the first and last place each part of the row covers (1 = lightest). */
-  ranges(): [number, number][] {
-    const known = this.row.reduce((n, s) => n + (s.kind === 'pile' ? s.coins.length : s.kind === 'coin' ? 1 : 0), 0);
-    let at = 1;
-    return this.row.map((s) => {
-      const n = s.kind === 'pile' ? s.coins.length : s.kind === 'coin' ? 1 : this.size - known;
-      const r: [number, number] = [at, at + n - 1];
-      at += n;
-      return r;
-    });
-  }
-
-  /** Chapter 4: the part of the row that holds the wanted place. */
-  targetIndex(): number {
-    if (this.place === null) return -1;
-    return this.ranges().findIndex(([a, b]) => this.place! >= a && this.place! <= b);
-  }
-
-  /** Chapter 4: how many coins stayed in piles that were never sorted. */
-  unsorted(): number {
-    return this.row.reduce((n, s) => n + (s.kind === 'pile' ? s.coins.length : 0), 0);
-  }
-
-  get phase(): Phase {
-    if (this.result) return 'done';
-    if (this.divide) {
-      if (this.row.some((s) => s.kind === 'open')) {
-        if (this.divider === null) return 'draw';
-        return this.hand === null ? 'take' : 'hold';
+    this.weights = def.weights;
+    this.n = def.weights.length;
+    this.hasDivider = chapter >= 3;
+    this.lt = Array.from({ length: this.n }, () => Array<boolean>(this.n).fill(false));
+    if (def.rows) {
+      let at = 0;
+      for (const len of def.rows) {
+        const ids = Array.from({ length: len }, (_, i) => at + i);
+        for (let i = 1; i < ids.length; i++) this.link(ids[i - 1]!, ids[i]!);
+        this.trays.push({ kind: 'pile', ids });
+        at += len;
       }
-      return 'pick';
+    } else
+      this.trays.push({
+        kind: 'pile',
+        ids: Array.from({ length: this.n }, (_, i) => i),
+      });
+  }
+
+  /** Records lo < hi and everything that follows. */
+  private link(lo: number, hi: number) {
+    for (let x = 0; x < this.n; x++) {
+      if (x !== lo && !this.lt[x]![lo]) continue;
+      for (let y = 0; y < this.n; y++) if (y === hi || this.lt[hi]![y]) this.lt[x]![y] = true;
     }
-    if (this.hand !== null) return 'hold';
-    return this.old.length > 0 ? 'take' : 'merge';
   }
 
-  private weigh(a: number, b: number): boolean {
-    this.comparisons++;
-    this.last = { a, b, lighter: a < b };
-    return a < b;
+  /** Is the order of a and b proven (by a weighing or by a chain of them)? */
+  proven(a: number, b: number): 'lt' | 'gt' | null {
+    return this.lt[a]![b] ? 'lt' : this.lt[b]![a] ? 'gt' : null;
   }
 
-  /** Take the top coin of the old stack into the hand (free). */
-  take(): boolean {
-    if (this.result || this.hand !== null || this.old.length === 0) return false;
-    if (this.divide && this.divider === null) return false;
-    this.hand = this.old.shift()!;
+  /** Weigh two different coins. A pair that is proven already is answered for free. */
+  weigh(a: number, b: number): Outcome {
+    if (a === b) throw new Error('a coin cannot be weighed with itself');
+    const p = this.proven(a, b);
+    if (p) return { kind: 'known', lo: p === 'lt' ? a : b, hi: p === 'lt' ? b : a };
+    const [lo, hi] = this.weights[a]! < this.weights[b]! ? [a, b] : [b, a];
+    this.link(lo, hi);
+    this.count++;
+    this.slate.push({ lo, hi });
+    return { kind: 'weighed', lo, hi };
+  }
+
+  // ---------------------------------------------------------------- where the coins are
+
+  where(id: number): 'shelf' | 'pile' | 'split' {
+    if (this.shelf.includes(id)) return 'shelf';
+    return this.trays.some((t) => t.kind === 'split' && (t.d === id || t.rest.includes(id) || t.left.includes(id) || t.right.includes(id)))
+      ? 'split'
+      : 'pile';
+  }
+
+  get splitting(): Extract<Tray, { kind: 'split' }> | null {
+    return (this.trays.find((t) => t.kind === 'split') as Extract<Tray, { kind: 'split' }> | undefined) ?? null;
+  }
+
+  private takeOut(id: number) {
+    const p = this.shelf.indexOf(id);
+    if (p >= 0) this.shelf.splice(p, 1);
+    else
+      for (const t of this.trays)
+        if (t.kind === 'pile') {
+          const i = t.ids.indexOf(id);
+          if (i >= 0) t.ids.splice(i, 1);
+        }
+    this.trays = this.trays.filter((t) => t.kind === 'split' || t.ids.length > 0);
+  }
+
+  /** Put a coin into gap `gap` (0 = before the first shelf coin, shelf.length = after the last). Free. */
+  place(id: number, gap: number): boolean {
+    if (this.where(id) === 'split' || gap < 0 || gap > this.shelf.length) return false;
+    const p = this.shelf.indexOf(id);
+    if (p >= 0 && (gap === p || gap === p + 1)) return false;
+    this.takeOut(id);
+    this.shelf.splice(p >= 0 && p < gap ? gap - 1 : gap, 0, id);
     return true;
   }
 
-  /** Chapters 1, 2: weigh the hand coin with the top of substack i; lighter goes on top. True if it was placed. */
-  weighTop(i: number): boolean {
-    const sub = this.subs[i];
-    if (this.divide || this.hand === null || !sub) return false;
-    const placed = this.weigh(this.hand, sub[0]!);
-    if (placed) {
-      sub.unshift(this.hand);
-      this.hand = null;
-      this.settle();
-    }
-    return placed;
-  }
-
-  /** Chapter 2: weigh the hand coin with the bottom of substack i; heavier goes underneath. True if it was placed. */
-  weighBottom(i: number): boolean {
-    const sub = this.subs[i];
-    if (this.chapter !== 2 || this.hand === null || !sub) return false;
-    const bottom = sub[sub.length - 1]!;
-    const placed = this.weigh(this.hand, bottom) === false;
-    if (placed) {
-      sub.push(this.hand);
-      this.hand = null;
-      this.settle();
-    }
-    return placed;
-  }
-
-  /** Chapters 1, 2: put the hand coin down as a substack of its own (free). */
-  newSub(): boolean {
-    if (this.divide || this.hand === null) return false;
-    this.subs.push([this.hand]);
-    this.hand = null;
-    this.settle();
+  /** Take a coin off the shelf and put it back on the table. */
+  unplace(id: number): boolean {
+    if (this.where(id) !== 'shelf') return false;
+    this.takeOut(id);
+    this.trays.push({ kind: 'pile', ids: [id] });
     return true;
   }
 
-  /** Chapters 1, 2: merge substacks i and j (when the old stack is empty); the result takes the place of the first. */
-  merge(i: number, j: number): Weighing[] | null {
-    if (this.divide || this.result || this.old.length > 0 || this.hand !== null) return null;
-    const a = this.subs[i];
-    const b = this.subs[j];
-    if (!a || !b || i === j) return null;
-    const { merged, steps } = mergeSorted(a, b);
-    this.comparisons += steps.length;
-    const last = steps[steps.length - 1];
-    if (last) this.last = { ...last, lighter: last.a < last.b };
-    const lo = Math.min(i, j);
-    this.subs[lo] = merged;
-    this.subs.splice(Math.max(i, j), 1);
-    this.settle();
-    return steps;
-  }
+  // ---------------------------------------------------------------- the Teiler
 
-  /** Chapter 3: draw a random coin of the old stack as the divider (free). */
-  drawDivider(): boolean {
-    if (!this.divide || this.result || this.divider !== null || this.old.length === 0) return false;
-    this.divider = this.old.splice(Math.floor(this.random() * this.old.length), 1)[0]!;
+  /** Pick coin `id` of a pile (with at least one other coin) as the divider. Only one divider at a time. */
+  startSplit(id: number): boolean {
+    if (!this.hasDivider || this.splitting) return false;
+    const at = this.trays.findIndex((t) => t.kind === 'pile' && t.ids.includes(id) && t.ids.length >= 2);
+    if (at < 0) return false;
+    const t = this.trays[at] as Extract<Tray, { kind: 'pile' }>;
+    this.trays[at] = {
+      kind: 'split',
+      d: id,
+      rest: t.ids.filter((x) => x !== id),
+      left: [],
+      right: [],
+      orig: [...t.ids],
+    };
     return true;
   }
 
-  /** Chapter 3: weigh the hand coin with the divider; lighter goes left, heavier right. Returns the side. */
-  weighDivider(): 'left' | 'right' | null {
-    if (!this.divide || this.hand === null || this.divider === null) return null;
-    const side = this.weigh(this.hand, this.divider) ? 'left' : 'right';
-    (side === 'left' ? this.left : this.right).unshift(this.hand);
-    this.hand = null;
-    this.settle();
-    return side;
-  }
-
-  /** Chapter 3: a pile with more than one coin becomes the old stack again. */
-  openPile(index: number): boolean {
-    const seg = this.row[index];
-    if (!this.divide || this.result || this.phase !== 'pick' || seg?.kind !== 'pile') return false;
-    if (this.place !== null && index !== this.targetIndex()) return false;
-    this.old = [...seg.coins];
-    this.row[index] = { kind: 'open' };
+  /** Put the divider away again, as long as nothing was weighed with it. */
+  cancelSplit(): boolean {
+    const s = this.splitting;
+    if (!s || s.left.length || s.right.length) return false;
+    this.trays[this.trays.indexOf(s)] = { kind: 'pile', ids: [...s.orig] };
     return true;
   }
 
-  /** After a move: finish a partition (chapter 3) or a whole level when nothing is left to do. */
-  private settle(): void {
-    if (!this.divide) {
-      if (this.old.length === 0 && this.hand === null && this.subs.length === 1) {
-        this.result = this.subs[0]!;
-        this.subs = [];
-      }
-      return;
+  /** Weigh `id` (still unsorted in the divider's pile) with the divider and send it left (lighter) or right. */
+  splitWeigh(id: number): Outcome | null {
+    const s = this.splitting;
+    if (!s || !s.rest.includes(id)) return null;
+    const o = this.weigh(id, s.d);
+    (o.lo === id ? s.left : s.right).push(id);
+    s.rest.splice(s.rest.indexOf(id), 1);
+    if (s.rest.length === 0) {
+      const at = this.trays.indexOf(s);
+      const parts: Tray[] = [];
+      if (s.left.length) parts.push({ kind: 'pile', ids: s.left });
+      parts.push({ kind: 'pile', ids: [s.d] });
+      if (s.right.length) parts.push({ kind: 'pile', ids: s.right });
+      this.trays.splice(at, 1, ...parts);
     }
-    if (this.old.length > 0 || this.hand !== null || this.divider === null) return;
-    const at = this.row.findIndex((s) => s.kind === 'open');
-    const pile = (coins: number[]): Seg[] =>
-      coins.length === 0 ? [] : coins.length === 1 ? [{ kind: 'coin', coin: coins[0]!, divider: false }] : [{ kind: 'pile', coins }];
-    this.row.splice(at, 1, ...pile(this.left), { kind: 'coin', coin: this.divider, divider: true }, ...pile(this.right));
-    this.divider = null;
-    this.left = [];
-    this.right = [];
-    if (this.place !== null) {
-      const hit = this.row[this.targetIndex()];
-      if (hit?.kind === 'coin') this.result = [hit.coin];
-      return;
-    }
-    if (this.row.every((s) => s.kind === 'coin')) this.result = this.row.map((s) => (s as { coin: number }).coin);
+    return o;
+  }
+
+  // ---------------------------------------------------------------- the goal
+
+  /** The mark between shelf coin i-1 and i, i = 1 .. shelf.length-1. */
+  mark(i: number): Mark {
+    const p = this.proven(this.shelf[i - 1]!, this.shelf[i]!);
+    return p === 'lt' ? '<' : p === 'gt' ? '>' : '?';
+  }
+
+  marks(): Mark[] {
+    return this.shelf.slice(1).map((_, i) => this.mark(i + 1));
+  }
+
+  get solved(): boolean {
+    return this.trays.length === 0 && this.shelf.length === this.n && this.marks().every((m) => m === '<');
   }
 }
+
+/** The text on a coin: its letter, and its weight once the level is solved. Never anything else. */
+export function coinLabel(game: Game, id: number): string {
+  return game.solved ? `${letter(id)} ${game.weights[id]} g` : letter(id);
+}
+
+export const slateText = (s: { lo: number; hi: number }) => `${letter(s.lo)} < ${letter(s.hi)}`;

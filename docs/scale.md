@@ -1,125 +1,91 @@
-# Sorting game ("Der Geldwechsler" / "The moneychanger")
+# Sorting game ("Der Geldwechsler" / "The moneychanger"), version 2: hidden weights
 
-A small game about sorting, not about Python. A medieval moneychanger gets a stack of coins of different weight
-(clipped coins are lighter) and must sort it: lightest on top, heaviest at the bottom. The player sees every coin's
-weight, but may only use the moves a computer has. A human would just put each coin where it belongs; here a coin
-can only be compared with certain coins and put in certain places. The game counts the comparisons, the way sorting
-algorithms are compared, and expects nothing: there is no budget, no failing, any number of comparisons is fine.
-The point is to try things and see what they cost.
+Advent door G1 (day 1), German only. A medieval moneychanger must line up coins from lightest to heaviest. The coins
+all look alike; their weights are **hidden**. The only source of truth is the balance scale. So every weighing is a
+real decision, and the fun is deduction: "Ich weiß schon, dass A leichter als C ist, ohne zu wiegen."
 
-**Status: built** as advent door G1 on day 1 (`web/src/advent/doors/geldwechsler.ts`, rules in `advent/scale.ts`, picture in `advent/scale-view.ts`, cards in `advent/scale-explain.ts`). It is German only and not a route of its own. The four chapters are the door's four steps; the three levels are tabs inside each step; a step's "Weiter" appears once one level of the chapter is solved. The player's own best per level lives as long as the page.
-
-**Feel (added later):** after every move one line says what it did ("9 g ist leichter: sie liegt obenauf.", "Gemischt: 4 Wägungen."); the coin just weighed against lights up, a placed coin pops, heavier coins are drawn a bit bigger, a solved stack shines coin by coin and the hint compares with the player's own earlier try ("Neuer Bestwert! Vorher: 11."). None of it with reduced motion except the text.
-
-**Chapter 4 and the Kassenbuch (added later):** the first three chapters only ever ask "sort everything", so a player had little to find out after a minute. Chapter 4 changes the goal: find the one coin on a given place (the middle, or the 3rd heaviest of 15), with the divider moves of chapter 3. Only the pile that holds the place may be opened, the rest may stay unsorted, and the end says how many coins never had to be sorted. Chapters 1 to 3 show the player's own "Kassenbuch": the best count of each of the three stacks in each chapter, side by side, so the same coins can be compared across methods (own numbers only, no reference).
+Version 1 (visible weights, computer-only moves, commits 66fc152 to d40db63) was dropped: the player never had to
+think (the right move was always obvious from the weights) and the clever part, merging, ran by itself.
 
 ## Principles
 
-1. **Weights are visible, moves are limited.** Every coin shows its weight. Only the moves of the current chapter
-   are offered, so the player sorts like a computer, not like a human.
-2. **Every weight is unique**, so a comparison always has an answer: lighter or heavier.
-3. **One counter: comparisons ("Wägungen").** Every comparison puts both coins on the scale for a moment (about
-   0.4 s, none with reduced motion) and adds 1. Nothing else costs anything.
-4. **No expectation.** No budget, no stars, no "too many". When the stack is sorted the game shows the count and the
-   player's own best for this level, and offers "Nochmal" (same coins) and "Weiter".
-5. **The goal is in the picture.** One line at the top: „Sortiere den Stapel: die leichteste Münze nach oben.“
+1. **Weights hidden until solved.** A coin shows only its letter and colour (A, B, C, …). After the level is
+   solved, the weights appear under the coins.
+2. **The player does all the thinking; the game does the bookkeeping.** The game remembers every weighing and
+   draws what follows from it (also by chain: A < B and B < C proves A < C). Nothing runs by itself that the player
+   should decide.
+3. **The goal is in the picture:** between every two neighbours on the shelf there is a mark: green `<` when the
+   order of that pair is proven, red `>` when it is proven wrong, grey `?` when unknown. The level is solved when
+   every coin is on the shelf and all marks are green.
+4. **One counter: Wägungen.** No budget, no failing, no reference count; the player may weigh as often as they like.
+   Own best per level and the Kassenbuch (own bests side by side) stay.
+5. Tap only on a phone in portrait, short texts, one bubble at a time, dark mode, reduced motion.
 
 ## The table
 
 | Piece | What it is |
 | --- | --- |
-| Old stack | Left. The unsorted coins; only its top coin can be taken. |
-| Hand | The coin just taken, shown above the table until it has a place. |
-| Substacks | The middle of the table. Each one is sorted, lightest on top. Only its top and (from chapter 2) its bottom coin can be compared with. |
-| New stack | Right. Where the merged result lands; when it holds every coin, the level is done. |
-| Scale | Small, top centre; shows the last comparison ("12 g < 17 g"). |
-| Counter | Top right: "Wägungen: 14", and "Bestwert: 11" once the level was solved before. |
+| Tisch | The coins not yet on the shelf, in a loose group at the top. |
+| Regal | A row of slots, feather left (leicht), anvil right (schwer). Between neighbours the `<` / `>` / `?` marks. |
+| Waage | Centre. Two coins fly onto the pans, the heavier side sinks (about 0.5 s, none with reduced motion). |
+| Tafel | A small slate listing what was weighed ("A < D"), newest on top, the last few visible, the rest folded. |
+| Zähler | "Wägungen: 7", "Bestwert: 6". |
 
-## Chapter 1: Oben drauf (sorting into stacks, then merging)
+## The two verbs (all chapters)
 
-Moves while the old stack has coins:
+- **Weigh:** tap a coin, then a second coin (on the table or the shelf). They are weighed: 1 Wägung. The result goes on
+  the slate and updates every mark it proves.
+- **Place:** tap a coin, then a gap on the shelf: it moves there (free). Coins on the shelf can be moved the same way.
+  Moving changes the neighbours, so the marks are recomputed from what is known; no knowledge is lost.
 
-- **Take** the top coin of the old stack into the hand (free).
-- **Compare with the top** of a substack (1 comparison). If the coin is lighter, it goes on top. If not, it stays
-  in the hand and the substack shakes.
-- **New substack**: put the coin down as a new substack of its own (free).
+A tapped coin is lifted (outline); the hint line says what the second tap can do ("Tippe eine zweite Münze zum
+Wiegen oder eine Lücke im Regal"). Tapping it again puts it down.
 
-When the old stack is empty, **merging**: tap two substacks. They are merged like in merge sort: the two top coins
-are compared, the lighter goes to the merged stack, until one side is empty and the rest follows for free. This
-runs by itself, one comparison after the other, and each one is counted. Repeat until one stack is left; it goes
-to the new stack and the level is done.
+Weighing two coins whose order is already proven is allowed but answered by the slate without using the scale:
+„Das weißt du schon: A < C.“ (0 Wägungen). This is the moment the deduction pays off, so it must be visible.
 
-What the player can find out: many small substacks are cheap to fill but expensive to merge; which two substacks
-to merge first changes the count (similar sizes are cheaper).
+## Chapters
 
-## Chapter 2: Oben oder unten (both ends)
+Every chapter uses the same table and verbs; what changes is the starting situation and one tool.
 
-As chapter 1, plus:
+| Chapter | Start | Tool | What the player discovers |
+| --- | --- | --- | --- |
+| 1 · Die Waage | 4 coins on the table | none | Weigh, place, the marks; with 4 coins chains already save weighings |
+| 2 · Zwei Lehrlinge | two rows of 4, each already proven in order (their marks green), shown as two short rows | none | Merging by hand: weighing the two fronts is enough, 8 coins in at most 7 weighings |
+| 3 · Der Teiler | 7 coins on the table | **Teiler**: tap "Teiler" and a coin; from then on one tap on another coin weighs it against the divider and moves it to the left or right side of it | Splitting: everything left is lighter, so the two sides never need to be compared |
+| 4 · Der große Beutel | 8 coins | everything | Free play with all ideas; own best and Kassenbuch matter here |
 
-- **Compare with the bottom** of a substack (1 comparison). If the coin is heavier, it slides underneath.
-
-A coin that is neither lighter than the top nor heavier than the bottom cannot go on that substack (a 5 for a
-substack 3 … 9); it goes to another one or starts a new one. With both ends there are fewer substacks, and merging
-gets cheaper.
-
-## Chapter 3: Der Teiler (quicksort)
-
-Different moves, no substacks:
-
-- **Draw a divider**: a random coin of the old stack is put in the middle of the table (free).
-- **Take** the top coin and **compare with the divider** (1 comparison): lighter goes to the pile on the left,
-  heavier to the pile on the right. There is no other choice.
-- When the old stack is empty, the row reads: left pile, divider, right pile. The piles are not sorted. **Tap a
-  pile with more than one coin** and it becomes the old stack again: go through it again, with a new divider. The
-  piles keep their place in the row.
-- When every pile has at most one coin, the row is sorted; it is pushed together onto the new stack (free).
-
-What the player can find out: a divider from the middle splits well and is cheap; a divider that happens to be the
-lightest or heaviest coin splits nothing and is expensive. "Nochmal" draws new random dividers.
-
-## Chapter 4: Nur die Mitte (quickselect)
-
-Same moves and table as chapter 3, other goal. The picture says "Gesucht: Platz 4 von 7, von leicht nach schwer." and
-labels every part of the row with the places it covers ("Plätze 1–5", "Platz 6"). The part that holds the wanted place
-has a dashed gold outline; the other piles are dimmed and cannot be opened. The level is done when the wanted place is
-a single coin (a divider, or a pile of one): "Gefunden: 23 g liegt auf Platz 4! 11 Wägungen, 2 Münzen blieben ungeordnet."
-Levels: 7 coins (place 4), 11 coins (place 6), 15 coins (place 13, the 3rd heaviest). Card: Quickselect, `statistics.median`.
-
-## Levels
-
-Chapters 1 to 3 have the same three stacks (chapter 4 has its own, bigger ones, above), so counts can be compared across chapters:
-
-| Level | Coins | Stack |
-| --- | --- | --- |
-| x.1 | 5 | mixed |
-| x.2 | 8 | mixed |
-| x.3 | 8 | already almost sorted (two neighbours swapped) |
-
-The chapters are open from the start; nothing has to be "passed". A level counts as solved when its stack is sorted
-once.
+Each chapter has 2 or 3 levels (more coins, or an unlucky start such as an almost sorted table). Exact level
+contents are up to the builder; every level must have unique weights.
 
 ## After each chapter: "Was steckt dahinter?"
 
-A folded card, short, with a picture or a few lines of Python:
-
-1. **Patience Sorting und Mergesort**: sorted runs, then merging two sorted runs with at most n−1 comparisons;
-   merging similar sizes is cheaper.
-2. **Beide Enden**: a double-ended queue (`collections.deque`, `appendleft` and `append`).
-3. **Quicksort**: the divider is called the pivot; a good pivot halves the work, the worst one makes it about n²/2;
-   that is why it is chosen at random.
-4. At the end: Python's `sorted()` (Timsort) looks for already sorted runs and merges them, like chapter 1. On
-   x.3, the almost-sorted stack, compare the counts.
+A folded card, short: (1) Vergleichen and Transitivität (a < b, b < c ⇒ a < c), the slate as a computer's memory;
+(2) Mergesort: merging two sorted lists, at most n−1 comparisons, Python code; (3) Quicksort and the pivot; (4) why a
+computer must do exactly this: `sorted()` sees no weights either, only `<`; Timsort.
 
 ## Tests
 
-- Pure logic (`scale.ts`): the moves, what each comparison does, the merge count (a merge of a and b coins costs at
-  most a+b−1), the divider row, "sorted" at the end.
-- Unique weights in every level.
-- A seeded random divider, so tests are repeatable.
-- Chapter 4: the right coin is found on every level and seed; only the pile with the wanted place can be opened; it usually weighs less than sorting.
-- e2e on a phone viewport: solve 1.1, 3.1 and 4.1; the counter goes up only on comparisons; "Nochmal" restores the stack.
+- Pure logic: weighing, the knowledge with transitive closure, the marks, "solved", the 0-Wägungen answer, the
+  divider tool, unique weights.
+- e2e on a phone viewport: solve 1.1; a chained deduction gives „Das weißt du schon“; weights appear only after solve.
 
-## Decided
+## Status (built)
 
-- No reference count next to the player's count; no budget; no failing.
-- German only (the advent calendar is German only).
+Rules in `web/src/advent/scale.ts` (class `Game`, with unit tests), picture in `scale-view.ts`, cards in `scale-explain.ts`, styles
+in `scale.css`. Decisions the spec left open:
+
+- Levels: chapter 1 has 4, 5 and 6 coins; chapter 2 has 3+3, 4+4 and "4+4, glatt" (one whole row lighter than the other, so a
+  single weighing of the two ends proves everything); chapter 3 has 7, 8 and 9 coins; chapter 4 has 8, 10 and "8, fast sortiert".
+  Letters are not in weight order (except in "fast sortiert"), so a letter tells nothing.
+- Table: a list of trays (piles). In chapter 2 the two rows are piles whose neighbours already show a green `<`. A tray only shows
+  a mark between neighbours whose order is proven.
+- The shelf only holds the coins placed so far (no empty slots); a gap lies in front of every coin and after the last one. A gap
+  between two coins shows their mark; while a coin is lifted the gaps are drop targets. Rows of at most 4 coins.
+- Teiler: tap "Teiler", then a coin of a pile with at least two coins. The pile becomes three trays (leichter, Teiler + not yet
+  weighed, schwerer); one tap per coin weighs it with the Teiler and sends it left or right. The Teiler can be put away until the
+  first weighing. When the last coin is weighed the three trays become ordinary piles; each can be split again.
+- After a weighing the note says what else follows from it ("Daraus folgt auch: B < C"), so chains are visible when they arise.
+- A lifted shelf coin can go back to the table ("Zurück auf den Tisch").
+- The Kassenbuch shows own bests per chapter and level; the "Was steckt dahinter?" cards appear once a level of that chapter is solved.
+- A test plays randomly through all chapters and checks that no coin label ever says "undefined"; the e2e checks the page text after every tap.

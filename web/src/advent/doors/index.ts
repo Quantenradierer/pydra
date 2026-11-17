@@ -2,7 +2,8 @@
 import type { Door } from '../door.ts';
 import { C2 } from './c2-ledger.ts';
 import { C7 } from './c7-audience.ts';
+import { S13 } from './s13-postbook.ts';
 import { S3 } from './s3-padlock.ts';
 import { T4 } from './t4-dragon.ts';
 
-export const DOORS: Readonly<Record<string, Door>> = { T4, C2, S3, C7 };
+export const DOORS: Readonly<Record<string, Door>> = { T4, S13, C2, S3, C7 };

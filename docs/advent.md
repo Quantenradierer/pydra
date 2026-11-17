@@ -4,7 +4,7 @@
 player decides, there are no points, stars or scores (success shows in the game itself). The content of the doors is
 planned in [advent-interactive.md](advent-interactive.md) (the written-out versions are binding).
 
-**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange and the doors T4, C2, S3 and C7 built, the other 20 doors not yet**; the route is `#/advent`, listed first under "Spiele"
+**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange, the Fadenbrett and the doors T4, S13, C2, S3 and C7 built, the other 19 doors not yet**; the route is `#/advent`, listed first under "Spiele"
 on Home. The calendar is German only; its Home card is translated.
 
 ## Which day, which door
@@ -85,6 +85,62 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   estimate "Wie viele Versuche brauchst du jetzt höchstens?" (every answer leads on with the dragon’s reaction), (4)
   guess 1–1,000,000 with 20 tries; the win compares what was needed with the estimate. A lost round can be played again.
 - Help level 3 marks the middle of the golden part, after every answer again.
+
+## The Fadenbrett (S13, later T13)
+
+- Geometry (pure): `web/src/advent/threads.ts`. A thread is a quadratic curve that sags a little like wool;
+  repeated threads between the same two pins fan out by `lane`, and b → a bends to the other side than a → b, so both
+  directions stay visible. `ring(n, w, h, margin, turn)` sets pins on an ellipse, `clampTo` keeps one on the board.
+- Screen: `web/src/advent/threads-view.ts`, `createThreadBoard({ width, height, pins, pinSize, drawPin, onTap,
+  onTapThread, onMove })`: a corkboard; the door draws each pin (`drawPin(id, look)`, redrawn by `look(id, look)` for a
+  mood). `setThreads` (tone `faint`/`plain`/`bold`, colour `red`/`gold`, a small arrow for the direction; a wide
+  invisible stroke takes the tap), `fly(from, to, { ms, onArrive })` (a sealed envelope along the thread, with a little
+  hop), `badge` (bumps when it changes), `bubble` (over a pin, or under it near the top edge), `mark(id, name)` (a
+  class `tb-<name>`), `place`, `glide(to, ms)` (pins move together, threads follow), `stop`. Pins can be dragged
+  (the threads follow; only the pins take the touch, the cork still scrolls the page); a tap without moving is
+  `onTap`. For T13: knights as coats of arms, feuds as threads that turn red, `onMove(id, at, done)` to snap a knight
+  to a table with `place`.
+
+## S13 Das Postbuch
+
+- Rules (pure): `web/src/advent/postbook.ts`. The doc's eight days (31 letters), the chain (Hartwig → three lords on
+  day 3 → Gerold on day 4 → Hartwig on day 6 → Ulrich on day 7 → Hartwig on day 8), the false trails (Ruprecht writes
+  11, nobody else more than 5; Albrecht gets 6, the most, and on day 1 already 2), `silencedBook` (after the broken
+  seal no plotter writes from day 2 on), `accuse` (the doc's reply per person), `arrestObjections` (innocents on the
+  list, plotters missing), `hartwigReads(plan)` (the book from day 9 to the arrest on day 12 as Hartwig reads it: a
+  stronger seal shows "Kanzler → König" once and he flees on day 10, the abbess shows a chain and he flees on day 11,
+  not writing leaves the king ignorant, a letter every day looks the same every day). Unit tests check all of it.
+- Screen: `web/src/advent/postbook-view.ts` on the Fadenbrett, door data `web/src/advent/doors/s13-postbook.ts`. Ten
+  portraits in wooden frames, each drawn with its office (crowns, the Kämmerer's chain, the smith's hammer and beard,
+  the captain's kettle hat, the merchant's cup, the hennin, the abbess's wimple, the builder's square) and a face that
+  can look calm, smile, worry, gasp, smirk, yawn, sit behind bars or be gone. The badge on a portrait counts the
+  letters he got. The Postbuch below the board on a phone, on the left on a wide screen: a ribbon per day and "Alle";
+  the day's page lists its letters. When a day passes the scribe writes each line the moment the letter goes out, the
+  envelope flies, the receiver's badge bumps. The open day's threads are bold, earlier ones faint; tapping a line (or
+  a thread) colours it red; tapping a portrait shows "schreibt 11, bekommt 0", his lines in the book and only his
+  threads. Where the player dragged the portraits and which threads he coloured carries over to the next step.
+- Steps: (1) day 1 comes in (Albrecht has two letters, "Zwei Briefe!"); breaking his seal shows Adelheid's apple-cake
+  recipe, Albrecht ("Mein Siegel!") rides off to warn the others, and days 2–8 run fast with no plotter writing ("So
+  wäre es gekommen", then on from day 1 with every seal whole); looking at the book first leads on at once. (2) "Ein
+  Tag vergeht" or "Bis Tag 8"; once the week is over a tapped portrait gets the button "„… ist der Kopf!“". Wrong
+  picks get a bubble ("Ich verkaufe Wein!", "Ich schmiede nur!") and the chancellor's question from the doc; Hartwig
+  gasps "Ich …?!", the board glides into the plot as a tree (Hartwig and Ulrich on top, the three lords, Gerold; the
+  innocent along the bottom) and the chain's envelopes fly again in gold. (3) Tap portraits onto the list (red frame;
+  Hartwig is on it); the chancellor checks it: bubbles at whoever is wrong ("Mein Bruder!", "Die Rechnung!", "Glück
+  gehabt!" for a plotter left off, "Ich öffne das Tor." for Ulrich) and the doc's reasons; the right six get his seal.
+  (4) Neue Lage: Hartwig at his desk with the book for days 9–12; each choice writes the pages one line at a time while
+  his face reacts ("Kanzler an König? Gerade jetzt?", "Eine Kette! Wie bei mir.", a yawn at the daily letter), then
+  his frame is empty ("fort") or he sits behind bars on day 12.
+- Help (step 2): level 2 pages to day 3 and then day 4 and lets their envelopes fly again; level 3 colours the chain
+  red and plays it.
+- Choices not in the doc: Adelheid also writes Albrecht on days 6 and 7 (with the table alone four people tie at four
+  letters received, but the doc says Albrecht gets the most); the seal is broken on day 1 (only then does "Albrecht
+  gets the most" hold when the chancellor says it, and "from the next day on" leaves a week to fall quiet), and the
+  broken seal is shown as what would have happened, like Hans' dream in T4; the day control is the book's ribbons
+  instead of the doc's slider (C7 has the slider); the king left for Lindau the day before the Neue Lage, so a daily
+  letter starting now has a reason Hartwig accepts; days 9–12 have a few ordinary letters; Ruprecht is fetched and let
+  go, for the others the chancellor objects before anyone is arrested; Bertram and Konrad get Albrecht's reply; the
+  wrong choices in step 3 for Hildegard, the lords and Gerold are not in the doc.
 
 ## The Zeitleiste (C2, later C1)
 
@@ -252,6 +308,6 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 
 ## Tests
 
-`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Zeitleiste with a
+`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, the Zeitleiste with a
 C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order, the Warteschlange with N5/N7-like toys, C7's table and rules) and
-`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, C2, S3 and C7 played to the end with `?heute=`).
+`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, S3 and C7 played to the end with `?heute=`).

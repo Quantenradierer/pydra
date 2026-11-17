@@ -2,7 +2,8 @@
  * The advent calendar (views/advent.ts): the 24 doors as a fir (advent/tree-view.ts), the shared door frame (phases, story, choices, scenes,
  * the help box, the Auflösung), T4's scene and gold pile (advent/dragon-view.ts), the Zeitleiste
  * (advent/timeline-view.ts), C2's ledger (advent/ledger-view.ts), the Karte des Reiches (advent/realm-view.ts), S3
- * (advent/padlock-view.ts), the Warteschlange (advent/queue-view.ts) and C7's throne hall (advent/audience-view.ts).
+ * (advent/padlock-view.ts), the Warteschlange (advent/queue-view.ts), C7's throne hall (advent/audience-view.ts), the Fadenbrett
+ * (advent/threads-view.ts) and S13's Postbuch (advent/postbook-view.ts).
  */
 :root {
   --advent-wood: #7a3b22;
@@ -3567,5 +3568,649 @@
   from {
     opacity: 0;
     transform: translateX(-0.6rem);
+  }
+}
+
+/* ------------------------------------------------------------ the Fadenbrett (advent/threads-view.ts) */
+
+:root {
+  --tb-cork: #c99a63;
+  --tb-cork-dot: #a77843;
+  --tb-thread: #4a3328;
+  --tb-red: #c0281c;
+  --tb-gold: #d9a21b;
+  --tb-badge: #7a3b22;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tb-cork: #5b4229;
+    --tb-cork-dot: #48331f;
+    --tb-thread: #d6c4a2;
+    --tb-red: #ff6b5c;
+    --tb-gold: #f2c443;
+    --tb-badge: #b8862b;
+  }
+}
+
+.tb-wrap {
+  position: relative;
+}
+
+.tb-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tb-cork {
+  fill: var(--tb-cork);
+  stroke: var(--advent-wood-dark);
+  stroke-width: 4;
+}
+
+.tb-cork-dots circle {
+  fill: var(--tb-cork-dot);
+  opacity: 0.6;
+}
+
+.tb-thread-line {
+  fill: none;
+  stroke: var(--tb-thread);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  transition:
+    stroke-width 0.25s,
+    opacity 0.25s;
+}
+
+.tb-thread-arrow {
+  fill: none;
+  stroke: var(--tb-thread);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tb-faint {
+  opacity: 0.22;
+}
+
+.tb-bold .tb-thread-line {
+  stroke-width: 2.4;
+}
+
+.tb-red .tb-thread-line,
+.tb-red .tb-thread-arrow {
+  stroke: var(--tb-red);
+}
+
+.tb-red .tb-thread-line {
+  stroke-width: 2.6;
+}
+
+.tb-red.tb-faint {
+  opacity: 0.45;
+}
+
+.tb-gold .tb-thread-line,
+.tb-gold .tb-thread-arrow {
+  stroke: var(--tb-gold);
+}
+
+.tb-gold .tb-thread-line {
+  stroke-width: 3;
+}
+
+.tb-thread-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.tb-pin {
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+
+.tb-pin.tb-dragging {
+  cursor: grabbing;
+}
+
+.tb-pin.tb-dragging .tb-pin-art {
+  filter: drop-shadow(2px 4px 3px rgb(0 0 0 / 0.45));
+}
+
+.tb-pin-hit {
+  fill: transparent;
+}
+
+.tb-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #2a1d15;
+  paint-order: stroke;
+  stroke: #f3e6cc;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.tb-pin:focus-visible .s13-frame {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+
+.tb-badge circle {
+  fill: var(--tb-badge);
+  stroke: #fff3d6;
+  stroke-width: 1.2;
+}
+
+.tb-badge-text {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #fff3d6;
+}
+
+.tb-badge.tb-bump .tb-badge-pop {
+  animation: tb-bump 0.45s cubic-bezier(0.3, 1.8, 0.6, 1);
+}
+
+@keyframes tb-bump {
+  40% {
+    transform: scale(1.6);
+  }
+}
+
+.tb-badge-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.tb-envelope rect {
+  fill: #fdf6e3;
+  stroke: #8a6a3a;
+  stroke-width: 0.9;
+}
+
+.tb-envelope-fold {
+  fill: none;
+  stroke: #8a6a3a;
+  stroke-width: 0.9;
+}
+
+.tb-envelope-seal {
+  fill: #b3261e;
+}
+
+.tb-bubble path {
+  fill: #fdf6e3;
+  stroke: #8a6a3a;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+.tb-bubble text {
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #3b2a20;
+}
+
+.tb-bubble-bad path {
+  fill: #b3261e;
+  stroke: #6e1f15;
+}
+
+.tb-bubble-good path {
+  fill: #2f7d3a;
+  stroke: #1b4d22;
+}
+
+.tb-bubble-bad text,
+.tb-bubble-good text {
+  fill: #fff;
+}
+
+.tb-bubble-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: rm-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.tb-bubble-pop.tb-below {
+  transform-origin: 50% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-bubble-pop,
+  .tb-badge.tb-bump .tb-badge-pop {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------ S13: das Postbuch (advent/postbook-view.ts) */
+
+:root {
+  --s13-paper: #fbf3df;
+  --s13-paper-line: #e2d2ac;
+  --s13-ink: #3b2a20;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --s13-paper: #2c2518;
+    --s13-paper-line: #4a3f28;
+    --s13-ink: #f1e6cf;
+  }
+}
+
+.s13-game {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.s13-dayline {
+  margin: 0;
+  font-weight: 600;
+}
+
+.s13-stage,
+.s13-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+@media (min-width: 600px) {
+  /* The book on the left, as on the chancellor's desk. */
+  .s13-stage {
+    display: grid;
+    grid-template-columns: 11.5rem 1fr;
+    align-items: start;
+  }
+
+  .s13-stage > .s13-book {
+    order: -1;
+  }
+}
+
+/* Portraits: the wooden frame, the canvas, the face. */
+.s13-frame {
+  fill: #8a5a32;
+  stroke: #5a3a1e;
+  stroke-width: 1.2;
+}
+
+.s13-canvas {
+  fill: #f3e6cc;
+}
+
+.s13-skin {
+  fill: #f1c9a5;
+  stroke: #b98a66;
+  stroke-width: 0.6;
+}
+
+.s13-eye {
+  fill: #2a1d15;
+}
+
+.s13-ink {
+  fill: none;
+  stroke: #2a1d15;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.s13-mouth {
+  fill: #5a1d15;
+}
+
+.s13-tack {
+  fill: #c0281c;
+  stroke: #6e1f15;
+  stroke-width: 0.6;
+}
+
+.s13-bars {
+  fill: none;
+  stroke: #3a3f47;
+  stroke-width: 2.2;
+}
+
+.s13-gone {
+  fill: none;
+  stroke: #8a6a3a;
+  stroke-width: 1.2;
+  stroke-dasharray: 2 2;
+}
+
+.s13-gone-text {
+  font-size: 9px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: #8a6a3a;
+}
+
+.tb-selected .s13-frame {
+  fill: var(--advent-gold);
+  stroke: var(--advent-gold-dark);
+  stroke-width: 2.5;
+}
+
+.tb-listed .s13-frame {
+  fill: #b3261e;
+  stroke: #6e1f15;
+  stroke-width: 2.5;
+}
+
+.tb-listed .tb-label {
+  fill: #b3261e;
+}
+
+/* The Postbuch: ribbons for the days, the page with its lines. */
+.s13-book {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.s13-ribbons {
+  display: flex;
+  gap: 2px;
+}
+
+.s13-ribbon {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 0.4rem 0.4rem 0.15rem 0.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--s13-paper);
+  border: 1px solid var(--s13-paper-line);
+  color: var(--s13-ink);
+}
+
+.s13-ribbon-all {
+  flex: 1.7 1 0;
+}
+
+.s13-ribbon.current {
+  background: #c0281c;
+  border-color: #c0281c;
+  color: #fff;
+}
+
+.s13-ribbon:disabled {
+  opacity: 0.4;
+}
+
+@media (min-width: 600px) {
+  .s13-ribbons {
+    flex-wrap: wrap;
+  }
+
+  .s13-ribbon {
+    flex: 0 0 calc((100% - 8px) / 5);
+  }
+
+  .s13-ribbon-all {
+    flex: 1 1 auto;
+  }
+}
+
+.s13-page {
+  padding: 0.45rem 0.6rem 0.55rem;
+  border-radius: 0.3rem;
+  background: var(--s13-paper);
+  border: 1px solid var(--s13-paper-line);
+  color: var(--s13-ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  min-height: 4.5rem;
+}
+
+.s13-page-head {
+  margin: 0 0 0.2rem;
+  font-weight: 700;
+  font-style: italic;
+}
+
+.s13-entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+}
+
+@media (min-width: 600px) {
+  .s13-entries {
+    grid-template-columns: 1fr;
+  }
+}
+
+.s13-entries-note {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  font-family: system-ui, sans-serif;
+  opacity: 0.8;
+}
+
+.s13-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.3rem;
+  border: 1px dashed transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+button.s13-entry {
+  border-color: var(--s13-paper-line);
+}
+
+.s13-arrow {
+  opacity: 0.7;
+}
+
+.s13-entry-day {
+  min-width: 1.1rem;
+  font-weight: 700;
+  opacity: 0.6;
+}
+
+.s13-entry.red {
+  color: var(--tb-red);
+  border: 1px solid var(--tb-red);
+  font-weight: 700;
+}
+
+.s13-entry.mine {
+  background: color-mix(in srgb, var(--advent-gold) 22%, transparent);
+}
+
+.s13-entry.kanzler {
+  font-weight: 700;
+}
+
+.s13-entry.fresh {
+  animation: s13-write 0.6s ease-out;
+}
+
+@keyframes s13-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.s13-controls,
+.s13-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.s13-controls button,
+.s13-pick button {
+  min-height: 44px;
+}
+
+.s13-who {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.s13-again {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Schritt 1: Adelheid's letter with the broken seal. */
+.s13-letter {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.s13-letter p {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+}
+
+.s13-letter-art {
+  flex: none;
+  width: 5.5rem;
+  animation: s13-unfold 0.6s ease-out;
+}
+
+@keyframes s13-unfold {
+  from {
+    transform: scaleY(0.1);
+  }
+}
+
+.s13-paper {
+  fill: #fdf6e3;
+  stroke: #8a6a3a;
+}
+
+.s13-paper-lines {
+  stroke: #b89a6a;
+  stroke-width: 1.4;
+}
+
+.s13-seal {
+  fill: #b3261e;
+}
+
+/* Schritt 4: Hartwig at his desk with the book. */
+.s13-desk .s13-entries {
+  grid-template-columns: 1fr;
+}
+
+.s13-desk {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.6rem;
+  border-radius: var(--radius);
+  background: var(--tb-cork);
+}
+
+.s13-hartwig-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding-top: 2.6rem;
+}
+
+.s13-hartwig svg {
+  display: block;
+  width: 6rem;
+  height: auto;
+}
+
+.s13-caption {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #2a1d15;
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .s13-caption {
+    color: #f1e6cf;
+  }
+}
+
+.s13-say {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 9rem;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.6rem;
+  background: #fdf6e3;
+  border: 1px solid #8a6a3a;
+  color: #3b2a20;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  animation: rm-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.s13-say.bad {
+  background: #b3261e;
+  border-color: #6e1f15;
+  color: #fff;
+}
+
+.s13-say.good {
+  background: #2f7d3a;
+  border-color: #1b4d22;
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s13-entry.fresh,
+  .s13-letter-art,
+  .s13-say {
+    animation: none;
   }
 }

@@ -17,7 +17,7 @@ export const S13: Door = {
     {
       kind: 'play',
       title: 'Der erste Einfall',
-      prompt: ['Jeder Faden ist ein Brief. Die Zahl zeigt, wie viele Briefe jemand bekommen hat.'],
+      prompt: ['Jeder Faden ist ein Brief, die Zahl: wie viele jemand bekam.'],
       mount: (ctx) => sealGame(ctx, desk),
     },
     {

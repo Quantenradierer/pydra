@@ -4297,12 +4297,6 @@ button.s13-entry {
   opacity: 0.7;
 }
 
-.s13-entry-day {
-  min-width: 1.1rem;
-  font-weight: 700;
-  opacity: 0.6;
-}
-
 .s13-entry.red {
   color: var(--tb-red);
   border: 1px solid var(--tb-red);
@@ -7142,4 +7136,16 @@ path.n12-wood {
   .n6-readings.n6-below.n6-pop {
     animation: none;
   }
+}
+
+/* S13 step 1: the two choices side by side under the board, so both fit a phone screen with it. */
+.s13-choices-row:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.s13-choices-row .choice {
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.4rem 0.6rem;
 }

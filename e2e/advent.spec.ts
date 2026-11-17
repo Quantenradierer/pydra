@@ -710,7 +710,7 @@ test('S13: day 1 comes in with envelopes; breaking Albrecht’s seal finds a rec
   await expect(page.locator('.tb-pin')).toHaveCount(10);
   await expect(page.locator('.tb-envelope').first()).toBeVisible();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Tag 1: Albrecht hat zwei Briefe bekommen.');
-  await expect(page.getByTestId('s13-wish')).toHaveText('Albrecht bekommt die meisten Briefe. Brechen wir sein Siegel?');
+  await expect(page.getByTestId('s13-wish')).toHaveText('Albrecht bekommt die meisten Briefe. Sein Siegel brechen?');
   await expect(pin(page, 'albrecht')).toHaveAttribute('data-badge', '2');
   await expect(page.locator('.tb-thread')).toHaveCount(4);
   await expect(page.getByTestId('s13-entries')).toContainText('Irmgard→Hartwig');
@@ -734,17 +734,18 @@ test('S13: the week in the Postbuch, wrong heads, threads coloured red, help, th
   await expect(page.getByTestId('s13-wish')).toContainText('Kein Siegel brechen');
   await page.getByTestId('advent-next').click();
 
-  // A day at a time first; "Bis Tag 8" comes after two days.
+  // One day at a time; the board keeps only the open day (bold) and the day before (faint), no "Alle" yet.
   await expect(page.getByTestId('s13-slot')).toHaveAttribute('data-state', 'empty');
-  await expect(page.getByTestId('s13-all-days')).toBeHidden();
+  await expect(page.getByTestId('s13-day-all')).toHaveCount(0);
   await page.getByTestId('s13-next-day').click();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Tag 1 von 8');
   await expect(page.getByTestId('s13-day-2')).toBeDisabled();
-  await page.getByTestId('s13-next-day').click();
-  await expect(page.getByTestId('s13-dayline')).toHaveText('Tag 2 von 8');
-  await page.getByTestId('s13-all-days').click();
+  for (let d = 2; d <= 8; d++) await page.getByTestId('s13-next-day').click();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Die Woche ist um: 8 Tage im Postbuch.');
-  await expect(page.locator('.tb-thread')).toHaveCount(31);
+  // Day 8 has 3 letters, day 7 has 4: never the week's 31 at once.
+  await expect(page.locator('.tb-thread.tb-bold')).toHaveCount(3);
+  await expect(page.locator('.tb-thread')).toHaveCount(7);
+  await expect(page.getByTestId('s13-day-all')).toHaveCount(0);
   await expect(page.getByTestId('s13-next-day')).toBeHidden();
   await expect(pin(page, 'albrecht')).toHaveAttribute('data-badge', '6');
 
@@ -785,6 +786,8 @@ test('S13: the week in the Postbuch, wrong heads, threads coloured red, help, th
   await expect(page.getByTestId('s13-wish')).toContainText('Mein eigener Kämmerer.');
   await expect(page.getByTestId('s13-slot')).toHaveAttribute('data-state', 'found');
   await expect(page.getByTestId('advent-next')).toBeVisible();
+  // Only now the whole week: "Alle".
+  await expect(page.getByTestId('s13-day-all')).toBeVisible();
   await expect(page.getByTestId('s13-accuse')).toBeHidden();
 });
 
@@ -793,9 +796,7 @@ test('S13: who else to arrest, Hartwig reads the book in the Neue Lage, then "Wo
   await openS13(page);
   await page.getByTestId('s13-look').click();
   await page.getByTestId('advent-next').click();
-  await page.getByTestId('s13-next-day').click();
-  await page.getByTestId('s13-next-day').click();
-  await page.getByTestId('s13-all-days').click();
+  for (let d = 1; d <= 8; d++) await page.getByTestId('s13-next-day').click();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Die Woche ist um: 8 Tage im Postbuch.');
   await pin(page, 'hartwig').click();
   await page.getByTestId('s13-accuse').click();

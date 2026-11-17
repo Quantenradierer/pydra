@@ -253,7 +253,7 @@ export interface PostBoard {
 
 export interface ThreadView {
   letters: readonly Letter[];
-  /** The day the book is open at (its threads bold, earlier ones faint), or all alike. */
+  /** The day the book is open at (its threads bold, the day before faint, older ones not shown), or all alike. */
   page: number | 'all';
   marked: ReadonlySet<string>;
   /** Only this person's threads stay; the others go faint. */
@@ -292,8 +292,15 @@ export function postBoard(desk: Desk, on: { tap?(p: Person): void; tapThread?(ke
     board,
     paint(v) {
       const lane = lanes(v.letters);
-      // Once the chain is found, only its threads stay on the board; the town's other letters come down.
-      const threads: ThreadLook[] = (v.gold ? v.letters.filter((l) => inChain(l) || v.marked.has(keyOf(l))) : v.letters).map((l) => {
+      // Once the chain is found, only its threads stay on the board; the town's other letters come down. On a day's
+      // page only that day and the day before hang (plus what the player coloured, and the tapped portrait's
+      // threads): never the knot of the whole week until "Alle".
+      const page = v.page;
+      const hangs = (l: Letter) =>
+        v.gold
+          ? inChain(l) || v.marked.has(keyOf(l))
+          : page === 'all' || l.day === page || l.day === page - 1 || v.marked.has(keyOf(l)) || (v.selected !== undefined && (l.from === v.selected || l.to === v.selected));
+      const threads: ThreadLook[] = v.letters.filter(hangs).map((l) => {
         const k = keyOf(l);
         // On "Alle", once the player has coloured threads, the others step back.
         let tone: ThreadLook['tone'] = v.page === 'all' ? (v.marked.size && !v.marked.has(k) ? 'faint' : 'plain') : l.day === v.page ? 'bold' : 'faint';
@@ -362,24 +369,21 @@ export function postBook(on: { page(p: number | 'all'): void; entry?(l: Letter):
           : []),
       );
       if (v.page === 'all') {
+        // A single line: the whole week hangs on the board, the book stays short (a phone scrolls little).
         head.textContent = v.open.length ? `Tag 1 bis ${Math.max(...v.open)}: ${v.entries.length} Briefe` : 'Noch leer.';
-        list.replaceChildren(
-          ...(v.who
-            ? v.entries.filter((l) => l.from === v.who || l.to === v.who).map((l) => entry(l, v, true))
-            : [h('li', { class: 's13-entries-note' }, 'Alle Briefe der Woche hängen auf der Pinnwand. Tippe auf einen Tag, um ihn zu lesen.')]),
-        );
+        list.replaceChildren(h('li', { class: 's13-entries-note' }, 'Tippe auf einen Tag, um ihn zu lesen.'));
         return;
       }
       head.textContent = v.open.includes(v.page) ? `Tag ${v.page}` : `Tag ${v.page}: noch leer`;
-      list.replaceChildren(...v.entries.map((l) => entry(l, v, false)));
+      list.replaceChildren(...v.entries.map((l) => entry(l, v)));
     },
   };
 
-  function entry(l: Letter, v: Parameters<BookView['render']>[0], withDay: boolean) {
+  function entry(l: Letter, v: Parameters<BookView['render']>[0]) {
     const k = keyOf(l);
     const red = v.marked?.has(k) ?? false;
     const mine = v.who !== undefined && (l.from === v.who || l.to === v.who);
-    const content = [withDay ? h('span', { class: 's13-entry-day' }, `${l.day}`) : null, h('span', {}, NAME[l.from]), h('span', { class: 's13-arrow', 'aria-label': 'an' }, '→'), h('span', {}, NAME[l.to])];
+    const content = [h('span', {}, NAME[l.from]), h('span', { class: 's13-arrow', 'aria-label': 'an' }, '→'), h('span', {}, NAME[l.to])];
     const cls = `s13-entry${red ? ' red' : ''}${mine ? ' mine' : ''}${v.fresh === k ? ' fresh' : ''}${l.from === 'kanzler' || l.to === 'koenig' ? ' kanzler' : ''}`;
     return h(
       'li',
@@ -430,7 +434,11 @@ async function playLetters(board: ThreadBoard, letters: readonly Letter[], fly: 
 }
 
 /** The game's plumbing: a board, the book, the days that have come, what is shown. */
-function investigation(ctx: PlayContext, desk: Desk, opts: { onTap?(p: Person): void; onPage?(): void; pageable?: boolean; markable?: boolean; badges?: boolean }) {
+function investigation(
+  ctx: PlayContext,
+  desk: Desk,
+  opts: { onTap?(p: Person): void; onPage?(): void; pageable?: boolean; markable?: boolean; badges?: boolean; /** Whether the "Alle" ribbon is there. */ all?: () => boolean },
+) {
   let alive = true;
   let letters: readonly Letter[] = LETTERS;
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ctx.reducedMotion ? 0 : ms));
@@ -475,7 +483,7 @@ function investigation(ctx: PlayContext, desk: Desk, opts: { onTap?(p: Person): 
     for (const p of PEOPLE) pb.board.mark(p, 'selected', p === st.selected);
     const open = DAY_LIST.filter((d) => d <= st.upto);
     const entries = st.page === 'all' ? now : now.filter((l) => l.day === st.page);
-    book.render({ days: DAY_LIST, open, page: st.page, entries, marked: desk.marked, ...(st.fresh ? { fresh: st.fresh } : {}), ...(st.selected ? { who: st.selected } : {}), all: true });
+    book.render({ days: DAY_LIST, open, page: st.page, entries, marked: desk.marked, ...(st.fresh ? { fresh: st.fresh } : {}), ...(st.selected ? { who: st.selected } : {}), all: opts.all?.() ?? true });
   };
   /** Day `d` comes in: page to it, letters go out one by one. */
   const playDay = async (d: number, fast = false) => {
@@ -562,15 +570,15 @@ const RECIPE = `<svg class="s13-letter-art" viewBox="0 0 120 70" aria-hidden="tr
 
 export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
   resetDesk(desk);
-  const inv = investigation(ctx, desk, {});
+  const inv = investigation(ctx, desk, { all: () => false });
   const { pb } = inv;
   const scene = sceneBox('s13-scene');
-  const breakIt = h('button', { type: 'button', class: 'choice', 'data-testid': 's13-break' }, h('span', { class: 'key' }, 'A'), h('span', { class: 'text' }, 'Albrechts Siegel brechen'));
-  const look = h('button', { type: 'button', class: 'choice', 'data-testid': 's13-look' }, h('span', { class: 'key' }, 'B'), h('span', { class: 'text' }, 'Erst das Postbuch ansehen'));
-  // The choice comes in only once day 1 is in the book.
-  const choices = h('div', { class: 'advent-choices', hidden: true }, breakIt, look);
+  const breakIt = h('button', { type: 'button', class: 'choice', 'data-testid': 's13-break' }, h('span', { class: 'key' }, 'A'), h('span', { class: 'text' }, 'Siegel brechen'));
+  const look = h('button', { type: 'button', class: 'choice', 'data-testid': 's13-look' }, h('span', { class: 'key' }, 'B'), h('span', { class: 'text' }, 'Erst ins Postbuch'));
+  // The choice comes in only once day 1 is in the book; side by side, so board and choice fit one phone screen.
+  const choices = h('div', { class: 'advent-choices s13-choices-row', hidden: true }, breakIt, look);
   const dayLine = h('p', { class: 'sr-only', 'data-testid': 's13-dayline' }, 'Tag 1 im Botenamt …');
-  const wish = wishBar('Wer plant gegen den König? Schauen wir, wer heute Post bekommt.', headSlot().el);
+  const wish = wishBar('Wer plant gegen den König? Schauen wir, wer Post bekommt.', headSlot().el);
 
   let busy = true;
   const setBusy = (b: boolean) => {
@@ -589,7 +597,7 @@ export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
     pb.board.bubble('albrecht', { text: 'Zwei Briefe!' });
     await inv.wait(900);
     if (!inv.alive()) return;
-    wish.say('Albrecht bekommt die meisten Briefe. Brechen wir sein Siegel?');
+    wish.say('Albrecht bekommt die meisten Briefe. Sein Siegel brechen?');
     choices.hidden = false;
     setBusy(false);
   })();
@@ -652,10 +660,10 @@ export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
 /** What the accused says on the board, his face, and the chancellor's word (in his bubble over the board). */
 export const ACCUSED: Record<Accusation, { say: string; mood?: 'bad' | 'good'; look: Look; wish: (p: Person) => string }> = {
   head: { say: 'Ich …?!', mood: 'bad', look: 'shock', wish: () => 'Hartwig! Mein eigener Kämmerer. Und kein Brief wurde geöffnet.' },
-  busy: { say: 'Ich verkaufe Wein!', mood: 'bad', look: 'shock', wish: () => 'Zwanzig Kunden stehen vor dem Kerker. Viele Briefe heißt nur: viel Arbeit.' },
-  albrecht: { say: 'Ich?', look: 'worried', wish: () => 'Albrecht schreibt nur einmal etwas Auffälliges, am Tag, nachdem er Post bekam. Von wem?' },
-  lord: { say: 'Ich?', look: 'worried', wish: (p) => `${NAME[p]} schreibt nur einmal etwas Auffälliges, am Tag, nachdem er Post bekam. Von wem?` },
-  gerold: { say: 'Ich schmiede nur!', look: 'worried', wish: () => 'Gerold bekommt an einem Tag drei Briefe und schreibt danach genau einem. Wem?' },
+  busy: { say: 'Ich verkaufe Wein!', mood: 'bad', look: 'shock', wish: () => 'Er verkauft Wein. Viele Briefe heißt nur: viel Arbeit.' },
+  albrecht: { say: 'Ich?', look: 'worried', wish: () => 'Albrecht schreibt dem Schmied, gleich nachdem er Post bekam. Von wem?' },
+  lord: { say: 'Ich?', look: 'worried', wish: (p) => `${NAME[p]} schreibt dem Schmied, gleich nachdem er Post bekam. Von wem?` },
+  gerold: { say: 'Ich schmiede nur!', look: 'worried', wish: () => 'Gerold bekommt drei Briefe und schreibt danach genau einem. Wem?' },
   ulrich: { say: 'Ich?', look: 'worried', wish: () => 'Ulrich taucht erst ganz am Ende auf. Wer hat ihn geholt?' },
   unrelated: { say: 'Ich?', look: 'shock', wish: (p) => `${NAME[p]}? Ihre Briefe hängen mit keinem der anderen zusammen.` },
 };
@@ -664,16 +672,17 @@ export const ACCUSED: Record<Accusation, { say: string; mood?: 'bad' | 'good'; l
  * What flies again on the board after a wrong pick, and which page the book opens at: the letters the chancellor
  * speaks of, never the answer to his question. Ruprecht's eleven letters go out all at once (a busy merchant).
  */
-export function clueOf(p: Person, a: Accusation): { letters: Letter[]; page: number | 'all'; gap: number } {
+export function clueOf(p: Person, a: Accusation): { letters: Letter[]; page?: number; gap: number } {
+  // Without a page the book stays where it is; the accused stays tapped, so his threads of the week hang.
   const mine = LETTERS.filter((l) => l.from === p || l.to === p);
-  if (a === 'busy') return { letters: LETTERS.filter((l) => l.from === p), page: 'all', gap: 60 };
+  if (a === 'busy') return { letters: LETTERS.filter((l) => l.from === p), gap: 60 };
   // Albrecht, Bertram, Konrad: the one odd letter (to the smith on day 4).
   if (a === 'albrecht' || a === 'lord') return { letters: lettersOn(4).filter((l) => l.from === p), page: 4, gap: 260 };
   // Gerold: three letters come in on one day.
   if (a === 'gerold') return { letters: lettersOn(4).filter((l) => l.to === p), page: 4, gap: 260 };
   // Ulrich: who wrote to him at all (the merchant, and one more late in the week).
-  if (a === 'ulrich') return { letters: LETTERS.filter((l) => l.to === p), page: 'all', gap: 500 };
-  return { letters: mine, page: 'all', gap: 160 };
+  if (a === 'ulrich') return { letters: LETTERS.filter((l) => l.to === p), gap: 500 };
+  return { letters: mine, gap: 160 };
 }
 
 export const HEAD_WISH = 'Der Kopf schreibt, und am Tag danach schreiben die anderen weiter. Wer?';
@@ -687,18 +696,19 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
     inv.st.selected = inv.st.selected === p ? undefined : p;
     paintAll();
   };
-  const inv = investigation(ctx, desk, { onTap: select, onPage: () => paintAll(), pageable: true, markable: true });
+  // "Alle" (the whole week's knot) only once the head is found.
+  const inv = investigation(ctx, desk, { onTap: select, onPage: () => paintAll(), pageable: true, markable: true, all: () => solved });
   const { pb, st } = inv;
   const slot = headSlot();
   const wish = wishBar(HEAD_WISH, slot.el);
   // The ribbons show which day it is; the line is for screen readers.
   const dayLine = h('p', { class: 'sr-only', 'data-testid': 's13-dayline', 'aria-live': 'polite' });
   // The first thing to do: let a day come. It nods until it was used once.
+  // One day at a time, never the whole week at once: the board keeps only the new day and the one before.
   const nextDay = h('button', { type: 'button', class: 'primary s13-nudge', 'data-testid': 's13-next-day' }, 'Ein Tag vergeht');
-  const allDays = h('button', { type: 'button', 'data-testid': 's13-all-days', hidden: true }, `Bis Tag ${DAYS}`);
   const who = h('p', { class: 's13-who', 'data-testid': 's13-who', 'aria-live': 'polite' });
   const point = h('button', { type: 'button', class: 'primary', 'data-testid': 's13-accuse', hidden: true });
-  const controls = h('div', { class: 's13-controls' }, nextDay, allDays);
+  const controls = h('div', { class: 's13-controls' }, nextDay);
   const pick = h('div', { class: 's13-pick' }, who, point);
 
   const paintAll = () => {
@@ -707,9 +717,7 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
     dayLine.textContent = st.upto === 0 ? 'Das Postbuch ist noch leer.' : full ? `Die Woche ist um: ${DAYS} Tage im Postbuch.` : `Tag ${st.upto} von ${DAYS}`;
     dayLine.dataset.day = String(st.upto);
     controls.hidden = full || solved;
-    // "Bis Tag 8" only once two days have come one by one: first see how a day comes in.
-    allDays.hidden = st.upto < 2;
-    nextDay.disabled = allDays.disabled = busy;
+    nextDay.disabled = busy;
     const p = st.selected;
     const so = lettersUntil(st.upto);
     who.textContent = p
@@ -740,7 +748,6 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
     nextDay.classList.remove('s13-nudge');
     if (!busy && st.upto < DAYS) void runDays(false, st.upto + 1);
   });
-  allDays.addEventListener('click', () => !busy && st.upto < DAYS && runDays(true, DAYS));
 
   const tried = new Set<Person>();
   point.addEventListener('click', async () => {
@@ -766,7 +773,7 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
       // The board shows what the chancellor means: the letters he speaks of fly again.
       const clue = clueOf(p, a);
       busy = true;
-      st.page = clue.page;
+      if (clue.page) st.page = clue.page;
       paintAll();
       await inv.replay(clue.letters, clue.gap);
       busy = false;
@@ -822,9 +829,9 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
         if (busy) await inv.wait(1500);
         if (st.upto < DAYS) await runDays(true, DAYS);
         if (!inv.alive()) return;
+        // Coloured threads hang whatever day the book is open at, so the chain shows without the week's knot.
         for (const c of CHAIN) desk.marked.add(keyOf(c));
         st.selected = undefined;
-        st.page = 'all';
         paintAll();
         busy = true;
         paintAll();
@@ -842,11 +849,11 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
 /** What someone on the list wrongly, or missing from it, says on the board, and the chancellor's word. */
 export const OBJECTION: Record<Person, { say: string; scene: string }> = {
   hartwig: { say: '', scene: '' },
-  albrecht: { say: 'Glück gehabt!', scene: 'Albrecht schrieb dem Schmied, gleich nach Hartwigs Brief. Er gehört dazu!' },
-  bertram: { say: 'Glück gehabt!', scene: 'Bertram schrieb dem Schmied, gleich nach Hartwigs Brief. Er gehört dazu!' },
-  konrad: { say: 'Glück gehabt!', scene: 'Konrad schrieb dem Schmied, gleich nach Hartwigs Brief. Er gehört dazu!' },
-  gerold: { say: 'Glück gehabt!', scene: 'Gerold bekam drei Briefe und antwortete Hartwig. Und er hat die Schwerter!' },
-  ulrich: { say: 'Ich öffne das Tor.', scene: 'Am Festnahmetag hat Ulrich die Burgwache. Wer öffnet sonst Hartwigs Freunden das Tor?' },
+  albrecht: { say: 'Glück gehabt!', scene: 'Albrecht schrieb dem Schmied, gleich nach Hartwigs Brief.' },
+  bertram: { say: 'Glück gehabt!', scene: 'Bertram schrieb dem Schmied, gleich nach Hartwigs Brief.' },
+  konrad: { say: 'Glück gehabt!', scene: 'Konrad schrieb dem Schmied, gleich nach Hartwigs Brief.' },
+  gerold: { say: 'Glück gehabt!', scene: 'Gerold antwortete Hartwig. Er gehört dazu!' },
+  ulrich: { say: 'Ich öffne das Tor.', scene: 'Ulrich hat Torwache. Wer öffnet sonst Hartwigs Freunden das Tor?' },
   ruprecht: { say: 'Schon wieder ich?', scene: 'Ruprecht schreibt allen, die Wein bestellen. Viel Arbeit, mehr nicht.' },
   adelheid: { say: 'Mein Bruder!', scene: 'Adelheid schreibt ihrem Bruder jede Woche, schon lange vor Tag 3.' },
   irmgard: { say: 'Die Rechnung!', scene: 'Eine Rechnung an Hartwig, und er hat bezahlt. Mehr nicht.' },
@@ -916,6 +923,10 @@ export function arrestGame(ctx: PlayContext, desk: Desk): PlayWidget {
       await inv.wait(900);
       if (!inv.alive()) return;
       pb.board.mark(o.who, 'shake', false);
+      // His letters fly again (for one of the plot, his letters in the chain): the reason, shown before it is said.
+      const his = (o.kind === 'missing' ? CHAIN : LETTERS).filter((l) => l.from === o.who || l.to === o.who);
+      await inv.replay(his, his.length > 6 ? 60 : 220);
+      if (!inv.alive()) return;
       wish.say(OBJECTION[o.who].scene, 'worried');
       busy = false;
       return;

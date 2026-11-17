@@ -123,27 +123,33 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   screen: a bookmark ribbon per day sticking out of the top of the book (swallow-tail end; the open day sticks out
   furthest and is red, days to come are short stubs) and a gold "Alle"; the day's page lists its letters. When a
   day passes the scribe writes each line the moment the letter goes out, the envelope flies, the receiver's badge
-  bumps. The open day's threads are bold, earlier ones faint; on "Alle" the threads the player did not colour go
-  faint once he has coloured some; tapping a line (or a thread) colours it red; tapping a portrait shows "schreibt
-  11, bekommt 0", his lines in the book and only his threads. Where the player dragged the portraits and which
+  bumps. The open day's threads are bold, the day before's faint, older days are not on the board (coloured
+  threads and a tapped portrait's threads stay), so the week's knot of 31 threads shows only on "Alle"; "Alle" is
+  there from step 3 on and in step 2 once the head is found. On "Alle" the page is one short line (the week hangs on
+  the board) and the threads the player did not colour go faint once he has coloured some; tapping a line (or a
+  thread) colours it red; tapping a portrait shows "schreibt 11, bekommt 0", his lines on the page and only his
+  threads. Where the player dragged the portraits and which
   threads he coloured carries over to the next step.
 - Steps: the story is cut to three short paragraphs and no longer says that a broken seal warns everyone (step 1
   lets the player find out). (1) day 1 comes in, Albrecht says "Zwei Briefe!", then the chancellor asks and only
-  now the two choices appear; breaking his seal shows Adelheid's apple-cake recipe, Albrecht ("Mein Siegel!", "Ich
+  now the two choices appear, side by side and short ("Siegel brechen", "Erst ins Postbuch") so board and choice fit
+  one phone screen; breaking his seal shows Adelheid's apple-cake recipe, Albrecht ("Mein Siegel!", "Ich
   warne die anderen!") rides off, and days 2–8 run fast with no plotter writing (faces stay calm, that would give
   them away); the chancellor: "Jetzt sind sie gewarnt …", then "So wäre es gekommen" and on from day 1 with every
   seal whole; looking at the book first leads on at once. (2) The wish names what a head is ("Der Kopf schreibt, und
-  am Tag danach schreiben die anderen weiter. Wer?"); "Ein Tag vergeht" nods until used, "Bis Tag 8" appears after
-  two days; once the week is over a tapped portrait gets "„… ist der Kopf!“". A wrong pick goes into the frame,
+  am Tag danach schreiben die anderen weiter. Wer?"); "Ein Tag vergeht" nods until used and is the only way
+  through the week (no "Bis Tag 8": a day at a time, never all threads at once); once the week is over a tapped portrait gets "„… ist der Kopf!“". A wrong pick goes into the frame,
   protests ("Ich verkaufe Wein!", "Ich schmiede nur!"), shakes out again, the chancellor asks the doc's question in
-  his bubble, and the letters he speaks of fly again (Ruprecht's eleven at once; a lord's letter to the smith and
+  his bubble, and the letters he speaks of fly again (the book stays at its day or opens at day 4; the accused stays
+  tapped, so only his threads of the week hang) (Ruprecht's eleven at once; a lord's letter to the smith and
   Gerold's three on day 4; the two letters Ulrich got; the innocent's own letters). Hartwig fills the frame with a
   glow and gasps "Ich …?!", the board glides into the plot as a tree (Hartwig and Ulrich on top, the three lords,
   Gerold below them; the innocent two by two in the lower corners), only the chain's threads stay and fly again in
   gold. (3) Tap portraits onto the list (red frame; Hartwig is on it, the names appear on the chancellor's sheet);
   "Liste dem Kanzler geben" appears once someone is added; the chancellor names one mistake at a time (whoever is
   wrong speaks up and shakes: "Mein Bruder!", "Die Rechnung!", "Glück gehabt!" for a plotter left off, "Ich öffne das
-  Tor." for Ulrich; then his reason in a short sentence); the right six get his seal stamped on the sheet. (4) Neue
+  Tor." for Ulrich; then his letters fly again, for a plotter his letters in the chain; then the chancellor's reason
+  in a short sentence); the right six get his seal stamped on the sheet. (4) Neue
   Lage: Hartwig at his desk with the book for days 9–12; a choice scrolls the desk into view and writes the pages one
   line at a time while his face reacts ("Kanzler an König? Gerade jetzt?", "Eine Kette! Wie bei mir.", a yawn at
   the daily letter), then his frame is empty ("fort") or he sits behind bars on day 12, the two goal marks turn ✓/✗
@@ -157,10 +163,13 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   go, for the others the chancellor objects before anyone is arrested; Bertram and Konrad get Albrecht's reply; the
   wrong choices in step 3 for Hildegard, the lords and Gerold are not in the doc; the story leaves out that a broken
   seal warns everyone (step 1 shows it); the chancellor's wish in step 2 says what a head does (writes, and the day
-  after the others write on), which the doc leaves to the player; step 3 names one mistake per check; the step 3/4
+  after the others write on), which the doc leaves to the player (a deliberate deviation: knowing what to look for
+  beats finding it out with no goal in sight); the doc's "Alle" view of the week is held back until the head is
+  found, and the week can only be walked a day at a time; step 3 names one mistake per check; the step 3/4
   reasons and scenes are shortened.
 - Help (step 2): level 2 pages to day 3 and then day 4 and lets their envelopes fly again; level 3 colours the chain
-  red and plays it.
+  red and plays it (coloured threads hang whatever day is open). The chancellor's bubbles stay at about twelve words
+  at most.
 
 ## N12 Der Löwe der Herzogin
 

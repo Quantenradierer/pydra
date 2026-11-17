@@ -84,6 +84,114 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   await expect(page.getByTestId('advent-notice')).toContainText('wird noch gebaut');
 });
 
+/** Lights the wick with "Anzünden", hurries it with "Schneller" and waits until the flame has stopped. */
+async function lightWick(page: Page) {
+  await page.getByTestId('lights-action').filter({ hasText: 'Anzünden' }).click();
+  await page.getByTestId('lights-action').filter({ hasText: 'Schneller' }).click();
+  await expect(page.getByTestId('advent-tree')).not.toHaveAttribute('data-running', '1', { timeout: 15_000 });
+  await expect(page.getByTestId('advent-tree')).toHaveAttribute('data-lit', '24');
+}
+
+const part = (page: Page, p: 'self' | 'left' | 'right') => page.getByTestId(`lights-part-${p}`);
+
+test('Lichterkette: always there, even in November; the Küster’s rows, then the three wishes; no door opens', async ({ page }) => {
+  await openCalendar(page, '2026-11-20');
+  await page.getByTestId('advent-lights').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lichterkette');
+  const say = page.getByTestId('lights-say');
+  // The Küster's wish, the goal at the star, one button; the card comes later.
+  await expect(say).toHaveText('Der Stern soll als Letztes leuchten. Zünd an!');
+  await expect(page.getByTestId('lights-tag-end')).toHaveAttribute('data-at', 'star');
+  await expect(page.getByTestId('lights-tag-start')).toBeHidden();
+  await expect(page.getByTestId('lights-card')).toBeHidden();
+  await expect(page.getByTestId('lights-action')).toHaveClass(/lt-pulse/);
+  // Tree, card and button on one phone screen.
+  const action = (await page.getByTestId('lights-action').boundingBox())!;
+  expect(action.y + action.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  expect(action.height).toBeGreaterThanOrEqual(40);
+
+  // Row by row from the top: the flame ends at 7, the star stays dark.
+  await lightWick(page);
+  await expect(say).toContainText('Der Stern bleibt dunkel');
+  await expect(page.getByTestId('lights-tag-end')).toHaveClass(/lt-bad/);
+  await expect(page.locator('.at-star')).not.toHaveClass(/lit/);
+  await expect(page.locator('.advent-tree-node[data-day="7"]')).toHaveClass(/lt-last/);
+
+  // The card: candle first, then left (right follows): ends at 7 again.
+  await expect(page.getByTestId('lights-card')).toBeVisible({ timeout: 5_000 });
+  await expect(say).toContainText('Leg du die Schnur neu');
+  const before = (await page.getByTestId('lights-card').boundingBox())!;
+  await part(page, 'self').click();
+  await part(page, 'left').click();
+  await expect(page.getByTestId('lights-card')).toHaveAttribute('data-order', 'self-left-right');
+  expect((await page.getByTestId('lights-card').boundingBox())!.x).toBe(before.x);
+  await lightWick(page);
+  await expect(say).toHaveText('Endet bei Kerze 7. Der Stern bleibt dunkel.');
+  // Both branches, then the candle: the star lights last.
+  await part(page, 'left').click();
+  await part(page, 'right').click();
+  await expect(page.getByTestId('lights-card')).toHaveAttribute('data-order', 'left-right-self');
+  await lightWick(page);
+  await expect(page.locator('.at-star')).toHaveClass(/lit/);
+  await expect(page.getByTestId('lights-tag-end')).toHaveClass(/lt-ok/);
+  await expect(say).toContainText('Der Stern leuchtet als Letztes');
+
+  // The children stand at the other corner (7): the same order starts at 1.
+  await page.getByTestId('lights-action').filter({ hasText: 'Nächster Wunsch' }).click();
+  await expect(say).toContainText('bei Kerze 7 an');
+  await expect(page.getByTestId('lights-tag-start')).toHaveAttribute('data-at', '7');
+  // A new wish starts with an empty card; a tapped part shows its branch on the tree.
+  await expect(page.getByTestId('lights-card')).toHaveAttribute('data-order', '');
+  await part(page, 'left').click();
+  await expect(page.locator('.advent-tree-node.lt-flash')).toHaveCount(10);
+  await expect(say).toHaveText('Und was kommt als Zweites?');
+  await part(page, 'right').click();
+  await expect(say).toHaveText('Erst links, dann rechts, dann die Kerze. Zünd an!');
+  await lightWick(page);
+  await expect(page.getByTestId('lights-tag-start')).toHaveClass(/lt-bad/);
+  await expect(say).toHaveText('Fängt bei Kerze 1 an. Wir stehen doch bei 7!');
+  await part(page, 'right').click();
+  await part(page, 'left').click();
+  await lightWick(page);
+  await expect(page.getByTestId('lights-tag-start')).toHaveClass(/lt-ok/);
+  await expect(say).toContainText('Juhu');
+
+  // The Küster on the ladder: from the top to the children.
+  await page.getByTestId('lights-action').filter({ hasText: 'Nächster Wunsch' }).click();
+  await expect(page.getByTestId('lights-tag-start')).toHaveAttribute('data-at', '24');
+  await expect(page.getByTestId('lights-tag-end')).toHaveAttribute('data-at', '7');
+  await part(page, 'self').click();
+  await part(page, 'right').click();
+  await lightWick(page);
+  await expect(say).toHaveText('Endet bei Kerze 1. Die Kinder stehen bei 7!');
+  await part(page, 'self').click();
+  await part(page, 'left').click();
+  await lightWick(page);
+  await expect(page.getByTestId('lights')).toHaveAttribute('data-done', '1');
+  await expect(say).toContainText('Jetzt kannst du jede Kette legen');
+  await expect(page.locator('.lt-last')).toHaveCount(0);
+  await page.getByTestId('lights-action').filter({ hasText: 'Frei legen' }).click();
+  await expect(page.getByTestId('lights-tag-start')).toBeHidden();
+
+  // No door opened: all still shut in November, and tapping one says so.
+  await expect(page.locator('.advent-door[data-status="locked"]')).toHaveCount(24);
+  await door(page, 1).click();
+  await expect(page.getByTestId('advent-notice')).toHaveText('Geduld! Türchen 1 öffnet sich am 1. Dezember.');
+  await page.getByTestId('advent-back').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Adventskalender');
+});
+
+test('Lichterkette: the doors keep their look and still open', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openCalendar(page, '2026-12-01');
+  await page.getByTestId('advent-lights').click();
+  await lightWick(page);
+  await expect(door(page, T4_DAY)).toHaveAttribute('data-status', 'open');
+  await expect(door(page, 2)).toHaveAttribute('data-status', 'locked');
+  await door(page, T4_DAY).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Das Gold des Drachen');
+});
+
 test('T4: Hans’ dream, then guessing against the dragon who never commits, help, a lost round and a new one', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openCalendar(page, '2026-12-24');

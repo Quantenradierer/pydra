@@ -20,6 +20,17 @@ const top = (row: number) => TOP + row * PY;
 const f = (v: number) => Math.round(v * 10) / 10;
 const pct = (v: number, of: number) => `${f((v / of) * 100 * 100) / 100}%`;
 
+/** The drawing's size and where things are in it (drawing units), for layers laid over the tree (the Lichterkette). */
+export const TREE_SIZE = { w: W, h: H } as const;
+export const STAR_AT = { x: CX, y: 12 } as const;
+/** A door's box: centre and half size. */
+export function doorBox(day: number): { x: number; y: number; half: number } {
+  const n = treeNodes().find((t) => t.day === day)!;
+  return { x: cx(n), y: top(n.row) + S / 2, half: S / 2 };
+}
+/** A drawing point as `left`/`top` percentages of the tree. */
+export const placeAt = (x: number, y: number) => `left:${pct(x, W)};top:${pct(y, H)}`;
+
 /** The tiers of needles: out and down along each row, mirrored. */
 function firOutline(): string {
   const left: string[] = [`${CX},${f(TOP - 16)}`];
@@ -72,7 +83,10 @@ function drawing(nodes: TreeNode[], starLit: boolean): SVGSVGElement {
  * The tree: `door(day)` gives each day's button (the list items are in day order for screen readers; the drawing
  * places them).
  */
-export function doorTree(door: (day: number) => HTMLElement, opts: { starLit: boolean; label: string }): HTMLElement {
+export function doorTree(
+  door: (day: number) => HTMLElement,
+  opts: { starLit: boolean; label: string; className?: string; extras?: readonly Node[] },
+): HTMLElement {
   const nodes = treeNodes();
   const items = nodes.map((n) =>
     h(
@@ -80,6 +94,7 @@ export function doorTree(door: (day: number) => HTMLElement, opts: { starLit: bo
       {
         class: 'advent-tree-node',
         'data-row': n.row,
+        'data-day': n.day,
         style: `left:${pct(cx(n) - S / 2, W)};top:${pct(top(n.row), H)};width:${pct(S, W)};height:${pct(S, H)}`,
       },
       door(n.day),
@@ -87,8 +102,9 @@ export function doorTree(door: (day: number) => HTMLElement, opts: { starLit: bo
   );
   return h(
     'div',
-    { class: 'advent-tree', 'data-testid': 'advent-tree', style: `aspect-ratio:${W} / ${H}` },
+    { class: `advent-tree${opts.className ? ` ${opts.className}` : ''}`, 'data-testid': 'advent-tree', style: `aspect-ratio:${W} / ${H}` },
     drawing(nodes, opts.starLit),
     h('ol', { class: 'advent-tree-doors', 'data-testid': 'advent-grid', 'aria-label': opts.label }, ...items),
+    ...(opts.extras ?? []),
   );
 }

@@ -28,6 +28,41 @@ the tree, the doors are too small on a phone: 44 px on a Pixel 7). The status li
 when it is built ("Heute ist der 8. Dezember: Türchen 8 ist offen – Die Sanduhr der Audienz."). A unit test checks the
 tree's shape.
 
+### Die Lichterkette
+
+A small game on the same fir, always playable (no date: November, December and after Christmas alike), entered by
+the "Lichterkette" button by the tub (`#/advent` stays the calendar first). It opens its own view (header
+"Lichterkette", back to the calendar) with the tree and below it one card and one button, all on one phone screen. The
+doors keep their state look and still open (or say "Geduld!") as in the calendar; today's ring does not pulse there,
+to keep it calm; the flame never opens a door. Logic in `web/src/advent/lights.ts`, view in
+`web/src/advent/lights-view.ts`.
+
+- **What it is:** a wick (Schnur) runs from candle to candle; lit, a flame runs along it, each candle gets a flame and a
+  halo and a soft chime (rising), the last candle's flame jumps to the star if it is 24 (right under the star), else
+  goes out with a puff (and a red dashed ring when that is not where the wish wanted it). The order is tree traversal (pre-, in-, post-order and level order), but
+  the game never names it: at every candle the card says what comes first: the candle itself, the left branch or the
+  right branch (each branch is laid by the same rule). Left/right: of two children the one further left; a single
+  child by the side it hangs to (straight below counts as left).
+- **Steps, one at a time:** (1) the Küster's wick lies row by row from the top; his wish "Der Stern soll als Letztes
+  leuchten" and an "Ende" tag at the star; only "Anzünden" (pulsing until used once); the flame ends at 7, "Pff!", the
+  tag turns ✗. (2) The wick comes off and the card appears: tap the parts in order (after two the third follows;
+  the third pops as it sets itself; tapping the first or second of a full order starts over with it, "Von vorn",
+  tapping the third changes nothing); each tap outlines on the tree what the part means at the top (candle
+  24 in gold, the whole left branch in blue, the right one in pink, the card's tiles carry the same colours); the
+  bubble follows ("Und was kommt als Zweites?", then "Erst links, dann rechts, dann die Kerze. Zünd an!"); the wick
+  is laid at once (drawn from start to end, a small waiting flame where it begins), then "Anzünden". Every new wish
+  starts with an empty card; the button keeps its place when it is gone, so the card never moves under a finger. Star last needs both branches before the candle (two orders work).
+  (3) The children's wish: start at the bottom corner the player's wick did *not* start from, star last (so the
+  branches must be swapped). (4) The Küster on the ladder: start at 24, end with the children (candle first, the
+  other branch first). Then "Frei legen" without tags. Tags "Anfang"/"Ende" sit on the tree and turn ✓/✗ when the
+  flame gets there (start on the first candle, end at the end); the bubble names one mismatch ("Fängt bei Kerze 1
+  an. Wir stehen doch bei 7!"); from the second miss in a wish a hint follows. A won wish: the whole fir glows.
+- While the flame runs the bubble steps aside (one thing at a time). "Schneller" during the run. Reduced motion: no pulsing, drawing, flicker or tweening; the flame still steps candle
+  by candle. No points, no counters.
+- Decisions: the level order is only the Küster's given wick (it is not built from the three parts); the in-order
+  orders are on the card but no wish asks for them. A unit test checks every order on the 24-door tree and that each
+  wish has exactly the intended rule(s).
+
 ## Dates
 
 - Day d opens on December d. In November all doors are shut (Home and the calendar count down to December 1); from
@@ -469,6 +504,6 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 
 ## Tests
 
-`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, N12's lion, letter and numbers, T14's tablets, crews, chain and rain, N6's chronicles, readings and best tables, the Zeitleiste with a
+`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, the Lichterkette's orders and wishes, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, N12's lion, letter and numbers, T14's tablets, crews, chain and rain, N6's chronicles, readings and best tables, the Zeitleiste with a
 C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order, the Warteschlange with N5/N7-like toys, C7's table and rules) and
-`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, N12, S3, T14, N6 and C7 played to the end with `?heute=`).
+`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, the Lichterkette in November and on 1 December, T4, S13, C2, N12, S3, T14, N6 and C7 played to the end with `?heute=`).

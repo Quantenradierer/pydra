@@ -42,9 +42,12 @@ export function personSvg(look: PersonLook): string {
 </svg>`;
 }
 
-/** A Python line with places to break after dots and before brackets, so a narrow column wraps it sensibly. */
+/**
+ * A Python line with places to break after dots and before brackets with something inside, so a narrow column wraps it
+ * sensibly (never "()" alone on a line, as in `rw.release_write()`).
+ */
 function pyBreaks(py: string): (string | Node)[] {
-  return py.split(/(?<=\.)|(?=\()/).flatMap((part, i) => (i === 0 ? [part] : [h('wbr', {}), part]));
+  return py.split(/(?<=\.)|(?=\((?!\)))/).flatMap((part, i) => (i === 0 ? [part] : [h('wbr', {}), part]));
 }
 
 export interface TimelineOptions<S> {
@@ -85,6 +88,8 @@ export interface TimelineView<S> {
   freeze(on: boolean): void;
   /** The scholar points at this person's "Weiter" (undefined: nowhere). */
   point(who: number | undefined): void;
+  /** This person's button gently pulses: tap me first (undefined: none). Less than `point`, which is the help. */
+  beckon(who: number | undefined): void;
 }
 
 const LOOKS: PersonLook[] = [
@@ -98,6 +103,7 @@ export function createTimeline<S>(o: TimelineOptions<S>): TimelineView<S> {
   let run = newRun(o.scenario);
   let frozen = false;
   let pointed: number | undefined;
+  let beckoned: number | undefined;
   let asProgram = false;
   let playing: ReturnType<typeof setTimeout> | undefined;
   const stopPlaying = () => {
@@ -178,6 +184,7 @@ export function createTimeline<S>(o: TimelineOptions<S>): TimelineView<S> {
       c.button.setAttribute('aria-label', `${name}: ${label}${preview ? ` (${preview.text})` : ''}`);
       c.button.classList.toggle('pointed', pointed === who && !c.button.disabled);
       c.button.toggleAttribute('data-pointed', pointed === who && !c.button.disabled);
+      c.button.classList.toggle('beckon', beckoned === who && pointed !== who && !c.button.disabled);
       c.col.classList.toggle('last', run.events.at(-1)?.who === who);
       c.holding.replaceChildren(o.holding?.(run, who) ?? '');
       const at = run.at[who]!;
@@ -300,6 +307,10 @@ export function createTimeline<S>(o: TimelineOptions<S>): TimelineView<S> {
     },
     point(who) {
       pointed = who;
+      paint();
+    },
+    beckon(who) {
+      beckoned = who;
       paint();
     },
   };

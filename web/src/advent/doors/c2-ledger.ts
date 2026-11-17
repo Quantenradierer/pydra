@@ -6,17 +6,15 @@ export const C2: Door = {
   id: 'C2',
   title: 'Zwei Schreiber, ein Kassenbuch',
   story: [
-    'In der Schatzkammer der Stadt Lindau steht ein Kassenbuch. Darin steht: 100 Taler. Schreiber Arnold soll 30 Taler Zoll einbuchen, Schreiber Berthold 20 Taler für neue Fackeln abbuchen.',
-    'Beide gehen gleichzeitig zum Buch, lesen „100“ und schreiben es auf ihre Wachstafel. Jeder rechnet in seiner Kammer. Arnold kommt zurück und trägt 130 ein. Kurz danach kommt Berthold und trägt 80 ein.',
-    'Am Monatsende fehlen 30 Taler, und der Kämmerer verdächtigt Arnold.',
-    'Du bist der Hofgelehrte. Finde heraus, was passiert ist, und sorge dafür, dass es nicht wieder geschieht.',
+    'In der Schatzkammer der Stadt Lindau steht ein Kassenbuch mit 100 Talern. Schreiber Arnold bucht 30 Taler Zoll ein, Schreiber Berthold 20 Taler für Fackeln aus. Beide zur selben Zeit.',
+    'Richtig wären 110. Doch im Buch stehen 80, und der Kämmerer verdächtigt Arnold. Du bist der Hofgelehrte: Finde heraus, was passiert ist.',
   ],
   steps: [
     {
       kind: 'play',
       title: 'Nachspielen',
       prompt: [
-        'Du bist der Zufall: Tippe auf den Knopf eines Schreibers, dann macht er sein nächstes Kärtchen. Auf dem Knopf steht vorher, was dabei passiert.',
+        'Du bist der Zufall: Tippe auf einen Schreiber, dann macht er seinen nächsten Schritt.',
       ],
       help: [
         'Was steht auf Bertholds Tafel, wenn er abliest, bevor Arnold einträgt?',
@@ -58,7 +56,7 @@ export const C2: Door = {
     {
       kind: 'play',
       title: 'Eine Regel finden',
-      prompt: ['Der Kämmerer schlägt drei Regeln vor. Wähle eine und versuch, das Buch trotzdem falsch zu bekommen. Gelingt es dir, wählst du neu.'],
+      prompt: ['Der Kämmerer hat drei Regeln. Wähle eine und versuch, sie zu brechen.'],
       help: [
         'Schau auf die Zeit zwischen Ablesen und Eintragen. Kann der andere da noch dazwischen?',
         'Lass beide ablesen, bevor einer einträgt. Gibt es ein Nachsehen: Lass beide nachsehen, bevor einer einträgt.',
@@ -70,7 +68,7 @@ export const C2: Door = {
       kind: 'play',
       title: 'Neue Lage',
       prompt: [
-        'Zwei Ratsherren, Gotthard und Lambert, wollen nur nachsehen, wie viel in der Kasse ist. Mit der neuen Regel nimmt aber jeder von ihnen das Buch mit.',
+        'Die Ratsherren Gotthard und Lambert wollen nur nachsehen. Mit der Buch-Regel nimmt aber jeder das Buch mit.',
       ],
       help: [
         'Schau, wer gerade das Buch hat, und wer hineinsieht, während sich der Stand ändert.',

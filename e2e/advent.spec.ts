@@ -393,14 +393,18 @@ test('C2: replaying the autumn on the Zeitleiste (110, 80, 130 with the scholar)
   await openCalendar(page, '2026-12-24');
   await door(page, C2_DAY).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Zwei Schreiber, ein Kassenbuch');
-  await expect(page.getByTestId('advent-door')).toContainText('In der Schatzkammer der Stadt Lindau steht ein Kassenbuch.');
+  await expect(page.getByTestId('advent-door')).toContainText('In der Schatzkammer der Stadt Lindau steht ein Kassenbuch mit 100 Talern.');
   await page.getByTestId('advent-next').click();
 
   // Aufgabe 1: Arnold, then Berthold: 110.
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Nachspielen');
   await expect(page.getByTestId('ledger-task')).toContainText('Aufgabe 1 von 3');
   await expect(book(page)).toHaveText('100');
+  // The goal stands dashed where the seal will land; Arnold's button beckons until the first tap.
+  await expect(page.getByTestId('ledger-goal')).toHaveText('Ziel110');
+  await expect(page.getByTestId('timeline-go-0')).toHaveClass(/beckon/);
   await turns(page, 0);
+  await expect(page.getByTestId('timeline-go-0')).not.toHaveClass(/beckon/);
   await expect(page.getByTestId('timeline-holding-0')).toContainText('Tafel: 100');
   await turns(page, 0, 0);
   await expect(page.getByTestId('timeline-actor-0')).toHaveAttribute('data-state', 'done');
@@ -447,6 +451,10 @@ test('C2: replaying the autumn on the Zeitleiste (110, 80, 130 with the scholar)
   await page.getByTestId('ledger-next-task').click();
   await expect(page.getByTestId('ledger-overview')).toContainText('Es gibt 20 Reihenfolgen für die sechs Schritte. Nur 2 ergeben 110, 9 ergeben 80, 9 ergeben 130.');
   await expect(page.locator('.ledger-order')).toHaveCount(20);
+  // What the player has seen: the race condition, as a program.
+  await page.getByTestId('ledger-explain-race').locator('summary').click();
+  await expect(page.getByTestId('ledger-explain-race')).toContainText('Wettlaufsituation');
+  await expect(page.getByTestId('ledger-explain-race')).toContainText('print(buch)  # 80');
   await page.getByTestId('ledger-order-110-1').click();
   await expect(book(page)).toHaveText('110');
   await expect(page.getByTestId('timeline-log').locator('li')).toHaveCount(6);
@@ -527,13 +535,17 @@ test('C2: the Kämmerer’s rules: quick reckoning and checking break, taking th
   await expect(book(page)).toHaveText('110');
   await expect(page.getByTestId('ledger-after')).toContainText('nur noch 2 Reihenfolgen, und beide ergeben 110');
   await expect(page.getByTestId('advent-next')).toBeVisible();
+  await page.getByTestId('ledger-explain-lock').locator('summary').click();
+  await expect(page.getByTestId('ledger-explain-lock')).toContainText('with sperre:  # Buch mitnehmen');
 });
 
 test('C2: Neue Lage with the Ratsherren, then "Wo gibt es das heute?" and the Auflösung', async ({ page }) => {
   await c2Step(page, 4);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 4: Neue Lage');
-  // With the book rule, Lambert has to wait while Gotthard has the book.
+  // With the book rule, Lambert has to wait while Gotthard has the book: Gotthard beckons first, then Lambert.
+  await expect(page.getByTestId('timeline-go-1')).toHaveClass(/beckon/);
   await turns(page, 1);
+  await expect(page.getByTestId('timeline-go-2')).toHaveClass(/beckon/);
   await expect(page.getByTestId('timeline-actor-2')).toHaveAttribute('data-state', 'waiting');
   await expect(page.getByTestId('ledger-council-0')).toBeHidden();
   // Sending Lambert anyway: he says why he waits, and the council has had enough.
@@ -564,6 +576,8 @@ test('C2: Neue Lage with the Ratsherren, then "Wo gibt es das heute?" and the Au
   await expect(page.getByTestId('timeline-actor-1')).toHaveAttribute('data-state', 'done');
   await turns(page, 0, 0);
   await expect(page.getByTestId('ledger-after')).toContainText('Gotthard und Lambert haben zusammen hineingesehen');
+  await page.getByTestId('ledger-explain-rw').locator('summary').click();
+  await expect(page.getByTestId('ledger-explain-rw')).toContainText('Lese-Schreib-Sperre');
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');

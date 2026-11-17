@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARNOLD as A, BERTHOLD as B, COUNCIL_SCRIBE, council, ledger, overwrites, RIGHT } from './ledger.ts';
 import { go, isWaiting, newRun, replay, schedules, type Ending } from './timeline.ts';
 import type { Ledger } from './ledger.ts';
+import { RACE_ORDER } from './ledger-explain.ts';
 
 /** How many complete orders end with which book value. */
 const tally = (ends: Ending<Ledger>[]) => {
@@ -121,5 +122,35 @@ describe('C2: what the buttons say before a step', () => {
     const story = replay(ledger(), [A, B, A, B, A]);
     expect(ledger().actors[B]!.cards[2]!.preview!(story.state, B)).toEqual({ text: 'Buch 130 → 80', warn: true });
     expect(overwrites(story.state, B)).toBe(true);
+  });
+});
+
+describe('the "Was steckt dahinter?" cards (ledger-explain.ts)', () => {
+  it('race: the program on the card is an order of the Zeitleiste and ends at 80; only 2 of 20 orders are right', () => {
+    expect(RACE_ORDER.map((w) => (w === 0 ? A : B))).toEqual([A, B, A, B, A, B]);
+    expect(replay(ledger('none'), [...RACE_ORDER]).state.buch).toBe(80);
+    // The card's lines, run by hand: both read 100, both reckon, Arnold writes, then Berthold.
+    let buch = 100;
+    let tafelA = buch;
+    let tafelB = buch;
+    tafelA = tafelA + 30;
+    tafelB = tafelB - 20;
+    buch = tafelA;
+    expect(buch).toBe(130);
+    buch = tafelB;
+    expect(buch).toBe(80);
+    const ends = schedules(ledger('none')).filter((e) => e.end === 'finished');
+    expect(ends).toHaveLength(20);
+    expect(tally(ends)[RIGHT]).toBe(2);
+  });
+
+  it('lock: with the lock every order gives 110', () => {
+    const ends = schedules(ledger('lock'));
+    expect(ends.every((e) => e.end === 'finished' && e.run.state.buch === RIGHT)).toBe(true);
+  });
+
+  it('rw: readers together, a writer alone: no Ratsherr ever reads a stand that is being changed', () => {
+    const ends = schedules(council('rw'));
+    expect(ends.every((e) => e.end === 'finished' && !e.run.state.reads.some((x) => x.stale))).toBe(true);
   });
 });

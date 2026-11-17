@@ -434,7 +434,9 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   a bench with an hourglass; his dashed "Wartet" button still answers: he shakes and says why in a bubble (`blocked`),
   and the door hears it (`onBlocked`). `slot` sits between the people and the timeline for the door's messages and
   buttons; below, the timeline as a list (newest line marked) or "Als Programm", and "Von vorn". `point(who)` marks a
-  button for the help; `replay(order, stepMs)` plays an order turn by turn.
+  button for the help; `beckon(who)` lets a button pulse gently until the door clears it (the first thing to tap);
+  `replay(order, stepMs)` plays an order turn by turn. A card's Python breaks after dots and before brackets with
+  something inside, never before an empty `()`.
 
 ## C2 Zwei Schreiber, ein Kassenbuch
 
@@ -445,7 +447,16 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   the Ratsherren Gotthard and Lambert, `lock` (they queue), `free` (they can read a stand being changed), `rw` (readers
   together, writer alone; no stale read in any order). Unit tests check all of these by trying every order.
 - Screen: `web/src/advent/ledger-view.ts` (lectern with the book and its number, wax tablets), door data
-  `web/src/advent/doors/c2-ledger.ts`. Numbers fly from the book to a tablet when someone reads and back when he
+  `web/src/advent/doors/c2-ledger.ts`. Above the game the Kämmerer says the wish of the moment in one bubble ("Aufgabe
+  n von 3" small in front in step 1), e.g. „Bring das Buch auf 80, wie im Herbst!“, „Hält die Regel? Versuch, das
+  Buch auf 80 oder 130 zu bringen!“, „Schick Gotthard ans Buch und gleich danach Lambert.“; on the lectern bar a
+  dashed "Ziel 110" / "Ziel 80 oder 130" stands where the seal will land. Arnold's first button pulses until the first
+  tap; in Neue Lage Gotthard's, then Lambert's while Gotthard has the book. While a rule is tried the rule choices
+  step aside and come back when it breaks. After step 1 (with the 20 orders, "A heißt: Arnold …"), step 3 and step 4
+  a folded "Was steckt dahinter?" card (`ledger-explain.ts`): Wettlaufsituation with the autumn as a program (80) and
+  the lost update when two save the same list; the Sperre with `threading.Lock` and `with sperre:`, why quick
+  reckoning and checking fail (erst prüfen, dann handeln), the bank account; the Lese-Schreib-Sperre with
+  `rw.acquire_read()` etc. and Wikipedia. Unit tests check the cards' numbers. Numbers fly from the book to a tablet when someone reads and back when he
   writes (red when he writes over an entry he never saw); such an overwritten number stays struck through beside the
   new one. A finished run of Arnold and Berthold gets the Kämmerer's seal: "Stimmt", "Es fehlen 30 Taler" or "20 Taler
   zu viel", with the Kämmerer beside it, pleased (he nods) or grumpy (he shakes his head). The scribes look up at the

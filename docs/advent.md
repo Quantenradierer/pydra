@@ -4,7 +4,7 @@
 player decides, there are no points, stars or scores (success shows in the game itself). The content of the doors is
 planned in [advent-interactive.md](advent-interactive.md) (the written-out versions are binding).
 
-**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange, the Fadenbrett and the doors T4, S13, C2, N12, S3, T14 and C7 built, the other 17 doors not yet**; the route is `#/advent`, listed first under "Spiele"
+**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange, the Fadenbrett and the doors T4, S13, C2, N12, S3, T14, N6 and C7 built, the other 16 doors not yet**; the route is `#/advent`, listed first under "Spiele"
 on Home. The calendar is German only; its Home card is translated.
 
 ## Which day, which door
@@ -154,8 +154,8 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   scribe writes a page a day, three copies: 144 / 576 / 2304 squares, ½ / 2 / 8 pages, 1½ / 6 / 24 days; `verdict`:
   12 blocky from the chapel door, 48 looks the same as 24 from there but takes over three weeks, 24 is right.
   `HAND_COPIES`, `WORD_LIONS`, `CHERRY_REDS`, `translated` are Schritt 1 and 2's failures. Unit tests check the
-  doc's numbers and that the copies drift and the letter in numbers copies exactly. No run-length abbreviation: that
-  stays with N6.
+  doc's numbers and that the copies drift and the letter in numbers copies exactly. No run-length abbreviation: N6's
+  Auflösung names it (N6's game is about signs for frequent words).
 - Screen: `web/src/advent/banner-view.ts`, door data `web/src/advent/doors/n12-banner.ts`. The workshop: the duchess
   (calm, happy, frowning, cross) with her painting on an easel and a speech bubble, the road with a messenger who
   rides from loom to loom carrying what is sent (painting, scroll, letter, letter with threads), three looms
@@ -227,6 +227,52 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   crews on the site and a bench (no lanes: C2 has the Zeitleiste), no threads between tablets (S13 has the
   Fadenbrett); later steps use the player's row (every row that makes 15 behaves alike), else Irmgard's;
   step 3's help and step 5's help are not in the doc; the doc's "twelve tablets" in the older draft are thirteen.
+
+## N6 Die Kurzschrift des Mönchs
+
+- Rules (pure): `web/src/advent/shorthand.ts`. Two chronicles as text (`REALM`: und 10, der 8, König 5, Burg 3,
+  Ritter 2; `DRAGON`: Drache 10, und 8, der 6, Feuer 3, König 1), written without gaps; `tokens`, `counts`. A table
+  gives each of the five words a sign of „/“ and „-“ (at most four strokes for the player) or none (written out);
+  `cost` counts every letter and stroke of the five words (103 written out, Notker's 63, 122 for the dragon).
+  `layout` writes the passage: runs of strokes where coded words stand side by side, each run checked like the abbot
+  reads, stroke by stroke: more than one reading (`readings`, shortest first: „///“ = König / und der / der und / und
+  und und), or one reading but a sign that is the beginning of another fitting the strokes after it (a `Doubt`).
+  Readable is exactly prefix-free (a unit test checks all pairs of signs). `best(ch, allSigned)` searches every
+  readable table: 61 and 60 with a sign for every word (the doc's numbers), 59 and 55 when short words may stay
+  written out. `goal` = the all-signed best; Notker is `content` at or below it. `advice`: a word still written out,
+  a sign that could lose a stroke, a frequent word with the longer sign, else "noch kürzer". Unit tests check every
+  number of the doc (103, 63, the four readings of „///“, 61 and several tables with it, 98, 60).
+- Screen: `web/src/advent/shorthand-view.ts`, door data `web/src/advent/doors/n6-shorthand.ts`. The scriptorium:
+  Notker (quill) and the abbot (glasses, crozier) with faces and speech bubbles, between them the Pergamentstreifen
+  (a number that bumps and a strip that shrinks, with marks: ausgeschrieben, Notker 63, alte Tafel 98); the
+  parchment with the chronicle in scriptio continua, strokes drawn as red ink, the five words in letters dotted
+  underlined, fresh ink flashes where a sign changed; where the abbot stops a red frame with „?“, tap it for his
+  readings in a bubble. Notker's table as five cards (word, how often, sign, what it costs) and four keys („/“, „-“,
+  one stroke back, write out), each key showing what it would change („−20“). The tree (help level 3): an SVG
+  binary tree four deep, „/“ left and „-“ right, the words hanging from their twigs (red when one is the beginning
+  of another); tap a twig to hang the chosen word there (who hung there comes off).
+- Steps: (1) Notkers Tafel: "Notker schreibt mit seiner Tafel ab" writes word by word (103 → 63), then the abbot reads
+  with his finger, puzzles over the first two places (König Heinrich: „///“ with the doc's four readings) and shakes
+  his head at the other nine; eleven red places. (2) Eine eigene Tafel: from all written out; the abbot reacts at once
+  ("Hier stocke ich, an n Stellen", with help 1 the cause: ‚/‘ ist der Anfang von ‚//‘), Notker gives his advice
+  when it is readable but long; readable at 61 or less: the abbot reads it all aloud, the parchment glows, Notker
+  hops. (3) Die Drachenchronik: three choices in the scene: the old table (the player's from step 2; Drache and Feuer
+  written out, 98 with the doc's table), leave the dragons out (struck through, the abbot objects), or its own table
+  (the editor starts from the old one, marks for 122 and the old table); at 60 or less the abbot reads to „Schlaf
+  gut, Drache!“ and the table appears "Vorn im Buch". "Schneller" while Notker writes and the abbot reads.
+- Help: step 2 as in the doc (level 1 also makes the abbot name the sign that is the beginning of another, level 2
+  pulses the counts, level 3 opens the tree, which stays open for step 3); step 3 (not in the doc): which word is
+  frequent now, „Drache“ gets the shortest sign, the scholar hangs „Drache“ on „/“.
+- Choices not in the doc: the chronicle texts; signs are built with keys (and on the tree by tapping) instead of
+  dragging stroke chips (S13 drags portraits; four keys fit a phone, thirty chips do not); the abbot also stops at
+  a sign that is the beginning of another even where only one reading is possible (as hint 1 says); Notker's 63 has a
+  five-stroke sign, the player's are at most four (as the doc's box); the goal is the doc's 61 / 60 or less, because
+  with words written out 59 / 55 are possible (see below); the "old table" in step 3 is the player's own; the
+  Auflösung adds a line on the weavers' run-length abbreviation from N12.
+- **Discrepancy with the doc:** "weniger geht nicht" holds only when every word gets a sign. „der“ written out is
+  three letters, as long as a three-stroke sign, and leaves the short branches to others: und „/“, der written out,
+  König „-/“, Burg „--/“, Ritter „---“ is 59, and the dragon's best is 55. The game accepts 61 / 60 or less, and
+  Notker says so when the player finds a shorter one.
 
 ## The Zeitleiste (C2, later C1)
 
@@ -394,6 +440,6 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 
 ## Tests
 
-`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, N12's lion, letter and numbers, T14's tablets, crews, chain and rain, the Zeitleiste with a
+`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, N12's lion, letter and numbers, T14's tablets, crews, chain and rain, N6's chronicles, readings and best tables, the Zeitleiste with a
 C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order, the Warteschlange with N5/N7-like toys, C7's table and rules) and
-`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, N12, S3, T14 and C7 played to the end with `?heute=`).
+`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, N12, S3, T14, N6 and C7 played to the end with `?heute=`).

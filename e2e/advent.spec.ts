@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY_TO_DOOR } from '../web/src/advent/calendar.ts';
 import { stored } from './helpers.ts';
 
-/** The days T4 (Das Gold des Drachen), S13 (Das Postbuch), C2 (Zwei Schreiber, ein Kassenbuch), N12 (Der Löwe der Herzogin), S3 (Das Schnappschloss), T14 (Die Kapelle bis zur Christmette) and C7 (Die Sanduhr der Audienz) are on for now (the order is provisional). */
+/** The days T4 (Das Gold des Drachen), S13 (Das Postbuch), C2 (Zwei Schreiber, ein Kassenbuch), N12 (Der Löwe der Herzogin), S3 (Das Schnappschloss), T14 (Die Kapelle bis zur Christmette), N6 (Die Kurzschrift des Mönchs) and C7 (Die Sanduhr der Audienz) are on for now (the order is provisional). */
 const T4_DAY = DAY_TO_DOOR.indexOf('T4') + 1;
 const C2_DAY = DAY_TO_DOOR.indexOf('C2') + 1;
 const S3_DAY = DAY_TO_DOOR.indexOf('S3') + 1;
@@ -78,7 +78,7 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   for (const day of [T4_DAY, S13_DAY]) if (day <= 2) await expect(door(page, day)).toHaveAttribute('data-status', 'open');
   // A day whose door is not built yet says so.
   await openCalendar(page, '2026-12-09');
-  const unbuilt = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !['T4', 'S13', 'C2', 'N12', 'S3', 'T14', 'C7'].includes(DAY_TO_DOOR[d - 1]!))!;
+  const unbuilt = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !['T4', 'S13', 'C2', 'N12', 'S3', 'T14', 'N6', 'C7'].includes(DAY_TO_DOOR[d - 1]!))!;
   await expect(door(page, unbuilt)).toHaveAttribute('data-status', 'building');
   await door(page, unbuilt).click();
   await expect(page.getByTestId('advent-notice')).toContainText('wird noch gebaut');
@@ -1128,4 +1128,113 @@ test('T14: a week longer shows what holds up, the red chain, the rain and the F�
   expect(await stored(page, 'advent')).toEqual({ finished: ['T14'] });
   await page.getByTestId('advent-done').click();
   await expect(door(page, T14_DAY)).toHaveAttribute('data-status', 'finished');
+});
+
+const N6_DAY = DAY_TO_DOOR.indexOf('N6') + 1;
+
+async function openN6(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openCalendar(page, `2026-12-${String(N6_DAY).padStart(2, '0')}`);
+  await door(page, N6_DAY).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Die Kurzschrift des Mönchs');
+  await expect(page.getByTestId('advent-door')).toContainText('Bruder Notker');
+  await page.getByTestId('advent-next').click();
+}
+const strip = (page: Page) => page.getByTestId('n6-strip');
+const card = (page: Page, w: number) => page.getByTestId(`n6-card-${w}`);
+/** Gives word `w` the sign `code` with the keys: first written out, then stroke by stroke. */
+async function sign(page: Page, w: number, code: string) {
+  await card(page, w).click();
+  while ((await card(page, w).getAttribute('data-code')) !== '') await page.getByTestId('n6-key-back').click();
+  for (const s of code) await page.getByTestId(s === '/' ? 'n6-key-slash' : 'n6-key-dash').click();
+  await expect(card(page, w)).toHaveAttribute('data-code', code);
+}
+
+test('N6: Notker writes with his table, 103 → 63, and the abbot stops eleven times', async ({ page }) => {
+  await openN6(page);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Notkers Tafel');
+  await expect(strip(page)).toHaveAttribute('data-cost', '103');
+  await expect(page.getByTestId('n6-parchment')).toContainText('ImWinterkamKönigHeinrich');
+  await page.getByTestId('n6-write').click();
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+  await expect(strip(page)).toHaveAttribute('data-cost', '63');
+  await expect(page.getByTestId('n6-parchment')).toHaveAttribute('data-troubles', '11');
+  await expect(page.getByTestId('n6-readings')).toHaveText('„///“: „König“? „und der“? „der und“? „und und und“?');
+  await expect(page.getByTestId('n6-abbot-say')).toContainText('An elf Stellen weiß ich nicht weiter');
+  // Another place: tap it and the abbot says what he could read there.
+  await page.getByTestId('n6-trouble').nth(2).click();
+  await expect(page.getByTestId('n6-readings')).toContainText('„/////“');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('N6: an own table: the abbot stops at a prefix, Notker counts, the tree, then 61', async ({ page }) => {
+  await openN6(page);
+  await page.getByTestId('n6-write').click();
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Eine eigene Tafel');
+  await expect(strip(page)).toHaveAttribute('data-cost', '103');
+  // The key shows what a stroke would change before it is pressed.
+  await expect(page.getByTestId('n6-key-slash')).toContainText('−20');
+  await sign(page, 0, '/');
+  await expect(strip(page)).toHaveAttribute('data-cost', '83');
+  await sign(page, 1, '//');
+  await expect(page.getByTestId('n6-abbot-say')).toContainText('Hier stocke ich');
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('n6-abbot-say')).toContainText('‚/‘ ist der Anfang von ‚//‘');
+  // Readable, but Notker sees what is still written out.
+  await sign(page, 1, '-/');
+  await expect(page.getByTestId('n6-abbot-say')).toHaveText('„Ich lese alles.“');
+  await expect(page.getByTestId('n6-notker-say')).toContainText('‚König‘ steht noch ausgeschrieben da');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  // The tree: hang the words on twig ends.
+  await page.getByTestId('advent-help').click();
+  await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('n6-tree')).toBeVisible();
+  await card(page, 2).click();
+  await page.getByTestId('n6-node---/').click();
+  await card(page, 3).click();
+  await page.getByTestId('n6-node----/').click();
+  await card(page, 4).click();
+  await page.getByTestId('n6-node-----').click();
+  await expect(strip(page)).toHaveAttribute('data-cost', '61');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+  await expect(page.getByTestId('n6-notker-say')).toContainText('61! Zwei Zeichen weniger als meine Tafel');
+  await expect(page.getByTestId('n6-parchment')).toHaveAttribute('data-troubles', '0');
+});
+
+test('N6: the dragon chronicle: the old table 98, no dragons, an own table 60; then "Wo gibt es das heute?"', async ({ page }) => {
+  await openN6(page);
+  await page.getByTestId('n6-write').click();
+  await page.getByTestId('advent-next').click();
+  for (const [w, code] of [[0, '/'], [1, '-/'], [2, '--/'], [3, '---/'], [4, '----']] as const) await sign(page, w, code);
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Die Drachenchronik');
+  await expect(strip(page)).toHaveAttribute('data-cost', '122');
+  await page.getByTestId('n6-dragon-0').click();
+  await expect(strip(page)).toHaveAttribute('data-cost', '98');
+  await expect(page.getByTestId('n6-dragon-0')).toHaveClass(/tried/);
+  await page.getByTestId('n6-dragon-1').click();
+  await expect(page.getByTestId('n6-abbot-say')).toContainText('Eine Chronik lässt nichts weg');
+  await page.getByTestId('n6-dragon-2').click();
+  await expect(strip(page)).toHaveAttribute('data-cost', '98');
+  // The scholar hangs „Drache“ on the first twig.
+  for (let i = 0; i < 3; i++) await page.getByTestId('advent-help').click();
+  await expect(card(page, 0)).toHaveAttribute('data-code', '/');
+  await sign(page, 1, '-/');
+  await sign(page, 2, '--/');
+  await sign(page, 3, '---/');
+  await sign(page, 4, '----');
+  await expect(strip(page)).toHaveAttribute('data-cost', '60');
+  await expect(page.getByTestId('n6-front')).toContainText('Vorn im Buch');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');
+  await page.getByRole('button', { name: /Seltene Wörter/ }).click();
+  await expect(page.getByTestId('advent-reply')).toContainText('Eine Chronik lässt nichts weg');
+  await page.getByRole('button', { name: /kein Zeichen ist der Anfang/ }).click();
+  await expect(page.getByTestId('advent-resolution')).toContainText('präfixfrei');
+  expect(await stored(page, 'advent')).toEqual({ finished: ['N6'] });
+  await page.getByTestId('advent-done').click();
+  await expect(door(page, N6_DAY)).toHaveAttribute('data-status', 'finished');
 });

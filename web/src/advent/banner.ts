@@ -9,7 +9,8 @@
  *   as numbers („Reihe 1: 1 1 2 …“);
  * - what a letter costs: 288 squares fill a page, a scribe writes a page a day, and every weaver needs a copy.
  *
- * Run-length abbreviation („2 Gold, 5 Rot“) is not part of this door; it belongs to N6.
+ * Run-length abbreviation („2 Gold, 5 Rot“) is not part of this door; N6's Auflösung names it (N6 plays signs for
+ * frequent words).
  */
 
 export type Wool = 'gold' | 'red' | 'black';

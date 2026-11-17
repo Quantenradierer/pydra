@@ -20,8 +20,8 @@ export const C7: Door = {
       kind: 'play',
       title: 'Wie bisher',
       prompt: [
-        'Der Thronsaal: oben zieht die Sonne von acht bis sechs über den Himmel. Unten steht die Reihe, vorn rechts Gerbrand. Über jedem zeigt ein Balken, wie lange sein Anliegen dauert. Du siehst die Balken, die Königin nicht.',
-        'Jedes Vortreten, Verbeugen und Abtreten kostet 2 Minuten.',
+        'Oben zieht die Sonne von acht bis sechs. Unten die Reihe, vorn rechts Gerbrand. Die Balken zeigen, wie lange jedes Anliegen dauert: Du siehst sie, die Königin nicht.',
+        'Vortreten, Verbeugen und Abtreten kosten jedes Mal 2 Minuten.',
       ],
       mount: firstDay,
     },
@@ -35,7 +35,7 @@ export const C7: Door = {
       kind: 'play',
       title: 'Die Sanduhr einstellen',
       prompt: [
-        'Zwei Stunden sind zu lang. Der Glasbläser kann dir jede Sanduhr blasen, von einer Minute bis zu zwei Stunden. Stell sie ein und lass den Tag laufen, so oft du willst. Der Hofschreiber schreibt jeden Tag an seine Tafel.',
+        'Zwei Stunden sind zu lang. Der Glasbläser bläst dir jede Sanduhr von einer Minute bis zu zwei Stunden. Probier so oft du willst, der Hofschreiber schreibt jeden Tag an seine Tafel.',
       ],
       help: [
         'Schau auf die Tafel: Wo geht die Zeit hin?',

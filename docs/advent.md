@@ -195,9 +195,10 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   "random" every time (N5: which messenger slips). Time is just a number (C7 minutes after 8, N5/N7 days). Unit tests
   include an N7-like mill (30 sacks a day in, 10 out, the pile reaches 200) and N5-like letters with loss, answers and
   copies after five days.
-- Screen: `web/src/advent/queue-view.ts`. `createTimeLapse({ from, to, rate, onTime })` runs the time with
+- Screen: `web/src/advent/queue-view.ts`. `createTimeLapse({ from, to, rate, pace, onTime })` runs the time with
   requestAnimationFrame and calls the door's drawing every frame (`play`, `finish`, `stop`, `setFast`; reduced motion
-  jumps to the end); `timeControls` ("Schneller", "Bis zum Ende"); `createBoard(caption, columns)`, a table with one row
+  jumps to the end); the optional `pace(t)` lets dull stretches pass faster (C7: three times as fast while someone
+  talks on and on); `timeControls` ("Schneller", "Bis zum Ende"); `createBoard(caption, columns)`, a table with one row
   per run, kept in order of a number (C7: the hourglass), the latest marked.
 
 ## C7 Die Sanduhr der Audienz
@@ -212,14 +213,25 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   table exactly (1: 13, 9:09, 15:27, 400; 5: 17, 8:18, 10:28, 178; 15: 18, 8:33, 8:29, 86; 30: 18, 8:48, 8:44, 60;
   120: 18, 10:18, 10:14, 40) and that on the slider the goal holds exactly for 15 to 40.
 - Screen: `web/src/advent/audience-view.ts` (the throne hall: sky and sun from 8 to 6, the clock, the queen with the
-  hourglass, the line along the bottom with a bar of minutes over each, the left door "heim" and the right door
-  "fertig" with counts, the bell), door data `web/src/advent/doors/c7-audience.ts`.
-- Steps: (1) "Audienz beginnt": Gerbrand talks all day, 0 of 20; (2) four rules, each a day in time-lapse; wrong ones
-  are struck through; the big hourglass from the treasury (120 minutes) ends the step: 18 done, but the widow at 10:14;
+  hourglass (a longer one is drawn bigger), the line along the bottom with a bar of minutes over each, the widow and
+  the boy named under their feet, the left door "heim" and the right door "fertig" with counts that bump, the bell),
+  door data `web/src/advent/doors/c7-audience.ts`. Under the wall a band fills as the sun goes: gold where someone
+  spoke, red where people stepped forward, bowed and stepped back, a mark at 9, so where the day went is visible
+  while it runs. People speak in bubbles when something happens to them: what they want when they step forward
+  (Gerbrand year by year, "Wo war ich?" when he comes back), thanks on the way out (green), "Aber …!" when sent home
+  (red), "Schon um?!" when the sand runs out; at nine the widow and the boy complain if they still wait; the queen
+  nods off when one talks for more than 100 minutes and says "Ich sehe nur noch Verbeugungen!" when bowing takes
+  almost half the day; in front of the throne only the current speaker has a bubble, and at the end of the day the
+  petitioners' bubbles go. Tapping someone in line makes him say what he wants. The start button and the slider sit
+  right under the hall and give way to "Schneller"/"Bis zum Ende" while the day runs.
+- Steps: (1) "Audienz beginnt": Gerbrand talks all day, 0 of 20; (2) four rules, each first acted out in the hall (the queen asks
+  who is most important and the Graf and Gerbrand step up; everybody answers "Nur ganz kurz"; "Einen Satz. Mehr
+  nicht."; the big hourglass is fetched), then a day in time-lapse; wrong ones are struck through; the big hourglass from the treasury (120 minutes) ends the step: 18 done, but the widow at 10:14;
   (3) the slider (1, 5, 10, … 120 minutes), "Tag beginnen", the scribe's board, "Wer wann fertig wurde" and the
-  queen's verdict; the goal (widow and boy before 9, at least 18 done) ends the step; (4) Neue Lage: Gerbrand complains;
+  queen's verdict (also as her bubble); the goal (widow and boy before 9, at least 18 done) ends the step and the
+  right door glows; (4) Neue Lage: Gerbrand complains;
   "redet zu Ende" and "gar nicht mehr dran" get their scenes, "redet nächste Woche weiter" shows the scribe's sheet,
-  Thursday by Thursday with the player's hourglass (5 or 6 Thursdays).
+  Thursday by Thursday with the player's hourglass (5 or 6 Thursdays), the lines written one after the other.
 - Help level 3 (step 3): the scholar sets the slider to 15 and it gets a dashed outline.
 - Choices not in the doc: the slider goes in steps of five (plus 1 minute): with every single minute the goal would
   also hold at 13 and 41 (a unit test shows it), so the steps make the doc's "15 to 40" exact. Step 2's hourglass is

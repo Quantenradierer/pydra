@@ -572,14 +572,18 @@ test('C7: the day runs in the throne hall: the people move, the speaker steps fo
   await expect(page.locator('.c7-fig')).toHaveCount(20);
   await expect(page.getByTestId('c7-clock')).toHaveText('8:00');
   await page.getByTestId('c7-start').click();
+  await expect(page.locator('.c7-bubble[data-voice="queen"]')).toHaveText('Die Audienz beginnt!');
   await expect(page.getByTestId('c7-say')).toContainText('Gerbrand: die Wollpreise');
   await expect(page.getByTestId('c7-clock')).not.toHaveText('8:00');
+  await expect(page.locator('.c7-bubble[data-voice="gerbrand"]')).toContainText('Jahr');
   await page.getByTestId('queue-fast').click();
   await expect(page.getByTestId('queue-fast')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('queue-skip').click();
   await expect(page.getByTestId('c7-clock')).toHaveText('18:00');
   await expect(page.getByTestId('c7-say')).toHaveText('Die Abendglocke läutet. Wer noch wartet, geht heim.');
   await expect(page.locator('.c7-fig.gone')).toHaveCount(20);
+  // Nobody is left in the hall, so nobody's bubble hangs in it.
+  await expect(page.locator('.c7-bubble[data-voice="gerbrand"]')).toHaveCount(0);
   await expect(page.getByTestId('advent-next')).toBeVisible();
 });
 
@@ -601,7 +605,7 @@ test('C7: as before, the rules, the hourglass on the slider with the scribe’s 
   await expect(page.getByTestId('c7-result')).toContainText('1 von 20');
   await expect(page.getByTestId('c7-rule-0')).toHaveClass(/tried/);
   await page.getByTestId('c7-rule-1').click();
-  await expect(page.getByTestId('c7-before')).toContainText('Nur ganz kurz, Majestät.');
+  await expect(page.getByTestId('c7-result')).toContainText('Nur ganz kurz, Majestät.');
   await expect(page.getByTestId('c7-result')).toContainText('0 von 20');
   await page.getByTestId('c7-rule-2').click();
   await expect(page.getByTestId('c7-result')).toContainText('Um 9:00 ist der Saal leer.');

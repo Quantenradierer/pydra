@@ -1,9 +1,10 @@
 /**
  * The Warteschlange in the browser (rules in queue.ts): what every door with a clock needs around its own scene.
  *
- * - `createTimeLapse({ from, to, rate, onTime })`: lets the time run from `from` to `to` (`rate` units a second, faster
- *   on demand) and calls `onTime(t)` every frame; the door draws its scene at t (from a `Film`, or by running its
- *   `Clock` up to t, so a player can act while it runs, as in N5). Reduced motion jumps straight to the end.
+ * - `createTimeLapse({ from, to, rate, pace, onTime })`: lets the time run from `from` to `to` (`rate` units a second,
+ *   `pace(t)` times faster where nothing happens, faster still on demand) and calls `onTime(t)` every frame; the door
+ *   draws its scene at t (from a `Film`, or by running its `Clock` up to t, so a player can act while it runs, as in
+ *   N5). Reduced motion jumps straight to the end.
  * - `timeControls(lapse)`: "Schneller" and "Bis zum Ende" while it runs.
  * - `createBoard(columns)`: the board after each run (C7: hourglass, done, when the boy and the widow were done,
  *   bowing; N7: with or without tokens), one row per run, the latest marked.
@@ -19,6 +20,11 @@ export interface TimeLapseOptions {
   rate: number;
   /** How much faster "Schneller" is. */
   fast?: number;
+  /**
+   * How much faster than `rate` the time runs at t (default 1): a door lets dull stretches pass quickly (C7: someone
+   * talking on and on) and slows down where something happens (someone steps forward, a letter arrives).
+   */
+  pace?(t: number): number;
   reducedMotion: boolean;
   onTime(t: number): void;
 }
@@ -52,7 +58,7 @@ export function createTimeLapse(o: TimeLapseOptions): TimeLapse {
   const tick = (now: number) => {
     const dt = last === undefined ? 0 : Math.min(0.1, (now - last) / 1000);
     last = now;
-    t = Math.min(o.to, t + dt * o.rate * (fast ? (o.fast ?? 4) : 1));
+    t = Math.min(o.to, t + dt * o.rate * (o.pace?.(t) ?? 1) * (fast ? (o.fast ?? 4) : 1));
     o.onTime(t);
     if (t >= o.to) end();
     else frame = requestAnimationFrame(tick);

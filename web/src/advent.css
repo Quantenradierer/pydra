@@ -2894,8 +2894,173 @@
 }
 
 .c7-count {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.c7-count.bump {
+  animation: c7-bump 0.45s ease-out;
+}
+
+@keyframes c7-bump {
+  40% {
+    transform: scale(1.6);
+  }
+}
+
+/* The band of the day under the wall: gold spoken, red bowed. */
+.c7-strip-bg {
+  fill: color-mix(in srgb, var(--c7-floor) 70%, #000 8%);
+}
+
+.c7-strip-speak {
+  fill: var(--advent-gold);
+}
+
+.c7-strip-bow {
+  fill: #c0392b;
+}
+
+.c7-tick {
+  stroke: var(--c7-ink);
+  stroke-width: 0.5;
+  opacity: 0.45;
+}
+
+.c7-tick-nine {
+  stroke-width: 1.2;
+  opacity: 0.9;
+}
+
+.c7-tick-label {
+  fill: var(--c7-ink);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.c7-name {
+  fill: var(--c7-ink);
+  font-size: 7.5px;
+  font-weight: 700;
+}
+
+.c7-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.c7-fig.gone .c7-hit {
+  pointer-events: none;
+}
+
+/* Stepping forward and back: a bow. */
+.c7-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.c7-fig.bowing .c7-body {
+  animation: c7-bow 0.32s ease-in-out infinite alternate;
+}
+
+@keyframes c7-bow {
+  to {
+    transform: scaleY(0.78) skewX(-10deg);
+  }
+}
+
+.c7-zzz {
+  display: none;
+  fill: var(--c7-ink);
+  font-size: 7px;
+  font-weight: 700;
+  font-style: italic;
+}
+
+.c7-queen.dozing .c7-zzz {
+  display: inline;
+  animation: c7-zzz 1.2s ease-in-out infinite alternate;
+}
+
+.c7-queen-head {
+  transition: transform 0.4s;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.c7-queen.dozing .c7-queen-head {
+  transform: rotate(18deg) translateY(1px);
+}
+
+@keyframes c7-zzz {
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+.c7-sand-stream {
+  stroke: var(--c7-sand);
+  stroke-width: 0.8;
+}
+
+/* The day went as the queen wished. */
+.c7-cheer .c7-door-right {
+  fill: var(--advent-gold);
+  animation: c7-glow 1s ease-in-out 3 alternate;
+}
+
+.c7-cheer .c7-crown {
+  filter: drop-shadow(0 0 2px var(--advent-gold));
+}
+
+@keyframes c7-glow {
+  to {
+    fill: var(--advent-gold-dark);
+  }
+}
+
+.c7-bubble path {
+  fill: var(--surface, #fff);
+  stroke: var(--c7-ink);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.c7-bubble text {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--fg, #1d1a16);
+}
+
+.c7-bubble-bad path {
+  fill: #b03a2e;
+  stroke: #6e1f15;
+}
+
+.c7-bubble-good path {
+  fill: #2f7d3a;
+  stroke: #1b4d22;
+}
+
+.c7-bubble-bad text,
+.c7-bubble-good text {
+  fill: #fff;
+}
+
+.c7-bubble-pop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: c7-pop 0.3s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+@keyframes c7-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
 }
 
 .c7-clock {
@@ -3015,7 +3180,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .c7-fig,
-  .c7-bell.ringing path {
+  .c7-bell.ringing path,
+  .c7-count.bump,
+  .c7-fig.bowing .c7-body,
+  .c7-queen.dozing .c7-zzz,
+  .c7-cheer .c7-door-right,
+  .c7-bubble-pop,
+  .c7-sheet li {
     transition: none;
     animation: none;
   }
@@ -3053,12 +3224,39 @@
   outline-offset: 2px;
 }
 
+.c7-slider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.c7-slider-top button {
+  white-space: nowrap;
+}
+
 .c7-slider-label {
   font-weight: 600;
 }
 
+/* Keeps its height while the start button gives way to "Schneller" (not when there is nothing left to show). */
+.c7-controls {
+  min-height: 3rem;
+}
+
+.c7-controls:has(> .c7-live:only-child),
+.c7-controls:has(> div:empty:first-child) {
+  min-height: 0;
+}
+
+.c7-game .advent-choices .choice.chosen {
+  /* The rule the queen is trying right now. */
+  outline: 3px solid var(--advent-gold);
+}
+
 .c7-slider {
   width: 100%;
+  min-height: 2rem;
   accent-color: var(--advent-gold-dark);
 }
 
@@ -3116,4 +3314,16 @@
   margin: 0;
   padding-left: 0;
   list-style: none;
+}
+
+.c7-sheet li {
+  animation: c7-line 0.4s ease-out both;
+  animation-delay: calc(var(--i, 0) * 0.35s);
+}
+
+@keyframes c7-line {
+  from {
+    opacity: 0;
+    transform: translateX(-0.6rem);
+  }
 }

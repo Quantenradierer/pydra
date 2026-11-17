@@ -59,10 +59,12 @@ const SCENE = `<svg class="dragon-scene-art" viewBox="0 0 360 170" preserveAspec
     <ellipse class="dragon-belly" cx="48" cy="60" rx="22" ry="11"/>
     <path class="dragon-leg" d="M26 66 v10 h8 v-8 M58 66 v10 h8 v-8"/>
     <path class="dragon-neck" d="M66 46 Q 82 30 86 16 L96 20 Q 92 40 76 56Z"/>
-    <g class="dragon-head" transform="translate(88 10)"><g class="dragon-head-move">
+    <!-- The head is drawn half as big again (around where the neck meets it), so his face reads on a phone. -->
+    <g class="dragon-head" transform="translate(90 18) scale(1.5) translate(-2 -8)"><g class="dragon-head-move">
       <path class="dragon-horn" d="M2 -2 L-2 -14 L8 -4Z"/>
       <path class="dragon-skull" d="M-6 0 Q 0 -10 14 -6 L32 2 Q 34 8 28 10 L4 14 Q -6 12 -6 0Z"/>
       <circle class="dragon-eye" cx="8" cy="-1" r="2.4"/>
+      <path class="dragon-wink" d="M5 -0.5 Q 8 2.2 11 -0.5"/>
       <path class="dragon-lid" d="M5.2 -0.6 A2.9 2.9 0 0 1 10.8 -0.6 Z"/>
       <path class="dragon-brow" d="M3 -4.6 Q 8 -8.5 13 -6.2"/>
       <circle class="dragon-nostril" cx="27" cy="3" r="1.1"/>

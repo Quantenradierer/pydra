@@ -145,8 +145,8 @@ const STATIC = `
   <path class="c7-throne" d="M166 60 H194 V92 H166Z M162 74 H198 V96 H162Z"/>
   <path class="c7-door c7-door-left" d="M0 140 H12 Q20 140 20 150 V182 H0Z"/>
   <path class="c7-door c7-door-right" d="M${W} 140 H${W - 12} Q${W - 20} 140 ${W - 20} 150 V182 H${W}Z"/>
-  <text class="c7-door-label" x="3" y="194">links: heim</text>
-  <text class="c7-door-label" x="${W - 3}" y="194" text-anchor="end">rechts: fertig</text>
+  <text class="c7-door-label" x="52" y="133">heim</text>
+  <text class="c7-door-label" x="${W - 56}" y="133" text-anchor="end">fertig</text>
   <rect class="c7-strip-bg" x="0" y="${STRIP.y}" width="${W}" height="${STRIP.h}"/>
   ${Array.from({ length: 9 }, (_, i) => `<path class="c7-tick${i === 0 ? ' c7-tick-nine' : ''}" d="M${xOfTime(60 * (i + 1))} ${STRIP.y} v${i === 0 ? 11 : STRIP.h}"/>`).join('')}
   <text class="c7-tick-label" x="${xOfTime(60) + 2}" y="${STRIP.y + 13}">9 Uhr</text>`;
@@ -207,7 +207,8 @@ export function createHall(): HallView {
   const sandTop = el('path', { class: 'c7-sand' });
   const sandBottom = el('path', { class: 'c7-sand' });
   const sandStream = el('path', { class: 'c7-sand-stream', d: 'M0 15 V29' });
-  const glassLabel = el('text', { class: 'c7-glass-label', x: 0, y: 38, 'text-anchor': 'middle' });
+  // Beside the glass, not under it: a bubble at the right door must not run into it.
+  const glassLabel = el('text', { class: 'c7-glass-label', x: 11, y: 18 });
   glass.append(el('path', { class: 'c7-glass-frame', d: 'M-9 0 H9 M-9 30 H9' }), el('path', { class: 'c7-glass-bulb', d: 'M-7 1 H7 L0.8 15 L7 29 H-7 L-0.8 15Z' }), sandTop, sandBottom, sandStream, glassLabel);
 
   const people = el('g', { class: 'c7-people' });
@@ -273,7 +274,7 @@ export function createHall(): HallView {
   /** Where a voice's bubble points: the tip, and whether its body hangs to the left of it. */
   const anchor = (who: Voice): { x: number; y: number; left?: boolean } => {
     if (who === 'queen') return { x: 172, y: 74, left: true };
-    if (who === 'door') return { x: 14, y: 140 };
+    if (who === 'door') return { x: 14, y: 114 };
     const f = figs.get(who);
     const state = f?.g.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/);
     const x = state ? Number(state[1]) : SPEAKER.x;

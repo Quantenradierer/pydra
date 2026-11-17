@@ -31,11 +31,20 @@ export function personSvg(look: PersonLook): string {
   <g class="tl-body">
     <path class="tl-robe" style="fill:${look.robe}" d="M30 20 Q20 22 18 40 L15 64 H45 L42 40 Q40 22 30 20Z"/>
     ${look.chain ? '<path class="tl-chain" d="M23 25 Q30 34 37 25"/><circle class="tl-chain-coin" cx="30" cy="31" r="2.4"/>' : ''}
-    <circle class="tl-skin" cx="30" cy="13" r="7"/>
-    ${HATS[look.hat]}
+    <g class="tl-quill"><rect class="tl-wax" x="30" y="33" width="14" height="10" rx="1.5"/><path class="tl-feather" d="M37 41 L47 25 Q50 27 48 30Z"/></g>
+    <g class="tl-head">
+      <circle class="tl-skin" cx="30" cy="13" r="7"/>
+      <g class="tl-eyes"><circle cx="27.4" cy="13.6" r="1.1"/><circle cx="32.6" cy="13.6" r="1.1"/></g>
+      ${HATS[look.hat]}
+    </g>
   </g>
   <g class="tl-hourglass"><path d="M24 -3 H36 L30 4 L36 11 H24 L30 4Z"/><path class="tl-sand" d="M27 9.5 H33 L30 6.5Z"/></g>
 </svg>`;
+}
+
+/** A Python line with places to break after dots and before brackets, so a narrow column wraps it sensibly. */
+function pyBreaks(py: string): (string | Node)[] {
+  return py.split(/(?<=\.)|(?=\()/).flatMap((part, i) => (i === 0 ? [part] : [h('wbr', {}), part]));
 }
 
 export interface TimelineOptions<S> {
@@ -52,6 +61,13 @@ export interface TimelineOptions<S> {
   blocked?(run: Run<S>, who: number): string;
   /** The player tapped a person who has to wait. */
   onBlocked?(run: Run<S>, who: number): void;
+  /**
+   * What the person who just stepped did, for a small gesture of his figure: 'read' (he looks up at the shared thing),
+   * 'write' (he writes with his quill), 'calc' (he scribbles on his tablet).
+   */
+  act?(before: Run<S>, after: Run<S>): 'read' | 'write' | 'calc' | undefined;
+  /** Mark harmful steps in red on the button (default true); off where that would give a task away. */
+  warn?: boolean;
 }
 
 export interface TimelineView<S> {
@@ -120,7 +136,7 @@ export function createTimeline<S>(o: TimelineOptions<S>): TimelineView<S> {
       const bubble = h('p', { class: 'tl-bubble', 'data-testid': `timeline-bubble-${who}`, 'aria-live': 'polite', hidden: true });
       const holding = h('div', { class: 'tl-holding', 'data-testid': `timeline-holding-${who}` });
       const cards = actor.cards.map((c) =>
-        h('li', { class: 'tl-card' }, h('span', { class: 'tl-card-label' }, c.label), c.python ? h('code', { class: 'tl-py' }, c.python) : null),
+        h('li', { class: 'tl-card' }, h('span', { class: 'tl-card-label' }, c.label), c.python ? h('code', { class: 'tl-py' }, ...pyBreaks(c.python)) : null),
       );
       const col = h(
         'section',
@@ -153,9 +169,12 @@ export function createTimeline<S>(o: TimelineOptions<S>): TimelineView<S> {
       const card = run.scenario.actors[who]!.cards[run.at[who]!];
       const preview = !done && !waiting ? card?.preview?.(run.state, who) : undefined;
       const name = run.scenario.actors[who]!.name;
-      const label = done ? 'Fertig' : waiting ? 'Wartet' : card!.label;
+      const label = done ? 'fertig ✓' : waiting ? 'Wartet' : card!.label;
+      // Who is through shows only a small "fertig ✓" where his button was.
+      c.button.classList.toggle('done', done);
       c.button.replaceChildren(h('span', { class: 'tl-go-label' }, label));
-      if (preview) c.button.append(h('span', { class: `tl-go-preview${preview.warn ? ' warn' : ''}`, 'data-testid': `timeline-preview-${who}` }, preview.text));
+      const warn = preview?.warn && o.warn !== false;
+      if (preview) c.button.append(h('span', { class: `tl-go-preview${warn ? ' warn' : ''}`, 'data-testid': `timeline-preview-${who}` }, preview.text));
       c.button.setAttribute('aria-label', `${name}: ${label}${preview ? ` (${preview.text})` : ''}`);
       c.button.classList.toggle('pointed', pointed === who && !c.button.disabled);
       c.button.toggleAttribute('data-pointed', pointed === who && !c.button.disabled);
@@ -196,11 +215,24 @@ export function createTimeline<S>(o: TimelineOptions<S>): TimelineView<S> {
     const next = go(run, who);
     if (next === run) return;
     for (const c of columns) c.bubble.hidden = true;
+    const before = run;
     run = next;
     changed();
+    gesture(who, o.act?.(before, run));
     const b = columns[who]?.button;
     const free = (x: HTMLButtonElement) => !x.disabled && !x.classList.contains('waiting');
     if (b && !free(b)) (columns.find((c) => free(c.button))?.button ?? reset).focus({ preventScroll: true });
+  }
+
+  /** The figure of who just stepped looks up at the book, writes or scribbles for a moment. */
+  function gesture(who: number, act: string | undefined) {
+    columns.forEach((c, w) => {
+      if (w !== who || !act) delete c.col.dataset.act;
+    });
+    const c = columns[who];
+    if (!c || !act) return;
+    void c.col.offsetWidth;
+    c.col.dataset.act = act;
   }
 
   /** The player taps a person who has to wait: he shakes his head and says why. */

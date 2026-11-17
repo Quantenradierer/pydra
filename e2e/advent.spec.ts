@@ -57,6 +57,9 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   await expect(page.getByTestId('stats-advent')).toHaveText('Heute offen: Türchen 2');
   await openCalendar(page, '2026-12-02');
   await expect(page.getByTestId('advent-today')).toHaveText('Heute ist der 2. Dezember: Türchen 2 ist offen.');
+  await openCalendar(page, '2026-12-08');
+  await expect(page.getByTestId('advent-today')).toHaveText('Heute ist der 8. Dezember: Türchen 8 ist offen – Die Sanduhr der Audienz.');
+  await openCalendar(page, '2026-12-02');
   // The doors hang on a fir: 24 alone on top under the star, 1 … 7 on the bottom row; today's door glows.
   const y = async (day: number) => (await door(page, day).boundingBox())!.y;
   expect(await y(24)).toBeLessThan(await y(23));
@@ -231,6 +234,7 @@ test('C2: replaying the autumn on the Zeitleiste (110, 80, 130 with the scholar)
   await turns(page, 1);
   await expect(book(page)).toHaveText('110');
   await expect(page.getByTestId('ledger-seal')).toHaveText('Stimmt');
+  await expect(page.getByTestId('ledger-kaemmerer')).toHaveClass(/pleased/);
   await expect(page.getByTestId('ledger-after')).toContainText('So sollte es sein.');
   await expect(page.getByTestId('advent-next')).toBeHidden();
   await page.getByTestId('ledger-next-task').click();
@@ -242,9 +246,9 @@ test('C2: replaying the autumn on the Zeitleiste (110, 80, 130 with the scholar)
   await page.getByTestId('timeline-reset').click();
   await expect(page.getByTestId('timeline')).toHaveAttribute('data-steps', '0');
   await turns(page, 0, 1, 0, 1, 0);
-  // Before Berthold writes, his button says what it will do to the book, in red.
+  // Before Berthold writes, his button says what it will do to the book; not in red yet, that would give the task away.
   await expect(page.getByTestId('timeline-preview-1')).toHaveText('Buch 130 → 80');
-  await expect(page.getByTestId('timeline-preview-1')).toHaveClass(/warn/);
+  await expect(page.getByTestId('timeline-preview-1')).not.toHaveClass(/warn/);
   await turns(page, 1);
   await expect(book(page)).toHaveText('80');
   await expect(page.getByTestId('ledger-old')).toHaveText('130');
@@ -322,8 +326,13 @@ test('C2: the Kämmerer’s rules: quick reckoning and checking break, taking th
   await expect(page.getByTestId('timeline-actor-0').locator('.tl-card')).toHaveCount(4);
   await turns(page, 0, 0, 0);
   await expect(page.getByTestId('timeline-log')).toContainText('Arnold sieht nach: Es steht noch 100 im Buch, alles stimmt.');
-  await turns(page, 1, 1, 1, 1, 0);
+  await turns(page, 1, 1, 1, 1);
+  // From here on the button warns in red before an entry is written over.
+  await expect(page.getByTestId('timeline-preview-0')).toHaveText('Buch 80 → 130');
+  await expect(page.getByTestId('timeline-preview-0')).toHaveClass(/warn/);
+  await turns(page, 0);
   await expect(book(page)).toHaveText('130');
+  await expect(page.getByTestId('ledger-kaemmerer')).toHaveClass(/grumpy/);
   await expect(page.getByTestId('ledger-after')).toContainText('zwischen Nachsehen und Eintragen passt ein anderer hinein');
 
   // The book goes along: the other waits on the bench; the scholar finds no way to 80 or 130.

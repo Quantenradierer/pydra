@@ -39,7 +39,11 @@ function todayLine(app: App): string {
     const n = daysUntilStart(today);
     return n === 1 ? 'Morgen geht das erste Türchen auf.' : `Noch ${n} Tage, dann geht das erste Türchen auf. Ab dem 1. Dezember jeden Tag eins.`;
   }
-  if (today.month === 12 && today.day <= 24) return `Heute ist der ${today.day}. Dezember: Türchen ${today.day} ist offen.`;
+  if (today.month === 12 && today.day <= 24) {
+    // A built door is named; one still being built only counted.
+    const title = app.services.advent.days()[today.day - 1]?.door?.title;
+    return `Heute ist der ${today.day}. Dezember: Türchen ${today.day} ist offen${title ? ` – ${title}` : ''}.`;
+  }
   return 'Alle 24 Türchen sind offen.';
 }
 

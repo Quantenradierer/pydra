@@ -24,7 +24,9 @@ has at most two children, each one row lower and at most one door to the side; t
 is open. Doors: wood (locked; dashed when open by date but not built), cream (open), lit gold with ✓ (played, like a
 candle), today's door with a glowing ring (it pulses; with reduced motion it stays still). The doors are buttons laid over the
 drawing in percent, list items in day order; the title of a playable door is in its label and tooltip (no titles on
-the tree, the doors are too small on a phone: 44 px on a Pixel 7). A unit test checks the tree's shape.
+the tree, the doors are too small on a phone: 44 px on a Pixel 7). The status line above the tree names today's door
+when it is built ("Heute ist der 8. Dezember: Türchen 8 ist offen – Die Sanduhr der Audienz."). A unit test checks the
+tree's shape.
 
 ## Dates
 
@@ -71,8 +73,8 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 - Before a guess (tap on the pile or a typed number) a mark stands at the number; the button reads "750 raten". Over the
   gold on each side stands how many numbers that side keeps (the bigger one bold), but not in the first round of step
   2, so the halving is the player's to find: it shows from help level 1 on, after a lost round, and in the million
-  round from the start. Each answer gets a reaction: near the middle (at most 3/5 left) the dragon dodges slyly (lid,
-  brow, smirk, tail swish, head tilt) and Hans hops; lopsided, he lashes his tail and licks his lips and Hans flinches;
+  round from the start. Each answer gets a reaction: near the middle (at most 3/5 left) the dragon dodges slyly (a wink,
+  raised brow, smirk, tail swish, head tilt; his head is drawn 1.5 times as big so the face reads on a phone) and Hans hops; lopsided, he lashes his tail and licks his lips and Hans flinches;
   on grey he shakes his head. Hans edges away from the dragon as the halving progresses (log of what is ruled out).
   After a guess the given-up side
   turns grey in the old view with the dragon's word ("mehr ▶" / "◀ weniger") at the guess, and after 0.75 s the pile
@@ -93,10 +95,13 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   `stuck`, or `cut` after `maxSteps`, e.g. a livelock), `pathTo` (the turns to a goal, for the scholar's help). A card
   may have a `preview` (a few characters of what it will do now, `warn` when it does harm).
 - Screen: `web/src/advent/timeline-view.ts`, `createTimeline({ scenario, center, holding, look, onChange, blocked,
-  onBlocked })`: the shared thing in the middle (drawn by the door, redrawn only when the run changed; it sticks to the
+  onBlocked, act, warn })`: the shared thing in the middle (drawn by the door, redrawn only when the run changed; it sticks to the
   top of the screen while the player scrolls), one column per person (figure, what he holds, his button, the cards
-  with the next one marked and the Python under each, shrinking with the column so three people fit on a phone). The
-  button names the next card and its preview ("Eintragen · Buch 130 → 80", red with `warn`). A waiting person sits on
+  with the next one marked and the Python under each; with three people on a phone only the next card shows its Python,
+  done cards just their label with ✓). The button names the next card and its preview ("Eintragen · Buch 130 → 80",
+  red with `warn` unless the door passes `warn: false`); who is through shows a small "fertig ✓" instead. `act(before,
+  after)` gives the figure of who just stepped a gesture: `read` (he looks up at the book), `write` (a quill),
+  `calc` (he scribbles on his wax tablet). A waiting person sits on
   a bench with an hourglass; his dashed "Wartet" button still answers: he shakes and says why in a bubble (`blocked`),
   and the door hears it (`onBlocked`). `slot` sits between the people and the timeline for the door's messages and
   buttons; below, the timeline as a list (newest line marked) or "Als Programm", and "Von vorn". `point(who)` marks a
@@ -114,7 +119,9 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   `web/src/advent/doors/c2-ledger.ts`. Numbers fly from the book to a tablet when someone reads and back when he
   writes (red when he writes over an entry he never saw); such an overwritten number stays struck through beside the
   new one. A finished run of Arnold and Berthold gets the Kämmerer's seal: "Stimmt", "Es fehlen 30 Taler" or "20 Taler
-  zu viel". Results, "Nächste Aufgabe", the 20 orders (each plays turn by turn) and "Andere Regel wählen" sit right
+  zu viel", with the Kämmerer beside it, pleased (he nods) or grumpy (he shakes his head). The scribes look up at the
+  book when they read and write with a quill when they reckon or enter. In step 1 the preview never turns red (that
+  would give task 2 away); from step 3 on a step that writes over an entry is red. Results, "Nächste Aufgabe", the 20 orders (each plays turn by turn) and "Andere Regel wählen" sit right
   under the people. With reduced motion nothing flies and orders play at once.
 - Steps: (1) Nachspielen: tasks 110, 80, 130, then all 20 orders grouped by result (tap one to replay it); (2) "Wer war
   es?" (a choice; wrong suspects get a scene); (3) Eine Regel finden: pick a rule, try to get the book wrong; a broken
@@ -142,7 +149,8 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   `setFigures` (robbers with a sack and a count, a hut), `walk(walkers, ms)` (messengers, escorts, thieves carrying a
   chest, an opened chest, a key, a basket or a letter; they can be stopped at a place for a while, vanish on arrival;
   `ms` 0 for reduced motion), `markPlace`/`markRoad` (`alert` ring, `good` gold glow, `from`/`to`), `tag` (T6's
-  tablets), `bubble(id, { text, mood, dx, dy })` (a speech bubble at a place, red `bad` / green `good` / plain, kept
+  tablets), `bubble(id, { text, mood, dx, dy })` (a speech bubble at a place, red `bad` / green `good` / plain
+  parchment in both themes, kept
   inside the view; a walker's `pause.say` pops one the moment he is stopped, and `onStop` lets the door count it right
   then), `focus(ids)` (zoom to a few places; names that would be cut off at the edge and places outside are hidden),
   `overlay` (S5's threads). A robber's badge that changed bumps once. Place names are 12 px on the drawing (about
@@ -214,7 +222,8 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   120: 18, 10:18, 10:14, 40) and that on the slider the goal holds exactly for 15 to 40.
 - Screen: `web/src/advent/audience-view.ts` (the throne hall: sky and sun from 8 to 6, the clock, the queen with the
   hourglass (a longer one is drawn bigger), the line along the bottom with a bar of minutes over each, the widow and
-  the boy named under their feet, the left door "heim" and the right door "fertig" with counts that bump, the bell),
+  the boy named under their feet, the left door "heim" and the right door "fertig" with counts that bump (the words beside the counts, clear of the
+  line's bars and bubbles; the hourglass's minutes beside the glass), the bell),
   door data `web/src/advent/doors/c7-audience.ts`. Under the wall a band fills as the sun goes: gold where someone
   spoke, red where people stepped forward, bowed and stepped back, a mark at 9, so where the day went is visible
   while it runs. People speak in bubbles when something happens to them: what they want when they step forward

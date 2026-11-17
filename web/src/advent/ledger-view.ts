@@ -62,11 +62,38 @@ function bookCenter(r: Run<Ledger>, judge: boolean): Node {
       h('span', { class: 'sr-only' }, 'Im Kassenbuch: '),
       lost ? h('s', { class: 'ledger-old', 'data-testid': 'ledger-old', title: 'überschrieben' }, num(before!.buch)) : null,
       h('strong', { 'data-testid': 'ledger-value' }, num(s.buch)),
-      ' Taler',
+      h('span', { class: 'ledger-unit' }, ' Taler'),
     ),
     seal ? null : h('p', { class: 'ledger-where', 'data-testid': 'ledger-where' }, where),
-    seal,
+    seal ? h('div', { class: 'ledger-judge' }, kaemmerer(diff === 0), seal) : null,
   );
+}
+
+/** The Kämmerer beside his seal: pleased when the book is right, grumpy when it is not. */
+function kaemmerer(pleased: boolean): Node {
+  const face = pleased
+    ? '<path class="ledger-k-mouth" d="M16 21 Q20 25 24 21"/><path class="ledger-k-brow" d="M14 13.5 L18 13 M22 13 L26 13.5"/>'
+    : '<path class="ledger-k-mouth" d="M16 23 Q20 19.5 24 23"/><path class="ledger-k-brow" d="M14 12 L18.5 14 M21.5 14 L26 12"/>';
+  return svg(`<svg class="ledger-k ${pleased ? 'pleased' : 'grumpy'}" data-testid="ledger-kaemmerer" viewBox="0 0 40 40" aria-hidden="true">
+  <path class="ledger-k-robe" d="M6 40 Q8 28 20 27 Q32 28 34 40Z"/>
+  <path class="tl-chain" d="M13 30 Q20 37 27 30"/><circle class="tl-chain-coin" cx="20" cy="34.5" r="2"/>
+  <g class="ledger-k-head">
+    <circle class="tl-skin" cx="20" cy="17" r="9"/>
+    <circle class="ledger-k-eye" cx="16.5" cy="16.5" r="1.2"/><circle class="ledger-k-eye" cx="23.5" cy="16.5" r="1.2"/>
+    ${face}
+    <path class="tl-hat" d="M10 10 Q20 2 30 10 L29 8 Q20 -1 11 8Z"/>
+  </g>
+</svg>`);
+}
+
+/** What a scribe or Ratsherr just did, for his figure: looks up at the book, writes into it, or scribbles on his tablet. */
+function act(b: Run<Ledger>, a: Run<Ledger>): 'read' | 'write' | 'calc' | undefined {
+  const who = a.events.at(-1)?.who;
+  if (who === undefined) return undefined;
+  if (a.state.buch !== b.state.buch) return 'write';
+  if (a.state.reads.length > b.state.reads.length || (a.state.changing.includes(who) && !b.state.changing.includes(who))) return 'read';
+  if (a.state.tafel[who] !== b.state.tafel[who]) return 'calc';
+  return undefined;
 }
 
 /** Why somebody has to wait, said in a bubble when the player taps him anyway. */
@@ -108,7 +135,8 @@ function animateTurn(root: HTMLElement, prev: Run<Ledger>, r: Run<Ledger>) {
   const value = root.querySelector('[data-testid="ledger-value"]');
   const holding = root.querySelector(`[data-testid="timeline-holding-${e.who}"] strong`) ?? root.querySelector(`[data-testid="timeline-holding-${e.who}"]`);
   const land = (el: Element | null, delay: number) => {
-    el?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 320, delay, easing: 'ease-out' });
+    // Grows up from its baseline and not too far, so a three-digit number does not run into "Taler" beside it.
+    el?.animate([{ transform: 'scale(1)' }, { transform: 'translateY(-3px) scale(1.18)' }, { transform: 'scale(1)' }], { duration: 320, delay, easing: 'ease-out' });
   };
   if (a.buch !== b.buch) {
     fly(num(a.buch), holding, value, overwrites(b, e.who));
@@ -142,12 +170,18 @@ const SCRIBES: PersonLook[] = [
 ];
 const COUNCIL_LOOKS: PersonLook[] = [SCRIBES[1]!, { robe: '#a33b3b', hat: 'tall', chain: true }, { robe: '#7a4fa0', hat: 'tall', chain: true }];
 
+interface LedgerOptions {
+  councillors?: readonly number[];
+  onBlocked?: (r: Run<Ledger>, who: number) => void;
+  /** Red buttons for steps that write over an entry (not in Schritt 1, where that would give Aufgabe 2 away). */
+  warn?: boolean;
+}
+
 function ledgerTimeline(
   ctx: PlayContext,
   scenario: Scenario<Ledger>,
   onChange: (r: Run<Ledger>) => void,
-  councillors: readonly number[] = [],
-  onBlocked?: (r: Run<Ledger>, who: number) => void,
+  { councillors = [], onBlocked, warn = true }: LedgerOptions = {},
 ): TimelineView<Ledger> {
   let prev: Run<Ledger> | undefined;
   const tl: TimelineView<Ledger> = createTimeline({
@@ -157,6 +191,8 @@ function ledgerTimeline(
     holding: (r, who) => tablet(r, who, councillors),
     look: (who) => (councillors.length ? COUNCIL_LOOKS : SCRIBES)[who]!,
     blocked,
+    warn,
+    ...(ctx.reducedMotion ? {} : { act }),
     onChange: (r) => {
       if (!ctx.reducedMotion && prev && r.scenario === prev.scenario && r.events.length === prev.events.length + 1) animateTurn(tl.root, prev, r);
       prev = r;
@@ -327,26 +363,31 @@ export function replayGame(ctx: PlayContext): PlayWidget {
   const after = sceneBox('ledger-after');
   const note = helpNote();
   const nextTask = h('button', { type: 'button', class: 'primary', 'data-testid': 'ledger-next-task', hidden: true }, 'Nächste Aufgabe');
-  const tl = ledgerTimeline(ctx, scenario, (r) => {
-    if (phase === 'overview') return;
-    if (r.events.length === 0) {
-      phase = 'task';
-      after.show();
-    } else if (isFinished(r) && phase === 'task') {
-      const t = TASKS[task]!;
-      if (r.state.buch === t.goal) {
-        phase = 'solved';
-        tl.freeze(true);
-        after.show(t.won);
-        nextTask.hidden = false;
-        nextTask.textContent = task < TASKS.length - 1 ? 'Nächste Aufgabe' : 'Alle Reihenfolgen ansehen';
-        nextTask.focus({ preventScroll: true });
-      } else {
-        after.show(`Das Buch zeigt ${num(r.state.buch)}, nicht ${num(t.goal)}. Tippe auf „Von vorn“ und versuch es noch einmal.`);
+  const tl = ledgerTimeline(
+    ctx,
+    scenario,
+    (r) => {
+      if (phase === 'overview') return;
+      if (r.events.length === 0) {
+        phase = 'task';
+        after.show();
+      } else if (isFinished(r) && phase === 'task') {
+        const t = TASKS[task]!;
+        if (r.state.buch === t.goal) {
+          phase = 'solved';
+          tl.freeze(true);
+          after.show(t.won);
+          nextTask.hidden = false;
+          nextTask.textContent = task < TASKS.length - 1 ? 'Nächste Aufgabe' : 'Alle Reihenfolgen ansehen';
+          nextTask.focus({ preventScroll: true });
+        } else {
+          after.show(`Das Buch zeigt ${num(r.state.buch)}, nicht ${num(t.goal)}. Tippe auf „Von vorn“ und versuch es noch einmal.`);
+        }
       }
-    }
-    help.update();
-  });
+      help.update();
+    },
+    { warn: false },
+  );
   const help = scholar(tl, note);
   const aim = () => help.aim((r) => isFinished(r) && r.state.buch === TASKS[task]!.goal);
   const showTask = () => {
@@ -578,23 +619,25 @@ export function councilGame(ctx: PlayContext): PlayWidget {
       }
       help.update();
     },
-    [...COUNCILLORS],
-    (r, who) => {
-      // The second Ratsherr finds the lectern empty and sits down: the queue. Let him sit a moment, then the council.
-      if (phase !== 'queue' || !queue(r) || !(COUNCILLORS as readonly number[]).includes(who)) return;
-      phase = 'choose';
-      tl.freeze(true);
-      help.aim(undefined, 'Wähle zuerst eine Regel.');
-      const [waiting] = names(r, [who]);
-      const [holder] = names(r, [r.state.holder!]);
-      const convene = () => {
-        queueScene.show(`${waiting} muss auf die Bank, bis ${holder} das Buch zurückbringt. Vor der Kammer bildet sich eine Schlange, und die Ratssitzung beginnt eine Stunde zu spät.`);
-        taskLine.replaceChildren('Der Rat bittet dich um eine bessere Regel. Was schlägst du vor?');
-        choices.el.hidden = false;
-        taskLine.scrollIntoView({ block: 'start', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
-      };
-      if (ctx.reducedMotion) convene();
-      else setTimeout(convene, 1600);
+    {
+      councillors: [...COUNCILLORS],
+      onBlocked: (r, who) => {
+        // The second Ratsherr finds the lectern empty and sits down: the queue. Let him sit a moment, then the council.
+        if (phase !== 'queue' || !queue(r) || !(COUNCILLORS as readonly number[]).includes(who)) return;
+        phase = 'choose';
+        tl.freeze(true);
+        help.aim(undefined, 'Wähle zuerst eine Regel.');
+        const [waiting] = names(r, [who]);
+        const [holder] = names(r, [r.state.holder!]);
+        const convene = () => {
+          queueScene.show(`${waiting} muss auf die Bank, bis ${holder} das Buch zurückbringt. Vor der Kammer bildet sich eine Schlange, und die Ratssitzung beginnt eine Stunde zu spät.`);
+          taskLine.replaceChildren('Der Rat bittet dich um eine bessere Regel. Was schlägst du vor?');
+          choices.el.hidden = false;
+          taskLine.scrollIntoView({ block: 'start', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
+        };
+        if (ctx.reducedMotion) convene();
+        else setTimeout(convene, 1600);
+      },
     },
   );
   const help = scholar(tl, note);

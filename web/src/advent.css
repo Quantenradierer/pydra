@@ -543,6 +543,19 @@
   display: none;
 }
 
+/* Sly: he winks (the eye shut to a curve) under a raised brow, with a crooked smile. */
+.dragon-wink {
+  fill: none;
+  stroke: #3a0f08;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  display: none;
+}
+
+.dragon-scene[data-mood='sly'] .dragon-eye {
+  display: none;
+}
+
 .dragon-brow {
   fill: none;
   stroke: #3a0f08;
@@ -557,7 +570,7 @@
 .dragon-scene[data-mood='grin'] .dragon-mouth-grin,
 .dragon-scene[data-mood='grumpy'] .dragon-mouth-grumpy,
 .dragon-scene[data-mood='sly'] .dragon-mouth-sly,
-.dragon-scene[data-mood='sly'] .dragon-lid,
+.dragon-scene[data-mood='sly'] .dragon-wink,
 .dragon-scene[data-mood='sly'] .dragon-brow,
 .dragon-scene[data-mood='grumpy'] .dragon-lid {
   display: inline;
@@ -1074,6 +1087,36 @@
   .tl-people[data-count='3'] .tl-go-preview {
     font-size: 0.72rem;
   }
+  /* Too narrow for Python on every card: only the card that comes next shows its line, big enough to read. */
+  .tl-people[data-count='3'] .tl-card:not(.current) .tl-py {
+    display: none;
+  }
+  .tl-people[data-count='3'] .tl-card.current .tl-py {
+    font-size: 0.66rem;
+    overflow-wrap: normal;
+  }
+}
+
+/* On a phone the bar with the book has room for the Kämmerer and his seal only with a smaller lectern and seal. */
+@media (max-width: 34rem) {
+  .ledger-desk:has(.ledger-judge) {
+    column-gap: 0.4rem;
+  }
+  .ledger-desk:has(.ledger-judge) .ledger-lectern {
+    width: 2.6rem;
+  }
+  .ledger-desk:has(.ledger-judge) .ledger-old {
+    font-size: 1.1rem;
+    margin-right: 0.25rem;
+  }
+  .ledger-k {
+    width: 1.9rem;
+  }
+  .ledger-seal {
+    min-width: 6rem;
+    font-size: 0.75rem;
+    padding: 0.15rem 0.35rem;
+  }
 }
 
 .tl-slot {
@@ -1232,6 +1275,107 @@
   transition: transform 0.3s ease;
 }
 
+.tl-eyes {
+  fill: #3b2a20;
+}
+
+.tl-head,
+.tl-eyes {
+  transform-box: view-box;
+}
+
+/* Who just stepped: he looks up at the book, or writes with his quill (in the book or on his tablet). */
+.tl-actor[data-act='read'] .tl-head {
+  animation: tl-look 1s ease-in-out;
+  transform-origin: 30px 20px;
+}
+
+.tl-actor[data-act='read'] .tl-eyes {
+  animation: tl-eyes-up 1s ease-in-out;
+}
+
+@keyframes tl-look {
+  25%,
+  75% {
+    transform: rotate(-12deg) translateY(-1px);
+  }
+}
+
+@keyframes tl-eyes-up {
+  20%,
+  80% {
+    transform: translate(-0.6px, -1.6px);
+  }
+}
+
+.tl-quill {
+  opacity: 0;
+}
+
+.tl-wax {
+  fill: #c9a86a;
+  stroke: var(--advent-wood-dark);
+  stroke-width: 1;
+}
+
+.tl-feather {
+  fill: #f6f1e4;
+  stroke: #8a7a5a;
+  stroke-width: 0.8;
+}
+
+.tl-actor[data-act='write'] .tl-quill,
+.tl-actor[data-act='calc'] .tl-quill {
+  animation: tl-quill-show 1.1s ease-in-out;
+}
+
+.tl-actor[data-act='write'] .tl-feather,
+.tl-actor[data-act='calc'] .tl-feather {
+  animation: tl-scribble 1.1s linear;
+}
+
+.tl-actor[data-act='write'] .tl-head,
+.tl-actor[data-act='calc'] .tl-head {
+  animation: tl-bow 1.1s ease-in-out;
+  transform-origin: 30px 20px;
+}
+
+/* Writing into the book: no tablet, the quill alone. */
+.tl-actor[data-act='write'] .tl-wax {
+  display: none;
+}
+
+@keyframes tl-quill-show {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  85% {
+    opacity: 1;
+  }
+}
+
+@keyframes tl-scribble {
+  15%,
+  45%,
+  75% {
+    transform: translate(-3px, 1px);
+  }
+  30%,
+  60%,
+  90% {
+    transform: translate(1px, -1px);
+  }
+}
+
+@keyframes tl-bow {
+  20%,
+  80% {
+    transform: rotate(8deg) translateY(1px);
+  }
+}
+
 .tl-bench {
   fill: var(--advent-wood);
   stroke: var(--advent-wood);
@@ -1339,6 +1483,19 @@
 .tl-go-preview.warn {
   color: var(--red);
   font-weight: 700;
+}
+
+.tl-go.done {
+  min-height: 0;
+  padding: 0.1rem;
+  border: none;
+  background: none;
+}
+
+.tl-go.done .tl-go-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--advent-finished);
 }
 
 .tl-go:disabled,
@@ -1527,6 +1684,10 @@
   font-size: 1.9rem;
 }
 
+.ledger-unit {
+  margin-left: 0.2rem;
+}
+
 .ledger-old {
   margin-right: 0.4rem;
   color: var(--red);
@@ -1553,10 +1714,84 @@
   line-height: 1.25;
 }
 
-/* The Kämmerer's seal on a finished book: right, or how much is missing. */
-.ledger-seal {
+/* The Kämmerer beside his seal on a finished book: pleased when it is right, grumpy when not. */
+.ledger-judge {
   grid-row: 1 / span 2;
   grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.ledger-k {
+  flex: none;
+  width: 2.3rem;
+  height: auto;
+  animation: ledger-k-in 0.4s ease-out both;
+  animation-delay: 0.3s;
+}
+
+.ledger-k-robe {
+  fill: #6b3b8a;
+  stroke: rgb(0 0 0 / 0.35);
+  stroke-width: 1;
+}
+
+.ledger-k-eye {
+  fill: #3b2a20;
+}
+
+.ledger-k-mouth,
+.ledger-k-brow {
+  fill: none;
+  stroke: #3b2a20;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.ledger-k-head {
+  transform-box: view-box;
+  transform-origin: 20px 26px;
+}
+
+.ledger-k.pleased .ledger-k-head {
+  animation: ledger-k-nod 0.8s ease-in-out 0.9s;
+}
+
+.ledger-k.grumpy .ledger-k-head {
+  animation: ledger-k-shake 0.8s ease-in-out 0.9s;
+}
+
+@keyframes ledger-k-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes ledger-k-nod {
+  30%,
+  70% {
+    transform: rotate(0) translateY(2px);
+  }
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes ledger-k-shake {
+  20%,
+  60% {
+    transform: rotate(-10deg);
+  }
+  40%,
+  80% {
+    transform: rotate(10deg);
+  }
+}
+
+/* The Kämmerer's seal on a finished book: right, or how much is missing. */
+.ledger-seal {
   margin: 0;
   padding: 0.2rem 0.5rem;
   border: 3px double currentColor;
@@ -1717,6 +1952,12 @@
     transition: none;
   }
   .tl-actor[data-state='waiting'] .tl-hourglass,
+  .tl-actor[data-act] .tl-head,
+  .tl-actor[data-act] .tl-eyes,
+  .tl-actor[data-act] .tl-quill,
+  .tl-actor[data-act] .tl-feather,
+  .ledger-k,
+  .ledger-k-head,
   .tl-actor.knock .tl-body,
   .tl-bubble,
   .tl-log .new,
@@ -2122,9 +2363,10 @@
   animation: rm-pulse 1.6s ease-in-out infinite;
 }
 
+/* A plain bubble is part of the picture: light parchment with dark ink in both themes. */
 .rm-bubble path {
-  fill: var(--surface, #fff);
-  stroke: var(--rm-wall-line);
+  fill: #fdf6e3;
+  stroke: #8a6a3a;
   stroke-width: 0.9;
   stroke-linejoin: round;
 }
@@ -2133,7 +2375,7 @@
   font-size: 10px;
   font-weight: 700;
   text-anchor: middle;
-  fill: var(--fg, #1d1a16);
+  fill: #3b2a20;
 }
 
 .rm-bubble-bad path {

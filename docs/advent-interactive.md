@@ -27,6 +27,7 @@ Mehrere Türchen teilen sich Bausteine. Es lohnt sich, die zuerst zu bauen:
 | **Zeitleiste mit Personen**, die man Schritt für Schritt weiterschaltet | C1, C2 |
 | **Warteschlange / Lager mit Uhr** (Leute kommen, warten, gehen) | C7, N5, N7 |
 | **Zähler „Vergleiche / Versuche / Gänge“**, groß und sichtbar | T4, T5, C8, O3 |
+| **Fadenbrett** (Bildnisse oder Wappen auf Kork, Fäden zwischen ihnen, fliegende Umschläge, Sprechblasen) | S13, T13 |
 
 ---
 

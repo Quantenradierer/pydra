@@ -161,8 +161,13 @@ export function createThreadBoard(o: ThreadBoardOptions): ThreadBoard {
     const p = at.get(id);
     if (!b || !p) return;
     const w = Math.max(20, b.text.length * 5.7 + 12);
-    // Over the pin if there is room, else under it.
-    const above = p.y - PH / 2 - 22 >= 0;
+    // Over the pin if there is room and it hides no other pin's face or name; else under it, if that hides less.
+    const left0 = Math.min(W - 2 - w, Math.max(2, p.x - w / 2));
+    const covers = (top: number) =>
+      [...at].filter(([other, q]) => other !== id && left0 < q.x + PW / 2 && left0 + w > q.x - PW / 2 && top < q.y + PH / 2 + 14 && top + 20 > q.y - PH / 2).length;
+    const roomAbove = p.y - PH / 2 - 22 >= 0;
+    const roomBelow = p.y + PH / 2 + 32 <= H;
+    const above = roomAbove && (!roomBelow || covers(p.y - PH / 2 - 17) <= covers(p.y + PH / 2 + 12));
     const tipY = above ? p.y - PH / 2 + 2 : p.y + PH / 2 + 12;
     const left = Math.min(W - 2 - w, Math.max(2, p.x - w / 2));
     const sx = left + w / 2 - p.x;

@@ -698,7 +698,7 @@ async function openS13(page: Page) {
   await openCalendar(page, '2026-12-02');
   await door(page, S13_DAY).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Das Postbuch');
-  await expect(page.getByTestId('advent-door')).toContainText('das Postbuch');
+  await expect(page.getByTestId('advent-door')).toContainText('Postbuch');
   await page.getByTestId('advent-next').click();
 }
 const pin = (page: Page, who: string) => page.locator(`[data-pin="${who}"]`);
@@ -710,6 +710,7 @@ test('S13: day 1 comes in with envelopes; breaking Albrecht’s seal finds a rec
   await expect(page.locator('.tb-pin')).toHaveCount(10);
   await expect(page.locator('.tb-envelope').first()).toBeVisible();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Tag 1: Albrecht hat zwei Briefe bekommen.');
+  await expect(page.getByTestId('s13-wish')).toHaveText('Albrecht bekommt die meisten Briefe. Brechen wir sein Siegel?');
   await expect(pin(page, 'albrecht')).toHaveAttribute('data-badge', '2');
   await expect(page.locator('.tb-thread')).toHaveCount(4);
   await expect(page.getByTestId('s13-entries')).toContainText('Irmgard→Hartwig');
@@ -717,7 +718,8 @@ test('S13: day 1 comes in with envelopes; breaking Albrecht’s seal finds a rec
   await expect(page.getByTestId('s13-recipe')).toContainText('Apfelkuchen');
   await expect(page.locator('[data-bubble="albrecht"]')).toHaveText('Mein Siegel!');
   await expect(page.getByTestId('advent-next')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId('s13-scene')).toContainText('Jetzt wissen sie, dass wir suchen');
+  await expect(page.getByTestId('s13-wish')).toHaveText('Jetzt sind sie gewarnt, und keiner von ihnen schreibt mehr.');
+  await expect(page.getByTestId('s13-scene')).toContainText('Diesmal bleibt jedes Siegel heil');
   // No plotter wrote after day 1.
   for (const who of ['hartwig', 'albrecht', 'bertram', 'konrad', 'gerold', 'ulrich']) await expect(page.locator(`.tb-thread[data-from="${who}"]`)).toHaveCount(0);
   await page.getByTestId('advent-next').click();
@@ -729,12 +731,17 @@ test('S13: the week in the Postbuch, wrong heads, threads coloured red, help, th
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openS13(page);
   await page.getByTestId('s13-look').click();
-  await expect(page.getByTestId('s13-scene')).toContainText('Kein Siegel wird gebrochen');
+  await expect(page.getByTestId('s13-wish')).toContainText('Kein Siegel brechen');
   await page.getByTestId('advent-next').click();
 
+  // A day at a time first; "Bis Tag 8" comes after two days.
+  await expect(page.getByTestId('s13-slot')).toHaveAttribute('data-state', 'empty');
+  await expect(page.getByTestId('s13-all-days')).toBeHidden();
   await page.getByTestId('s13-next-day').click();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Tag 1 von 8');
   await expect(page.getByTestId('s13-day-2')).toBeDisabled();
+  await page.getByTestId('s13-next-day').click();
+  await expect(page.getByTestId('s13-dayline')).toHaveText('Tag 2 von 8');
   await page.getByTestId('s13-all-days').click();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Die Woche ist um: 8 Tage im Postbuch.');
   await expect(page.locator('.tb-thread')).toHaveCount(31);
@@ -745,14 +752,14 @@ test('S13: the week in the Postbuch, wrong heads, threads coloured red, help, th
   await pin(page, 'ruprecht').click();
   await expect(page.getByTestId('s13-who')).toHaveText('Weinhändler Ruprecht: schreibt 11, bekommt 0');
   await page.getByTestId('s13-accuse').click();
-  await expect(page.getByTestId('s13-scene')).toContainText('Viele Briefe heißt nur: viel Arbeit.');
   await expect(page.locator('[data-bubble="ruprecht"]')).toHaveText('Ich verkaufe Wein!');
+  await expect(page.getByTestId('s13-wish')).toContainText('Viele Briefe heißt nur: viel Arbeit.');
   await pin(page, 'gerold').click();
   await page.getByTestId('s13-accuse').click();
-  await expect(page.getByTestId('s13-scene')).toContainText('schreibt danach genau einem. Wem?');
+  await expect(page.getByTestId('s13-wish')).toContainText('schreibt danach genau einem. Wem?');
   await pin(page, 'adelheid').click();
   await page.getByTestId('s13-accuse').click();
-  await expect(page.getByTestId('s13-scene')).toContainText('hängen mit keinem der anderen zusammen');
+  await expect(page.getByTestId('s13-wish')).toContainText('hängen mit keinem der anderen zusammen');
   await expect(page.getByTestId('advent-next')).toBeHidden();
 
   // Paging to day 3: its threads are bold; a line in the book colours its thread red.
@@ -775,7 +782,8 @@ test('S13: the week in the Postbuch, wrong heads, threads coloured red, help, th
 
   await pin(page, 'hartwig').click();
   await page.getByTestId('s13-accuse').click();
-  await expect(page.getByTestId('s13-scene')).toContainText('Mein eigener Kämmerer.');
+  await expect(page.getByTestId('s13-wish')).toContainText('Mein eigener Kämmerer.');
+  await expect(page.getByTestId('s13-slot')).toHaveAttribute('data-state', 'found');
   await expect(page.getByTestId('advent-next')).toBeVisible();
   await expect(page.getByTestId('s13-accuse')).toBeHidden();
 });
@@ -785,6 +793,8 @@ test('S13: who else to arrest, Hartwig reads the book in the Neue Lage, then "Wo
   await openS13(page);
   await page.getByTestId('s13-look').click();
   await page.getByTestId('advent-next').click();
+  await page.getByTestId('s13-next-day').click();
+  await page.getByTestId('s13-next-day').click();
   await page.getByTestId('s13-all-days').click();
   await expect(page.getByTestId('s13-dayline')).toHaveText('Die Woche ist um: 8 Tage im Postbuch.');
   await pin(page, 'hartwig').click();
@@ -792,24 +802,30 @@ test('S13: who else to arrest, Hartwig reads the book in the Neue Lage, then "Wo
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Wer gehört dazu?');
-  await expect(page.getByTestId('s13-list')).toHaveText('Auf der Liste: Hartwig');
+  await expect(page.getByTestId('s13-list')).toHaveText('Hartwig');
+  await expect(page.getByTestId('s13-arrest')).toBeHidden();
   for (const who of ['albrecht', 'bertram', 'konrad', 'gerold', 'adelheid']) await pin(page, who).click();
+  // The chancellor names one mistake at a time: first Ulrich is missing, then Adelheid is too many.
   await page.getByTestId('s13-arrest').click();
-  await expect(page.getByTestId('s13-scene')).toContainText('Adelheid schreibt ihrem Bruder jede Woche');
-  await expect(page.getByTestId('s13-scene')).toContainText('Wer öffnet Hartwigs Freunden das Tor?');
   await expect(page.locator('[data-bubble="ulrich"]')).toHaveText('Ich öffne das Tor.');
+  await expect(page.getByTestId('s13-wish')).toContainText('Wer öffnet sonst Hartwigs Freunden das Tor?');
   await expect(page.getByTestId('advent-next')).toBeHidden();
-  await pin(page, 'adelheid').click();
   await pin(page, 'ulrich').click();
-  await expect(page.getByTestId('s13-arrest')).toHaveText('Diese 6 festnehmen');
   await page.getByTestId('s13-arrest').click();
-  await expect(page.getByTestId('s13-scene')).toContainText('Sechs Namen');
+  await expect(page.getByTestId('s13-wish')).toContainText('Adelheid schreibt ihrem Bruder jede Woche');
+  await pin(page, 'adelheid').click();
+  await expect(page.getByTestId('s13-list')).toHaveText('HartwigAlbrechtBertramKonradGeroldUlrich');
+  await page.getByTestId('s13-arrest').click();
+  await expect(page.getByTestId('s13-wish')).toContainText('Sechs Namen');
+  await expect(page.locator('.s13-sheet')).toHaveAttribute('data-state', 'sealed');
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 4: Neue Lage');
   await page.getByTestId('s13-plan-0').click();
   await expect(page.getByTestId('s13-scene')).toContainText('Hartwig flieht in der Nacht.');
   await expect(page.getByTestId('s13-hartwig')).toHaveAttribute('data-look', 'gone');
+  await expect(page.getByTestId('s13-goal-king')).toHaveAttribute('data-state', 'yes');
+  await expect(page.getByTestId('s13-goal-quiet')).toHaveAttribute('data-state', 'no');
   await expect(page.getByTestId('s13-plan-0')).toHaveClass(/tried/);
   await page.getByTestId('s13-plan-1').click();
   await expect(page.getByTestId('s13-scene')).toContainText('Genau so eine Kette hast du eben selbst gefunden.');
@@ -819,6 +835,7 @@ test('S13: who else to arrest, Hartwig reads the book in the Neue Lage, then "Wo
   await page.getByTestId('s13-plan-3').click();
   await expect(page.getByTestId('s13-scene')).toContainText('Hartwig merkt nichts');
   await expect(page.getByTestId('s13-hartwig')).toHaveAttribute('data-look', 'jailed');
+  await expect(page.getByTestId('s13-goal-quiet')).toHaveAttribute('data-state', 'yes');
   for (const d of [9, 10, 11, 12]) {
     await page.getByTestId(`s13-day-${d}`).click();
     await expect(page.getByTestId('s13-entries')).toContainText('Kanzler→König');

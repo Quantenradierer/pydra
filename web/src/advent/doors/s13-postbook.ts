@@ -9,22 +9,21 @@ export const S13: Door = {
   id: 'S13',
   title: 'Das Postbuch',
   story: [
-    'Seit dem Winter verschwinden Schwerter aus dem Zeughaus von König Balduin, und in der Stadt flüstert man von einem Aufstand. Der Kanzler ist sicher: Jemand am Hof plant etwas, und die Verschwörer schreiben sich Briefe.',
-    'Doch jeder Brief ist mit dem Siegelring des Absenders verschlossen. Bricht der Kanzler ein Siegel, kann er es nicht wieder schließen; der Empfänger sieht es sofort, und alle sind gewarnt.',
-    'Eines aber hat der Kanzler: das Postbuch. Jeder Brief im Reich geht über das Botenamt des Königs, und wer einen Brief schickt, zahlt dafür. Darum schreibt der Postschreiber jeden Brief ins Buch: Tag, Absender, Empfänger. Was im Brief steht, weiß er nicht.',
-    'Du bist der Hofgelehrte. „Finde den Kopf der Verschwörung“, sagt der Kanzler. „Aber nimm nicht den Falschen fest. Sonst sind die anderen gewarnt.“',
+    'Aus dem Zeughaus von König Balduin verschwinden Schwerter. Jemand am Hof plant einen Aufstand, und die Verschwörer schreiben sich Briefe.',
+    'Jeder Brief ist versiegelt. Aber das Botenamt schreibt jeden Brief ins Postbuch: Tag, Absender, Empfänger. Was drinsteht, weiß niemand.',
+    'Du bist der Hofgelehrte. Hilf dem Kanzler, den Kopf der Verschwörung zu finden, ohne einen Brief zu öffnen.',
   ],
   steps: [
     {
       kind: 'play',
       title: 'Der erste Einfall',
-      prompt: ['Auf der Pinnwand des Kanzlers hängen zehn Bildnisse. Jeder Brief wird ein Faden. Der Kanzler: „Albrecht bekommt die meisten Briefe. Brechen wir eines seiner Siegel.“'],
+      prompt: ['Jeder Faden ist ein Brief. Die Zahl zeigt, wie viele Briefe jemand bekommen hat.'],
       mount: (ctx) => sealGame(ctx, desk),
     },
     {
       kind: 'play',
       title: 'Den Kopf finden',
-      prompt: ['Lass die acht Tage kommen und blättere im Postbuch; ein Eintrag, den du antippst, färbt seinen Faden rot. Dann zeig auf den Kopf.'],
+      prompt: ['Lass die Tage einzeln kommen und schau, wer wann schreibt.'],
       help: [
         'Zähl nicht, wie viele Briefe jemand schreibt. Achte darauf, *wann*.',
         'Schau, wer an Tag 3 schreibt und was am Tag danach passiert.',
@@ -35,16 +34,13 @@ export const S13: Door = {
     {
       kind: 'play',
       title: 'Wer gehört dazu?',
-      prompt: ['Der Kanzler: „Wen nehmen wir außer Hartwig noch fest?“'],
+      prompt: ['Tippe ein Bildnis an: Es kommt auf die Liste oder wieder herunter.'],
       mount: (ctx) => arrestGame(ctx, desk),
     },
     {
       kind: 'play',
       title: 'Neue Lage',
-      prompt: [
-        'Hartwig prüft als Kämmerer die Gebühren des Botenamts: Er liest das Postbuch selbst. Der König ist seit gestern in Lindau, und der Kanzler muss ihm schreiben, an welchem Tag die Festnahme ist.',
-        'Wie schreibt er, ohne Hartwig zu warnen? Danach liest du das Postbuch mit Hartwigs Augen.',
-      ],
+      prompt: ['Hartwig ist noch frei. Als Kämmerer prüft er die Botengebühren und liest dabei das Postbuch.'],
       mount: kingGame,
     },
   ],

@@ -149,6 +149,69 @@ export function portrait(p: Person, look: Look = 'calm'): string {
   return `${frame}${l.behind ?? ''}${body}${SKIN}${face(look)}${l.hat}${l.front}${bars}${pin}`;
 }
 
+// ------------------------------------------------------------------ the chancellor's wish and the goal
+
+/** The chancellor: dark red robe with a white collar, a black cap, a grey beard. */
+function kanzlerArt(mood: 'calm' | 'smile' | 'worried'): string {
+  const mouth = mood === 'smile' ? '<path class="s13-ink" d="M-3.4 4.6 Q0 7.6 3.4 4.6"/>' : mood === 'worried' ? '<path class="s13-ink" d="M-2.8 5.6 Q0 3.8 2.8 5.6"/>' : '<path class="s13-ink" d="M-2.6 4.8 Q0 5.8 2.6 4.8"/>';
+  return `<svg viewBox="-26 -31 52 62" aria-hidden="true"><rect class="s13-frame" x="-24" y="-29" width="48" height="58" rx="2.5"/><rect class="s13-canvas" x="-20" y="-25" width="40" height="50" rx="1"/>
+    <path fill="#6e1f2a" d="M-17 25 Q-17 11 0 9.5 Q17 11 17 25Z"/><path fill="#f4f1ea" d="M-8 10.5 L0 17 L8 10.5 Q0 13 -8 10.5Z"/>
+    ${SKIN}<path fill="#9a9a9a" d="M-7 1 Q-7 11 0 11.5 Q7 11 7 1 Q4 4.5 0 4 Q-4 4.5 -7 1Z"/>
+    ${face('calm').replace(/<path class="s13-ink" d="M-2.8 3[^>]*>/, '')}${mouth}
+    <path fill="#1c1c22" d="M-11 -8 Q-12 -16 0 -16 Q12 -16 11 -8 Q0 -11 -11 -8Z"/></svg>`;
+}
+
+/**
+ * Over the board: the chancellor with what he wants in one short sentence, and beside it what "geschafft" will look
+ * like (an empty frame for the head, the list with a place for his seal, the two things the king's letter must do).
+ */
+function wishBar(text: string, goal: HTMLElement) {
+  const art = h('div', { class: 's13-kanzler', 'aria-hidden': 'true' });
+  const words = h('p', { class: 's13-wish-text', 'data-testid': 's13-wish' }, text);
+  const el = h('div', { class: 's13-wish' }, h('div', { class: 's13-kanzler-box' }, art, h('span', { class: 's13-kanzler-name' }, 'Kanzler')), words, goal);
+  const look = (mood: 'calm' | 'smile' | 'worried') => art.replaceChildren(svg(kanzlerArt(mood)));
+  look('calm');
+  return {
+    el,
+    /** He keeps quiet while someone else speaks on the board (one bubble at a time). */
+    quiet() {
+      words.hidden = true;
+    },
+    say(t: string, mood: 'calm' | 'smile' | 'worried' = 'calm') {
+      words.hidden = false;
+      words.textContent = t;
+      words.classList.remove('s13-said');
+      void words.offsetWidth;
+      words.classList.add('s13-said');
+      look(mood);
+    },
+  };
+}
+
+/** The empty frame for the head of the plot: a "?" until someone is pointed at, his portrait when it is right. */
+function headSlot() {
+  const art = h('div', { class: 's13-slot-art' });
+  const el = h('div', { class: 's13-slot', 'data-testid': 's13-slot', 'data-state': 'empty' }, art, h('span', { class: 's13-slot-caption' }, 'Der Kopf'));
+  const empty = () => art.replaceChildren(svg('<svg viewBox="-26 -31 52 62" aria-hidden="true"><rect class="s13-slot-frame" x="-24" y="-29" width="48" height="58" rx="2.5"/><text class="s13-slot-q" x="0" y="9">?</text></svg>'));
+  empty();
+  return {
+    el,
+    /** Someone is pointed at: right fills the frame for good, wrong shakes him out again. */
+    show(p: Person, right: boolean) {
+      art.replaceChildren(svg(`<svg viewBox="-26 -31 52 62" aria-hidden="true">${portrait(p, right ? 'shock' : 'worried')}</svg>`));
+      el.dataset.state = right ? 'found' : 'wrong';
+      el.dataset.who = p;
+      if (!right)
+        setTimeout(() => {
+          if (el.dataset.state === 'wrong' && el.dataset.who === p) {
+            el.dataset.state = 'empty';
+            empty();
+          }
+        }, 1300);
+    },
+  };
+}
+
 // ------------------------------------------------------------------ the board and the book
 
 /** What survives from one step to the next: where the player put the portraits, which threads he coloured. */
@@ -169,16 +232,17 @@ const RING = ring(RING_ORDER.length, BOARD.w, BOARD.h, { x: 30, y: 40 }, 0.5);
 const HOME = Object.fromEntries(RING_ORDER.map((p, i) => [p, RING[i]!])) as Record<Person, Point>;
 /** Where the portraits glide once the head is found: the plot as a tree, the innocent along the bottom. */
 const TREE: Record<Person, Point> = {
-  hartwig: { x: 130, y: 44 },
-  ulrich: { x: 240, y: 44 },
-  albrecht: { x: 60, y: 150 },
-  bertram: { x: 180, y: 150 },
-  konrad: { x: 300, y: 150 },
-  gerold: { x: 300, y: 268 },
-  ruprecht: { x: 36, y: 298 },
-  adelheid: { x: 96, y: 298 },
-  hildegard: { x: 156, y: 298 },
-  irmgard: { x: 216, y: 298 },
+  hartwig: { x: 110, y: 44 },
+  ulrich: { x: 250, y: 44 },
+  albrecht: { x: 60, y: 160 },
+  bertram: { x: 180, y: 160 },
+  konrad: { x: 300, y: 160 },
+  gerold: { x: 180, y: 290 },
+  // The innocent step aside, two in each lower corner.
+  ruprecht: { x: 30, y: 258 },
+  adelheid: { x: 90, y: 306 },
+  hildegard: { x: 270, y: 306 },
+  irmgard: { x: 330, y: 258 },
 };
 
 export interface PostBoard {
@@ -228,9 +292,11 @@ export function postBoard(desk: Desk, on: { tap?(p: Person): void; tapThread?(ke
     board,
     paint(v) {
       const lane = lanes(v.letters);
-      const threads: ThreadLook[] = v.letters.map((l) => {
+      // Once the chain is found, only its threads stay on the board; the town's other letters come down.
+      const threads: ThreadLook[] = (v.gold ? v.letters.filter((l) => inChain(l) || v.marked.has(keyOf(l))) : v.letters).map((l) => {
         const k = keyOf(l);
-        let tone: ThreadLook['tone'] = v.page === 'all' ? 'plain' : l.day === v.page ? 'bold' : 'faint';
+        // On "Alle", once the player has coloured threads, the others step back.
+        let tone: ThreadLook['tone'] = v.page === 'all' ? (v.marked.size && !v.marked.has(k) ? 'faint' : 'plain') : l.day === v.page ? 'bold' : 'faint';
         if (v.selected && l.from !== v.selected && l.to !== v.selected) tone = 'faint';
         else if (v.selected && tone === 'faint') tone = 'plain';
         const gold = v.gold && inChain(l);
@@ -300,7 +366,7 @@ export function postBook(on: { page(p: number | 'all'): void; entry?(l: Letter):
         list.replaceChildren(
           ...(v.who
             ? v.entries.filter((l) => l.from === v.who || l.to === v.who).map((l) => entry(l, v, true))
-            : [h('li', { class: 's13-entries-note' }, 'Alle Fäden hängen auf der Pinnwand. Tippe auf ein Bildnis, dann stehen hier seine Briefe.')]),
+            : [h('li', { class: 's13-entries-note' }, 'Alle Briefe der Woche hängen auf der Pinnwand. Tippe auf einen Tag, um ihn zu lesen.')]),
         );
         return;
       }
@@ -364,7 +430,7 @@ async function playLetters(board: ThreadBoard, letters: readonly Letter[], fly: 
 }
 
 /** The game's plumbing: a board, the book, the days that have come, what is shown. */
-function investigation(ctx: PlayContext, desk: Desk, opts: { onTap?(p: Person): void; onPage?(): void; pageable?: boolean; markable?: boolean }) {
+function investigation(ctx: PlayContext, desk: Desk, opts: { onTap?(p: Person): void; onPage?(): void; pageable?: boolean; markable?: boolean; badges?: boolean }) {
   let alive = true;
   let letters: readonly Letter[] = LETTERS;
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ctx.reducedMotion ? 0 : ms));
@@ -404,7 +470,7 @@ function investigation(ctx: PlayContext, desk: Desk, opts: { onTap?(p: Person): 
     pb.paint({ letters: now, page: st.page, marked: desk.marked, ...(st.selected ? { selected: st.selected } : {}), gold: st.gold });
     paintBadges(
       pb.board,
-      now.filter((l) => l.day < st.upto || st.arrived.has(keyOf(l))),
+      opts.badges === false || st.gold ? [] : now.filter((l) => l.day < st.upto || st.arrived.has(keyOf(l))),
     );
     for (const p of PEOPLE) pb.board.mark(p, 'selected', p === st.selected);
     const open = DAY_LIST.filter((d) => d <= st.upto);
@@ -477,9 +543,13 @@ function investigation(ctx: PlayContext, desk: Desk, opts: { onTap?(p: Person): 
   };
 }
 
-/** The board with what belongs under it, and the book (below it on a phone, on the left on a wide screen). */
-function stage(book: HTMLElement, ...column: (HTMLElement | null)[]) {
-  return h('div', { class: 's13-stage' }, h('div', { class: 's13-column' }, ...column), book);
+/**
+ * The board, what belongs under it, and the Postbuch: below on a phone, on the left on a wide screen, as on the
+ * chancellor's desk. What sits between board and book on a phone is kept short (the scene goes once the player
+ * looks on), so paging the book and watching the threads stay close.
+ */
+function stage(board: HTMLElement, book: HTMLElement, near: (HTMLElement | null)[]) {
+  return h('div', { class: 's13-stage' }, h('div', { class: 's13-column' }, board, ...near), book);
 }
 
 // ------------------------------------------------------------------ Schritt 1: Siegel brechen?
@@ -497,8 +567,10 @@ export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
   const scene = sceneBox('s13-scene');
   const breakIt = h('button', { type: 'button', class: 'choice', 'data-testid': 's13-break' }, h('span', { class: 'key' }, 'A'), h('span', { class: 'text' }, 'Albrechts Siegel brechen'));
   const look = h('button', { type: 'button', class: 'choice', 'data-testid': 's13-look' }, h('span', { class: 'key' }, 'B'), h('span', { class: 'text' }, 'Erst das Postbuch ansehen'));
-  const choices = h('div', { class: 'advent-choices' }, breakIt, look);
-  const dayLine = h('p', { class: 's13-dayline', 'data-testid': 's13-dayline' }, 'Tag 1 im Botenamt …');
+  // The choice comes in only once day 1 is in the book.
+  const choices = h('div', { class: 'advent-choices', hidden: true }, breakIt, look);
+  const dayLine = h('p', { class: 'sr-only', 'data-testid': 's13-dayline' }, 'Tag 1 im Botenamt …');
+  const wish = wishBar('Wer plant gegen den König? Schauen wir, wer heute Post bekommt.', headSlot().el);
 
   let busy = true;
   const setBusy = (b: boolean) => {
@@ -513,7 +585,12 @@ export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
     await inv.playDay(1);
     if (!inv.alive()) return;
     dayLine.textContent = 'Tag 1: Albrecht hat zwei Briefe bekommen.';
+    wish.quiet();
     pb.board.bubble('albrecht', { text: 'Zwei Briefe!' });
+    await inv.wait(900);
+    if (!inv.alive()) return;
+    wish.say('Albrecht bekommt die meisten Briefe. Brechen wir sein Siegel?');
+    choices.hidden = false;
     setBusy(false);
   })();
 
@@ -523,19 +600,24 @@ export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
     look.hidden = true;
     breakIt.classList.add('picked');
     pb.board.clearBubbles();
-    const letter = h('div', { class: 's13-letter', 'data-testid': 's13-recipe' }, svg(RECIPE), h('p', {}, '„Liebster Bruder, Mutter lässt grüßen. Hier das Rezept für Apfelkuchen: sechs Äpfel, zwei Hände Mehl, ein Löffel Honig … Deine Adelheid.“'));
-    scene.show('Der Kanzler bricht das Siegel des Briefes von Adelheid.', letter);
+    // One thing after the other: the letter opens, Albrecht sees his seal, he rides off, the week goes quiet.
+    const letter = h('div', { class: 's13-letter', 'data-testid': 's13-recipe' }, svg(RECIPE), h('p', {}, '„Liebster Bruder, hier das Rezept für Apfelkuchen: sechs Äpfel, zwei Hände Mehl, ein Löffel Honig … Deine Adelheid.“'));
+    wish.say('Nur ein Kuchenrezept von seiner Schwester …', 'worried');
+    scene.show(letter);
     pb.board.root.scrollIntoView?.({ block: 'start', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
-    await inv.wait(1400);
+    await inv.wait(1800);
     if (!inv.alive()) return;
+    wish.quiet();
     pb.board.look('albrecht', 'shock');
     pb.board.bubble('albrecht', { text: 'Mein Siegel!', mood: 'bad' });
-    scene.show(letter, 'Albrecht sieht das gebrochene Siegel. Noch in der Nacht reitet er los und warnt die anderen.');
-    await inv.wait(1600);
+    await inv.wait(1300);
+    if (!inv.alive()) return;
+    pb.board.bubble('albrecht', { text: 'Ich warne die anderen!', mood: 'bad' });
+    await inv.wait(1300);
     if (!inv.alive()) return;
     pb.board.clearBubbles();
     pb.board.look('albrecht', 'calm');
-    // The week runs on, and the plotters stay silent.
+    // The week runs on, and the warned write no more (faces stay calm: that would give them away).
     inv.useBook(silencedBook());
     for (let d = 2; d <= DAYS; d++) {
       dayLine.textContent = `Tag ${d}`;
@@ -544,13 +626,8 @@ export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
       await inv.wait(SPEED.between);
     }
     dayLine.textContent = `Tag ${DAYS}: Das Postbuch ist still geworden.`;
-    pb.board.bubble('albrecht', { text: 'Man liest mit!', mood: 'bad' });
-    scene.show(
-      letter,
-      'Albrecht sieht das gebrochene Siegel und warnt die anderen. Danach schreibt keiner von ihnen mehr einen Brief: Im Postbuch stehen nur noch der Weinhändler und die Damen.',
-      '„Jetzt wissen sie, dass wir suchen“, sagt der Kanzler leise.',
-      h('p', { class: 's13-again' }, 'So wäre es gekommen. Zurück zum ersten Tag: Diesmal bleibt jedes Siegel heil.'),
-    );
+    wish.say('Jetzt sind sie gewarnt, und keiner von ihnen schreibt mehr.', 'worried');
+    scene.show(letter, h('p', { class: 's13-again' }, 'So wäre es gekommen. Zurück zu Tag 1: Diesmal bleibt jedes Siegel heil.'));
     ctx.done();
   });
 
@@ -560,63 +637,46 @@ export function sealGame(ctx: PlayContext, desk: Desk): PlayWidget {
     breakIt.hidden = true;
     look.classList.add('picked');
     pb.board.clearBubbles();
-    scene.show('„Gut“, sagt der Kanzler. „Kein Siegel wird gebrochen. Wir lesen nur, was der Postschreiber ohnehin aufschreibt.“');
+    wish.say('Gut. Kein Siegel brechen, nur lesen, was im Postbuch steht.', 'smile');
     ctx.done();
   });
 
   return {
-    root: h('div', { class: 's13-game' }, dayLine, stage(inv.book.el, pb.board.root, choices, scene.el)),
+    root: h('div', { class: 's13-game' }, wish.el, dayLine, stage(pb.board.root, inv.book.el, [choices, scene.el])),
     dispose: inv.dispose,
   };
 }
 
 // ------------------------------------------------------------------ Schritt 2: Den Kopf finden
 
-/** The chancellor's answer when the player points at someone (as paragraphs), and what that person says. */
-export const ACCUSED: Record<Accusation, { say: string; mood?: 'bad' | 'good'; look: Look; scene: (p: Person) => string[] }> = {
-  head: {
-    say: 'Ich …?!',
-    mood: 'bad',
-    look: 'shock',
-    scene: () => [
-      '„Hartwig“, sagt der Kanzler langsam. „Mein eigener Kämmerer. Und keinen einzigen Brief haben wir gelesen.“',
-    ],
-  },
-  busy: {
-    say: 'Ich verkaufe Wein!',
-    mood: 'bad',
-    look: 'shock',
-    scene: () => [
-      'Die Wache holt den Weinhändler ab. Am Nachmittag stehen zwanzig Leute vor dem Kerker: Halb Ulmenau hat bei Ruprecht bestellt, und er hat einfach allen geschrieben. Der Kanzler lässt ihn mit einer Entschuldigung gehen.',
-      '„Viele Briefe heißt nur: viel Arbeit.“',
-    ],
-  },
-  albrecht: {
-    say: 'Ich?',
-    look: 'worried',
-    scene: () => ['„Albrecht schreibt nur einmal etwas Auffälliges, und zwar am Tag, nachdem er selbst Post bekommen hat. Von wem?“'],
-  },
-  lord: {
-    say: 'Ich?',
-    look: 'worried',
-    scene: (p) => [`„${NAME[p]} schreibt nur einmal etwas Auffälliges, und zwar am Tag, nachdem er selbst Post bekommen hat. Von wem?“`],
-  },
-  gerold: {
-    say: 'Ich schmiede nur!',
-    look: 'worried',
-    scene: () => ['„Gerold bekommt an einem Tag drei Briefe und schreibt danach genau einem. Wem?“'],
-  },
-  ulrich: {
-    say: 'Ich?',
-    look: 'worried',
-    scene: () => ['„Ulrich taucht erst ganz am Ende auf. Wer hat ihn geholt?“'],
-  },
-  unrelated: {
-    say: 'Ich?',
-    look: 'shock',
-    scene: (p) => [`„${NAME[p]}? Ihre Briefe hängen mit keinem der anderen zusammen.“`],
-  },
+/** What the accused says on the board, his face, and the chancellor's word (in his bubble over the board). */
+export const ACCUSED: Record<Accusation, { say: string; mood?: 'bad' | 'good'; look: Look; wish: (p: Person) => string }> = {
+  head: { say: 'Ich …?!', mood: 'bad', look: 'shock', wish: () => 'Hartwig! Mein eigener Kämmerer. Und kein Brief wurde geöffnet.' },
+  busy: { say: 'Ich verkaufe Wein!', mood: 'bad', look: 'shock', wish: () => 'Zwanzig Kunden stehen vor dem Kerker. Viele Briefe heißt nur: viel Arbeit.' },
+  albrecht: { say: 'Ich?', look: 'worried', wish: () => 'Albrecht schreibt nur einmal etwas Auffälliges, am Tag, nachdem er Post bekam. Von wem?' },
+  lord: { say: 'Ich?', look: 'worried', wish: (p) => `${NAME[p]} schreibt nur einmal etwas Auffälliges, am Tag, nachdem er Post bekam. Von wem?` },
+  gerold: { say: 'Ich schmiede nur!', look: 'worried', wish: () => 'Gerold bekommt an einem Tag drei Briefe und schreibt danach genau einem. Wem?' },
+  ulrich: { say: 'Ich?', look: 'worried', wish: () => 'Ulrich taucht erst ganz am Ende auf. Wer hat ihn geholt?' },
+  unrelated: { say: 'Ich?', look: 'shock', wish: (p) => `${NAME[p]}? Ihre Briefe hängen mit keinem der anderen zusammen.` },
 };
+
+/**
+ * What flies again on the board after a wrong pick, and which page the book opens at: the letters the chancellor
+ * speaks of, never the answer to his question. Ruprecht's eleven letters go out all at once (a busy merchant).
+ */
+export function clueOf(p: Person, a: Accusation): { letters: Letter[]; page: number | 'all'; gap: number } {
+  const mine = LETTERS.filter((l) => l.from === p || l.to === p);
+  if (a === 'busy') return { letters: LETTERS.filter((l) => l.from === p), page: 'all', gap: 60 };
+  // Albrecht, Bertram, Konrad: the one odd letter (to the smith on day 4).
+  if (a === 'albrecht' || a === 'lord') return { letters: lettersOn(4).filter((l) => l.from === p), page: 4, gap: 260 };
+  // Gerold: three letters come in on one day.
+  if (a === 'gerold') return { letters: lettersOn(4).filter((l) => l.to === p), page: 4, gap: 260 };
+  // Ulrich: who wrote to him at all (the merchant, and one more late in the week).
+  if (a === 'ulrich') return { letters: LETTERS.filter((l) => l.to === p), page: 'all', gap: 500 };
+  return { letters: mine, page: 'all', gap: 160 };
+}
+
+export const HEAD_WISH = 'Der Kopf schreibt, und am Tag danach schreiben die anderen weiter. Wer?';
 
 export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
   let busy = false;
@@ -629,10 +689,13 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
   };
   const inv = investigation(ctx, desk, { onTap: select, onPage: () => paintAll(), pageable: true, markable: true });
   const { pb, st } = inv;
-  const scene = sceneBox('s13-scene');
-  const dayLine = h('p', { class: 's13-dayline', 'data-testid': 's13-dayline' });
-  const nextDay = h('button', { type: 'button', class: 'primary', 'data-testid': 's13-next-day' }, 'Ein Tag vergeht');
-  const allDays = h('button', { type: 'button', 'data-testid': 's13-all-days' }, `Bis Tag ${DAYS}`);
+  const slot = headSlot();
+  const wish = wishBar(HEAD_WISH, slot.el);
+  // The ribbons show which day it is; the line is for screen readers.
+  const dayLine = h('p', { class: 'sr-only', 'data-testid': 's13-dayline', 'aria-live': 'polite' });
+  // The first thing to do: let a day come. It nods until it was used once.
+  const nextDay = h('button', { type: 'button', class: 'primary s13-nudge', 'data-testid': 's13-next-day' }, 'Ein Tag vergeht');
+  const allDays = h('button', { type: 'button', 'data-testid': 's13-all-days', hidden: true }, `Bis Tag ${DAYS}`);
   const who = h('p', { class: 's13-who', 'data-testid': 's13-who', 'aria-live': 'polite' });
   const point = h('button', { type: 'button', class: 'primary', 'data-testid': 's13-accuse', hidden: true });
   const controls = h('div', { class: 's13-controls' }, nextDay, allDays);
@@ -644,18 +707,20 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
     dayLine.textContent = st.upto === 0 ? 'Das Postbuch ist noch leer.' : full ? `Die Woche ist um: ${DAYS} Tage im Postbuch.` : `Tag ${st.upto} von ${DAYS}`;
     dayLine.dataset.day = String(st.upto);
     controls.hidden = full || solved;
+    // "Bis Tag 8" only once two days have come one by one: first see how a day comes in.
+    allDays.hidden = st.upto < 2;
     nextDay.disabled = allDays.disabled = busy;
     const p = st.selected;
     const so = lettersUntil(st.upto);
     who.textContent = p
       ? `${TITLE[p]}: schreibt ${sent(p, so)}, bekommt ${received(p, so)}`
       : st.upto === 0
-        ? 'Lass die Tage kommen.'
+        ? ''
         : full
-          ? 'Tippe auf ein Bildnis. Ziehen darfst du sie auch.'
-          : 'Tippe auf ein Bildnis, um seine Fäden zu sehen.';
+          ? 'Tippe auf den, den du für den Kopf hältst.'
+          : 'Tipp: Ein Bildnis antippen zeigt nur seine Fäden.';
     point.hidden = !p || !full || solved;
-    who.hidden = solved;
+    who.hidden = solved || !who.textContent;
     point.disabled = busy;
     if (p) point.textContent = `„${NAME[p]} ist der Kopf!“`;
   };
@@ -671,7 +736,10 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
     busy = false;
     if (inv.alive()) paintAll();
   };
-  nextDay.addEventListener('click', () => !busy && st.upto < DAYS && runDays(false, st.upto + 1));
+  nextDay.addEventListener('click', () => {
+    nextDay.classList.remove('s13-nudge');
+    if (!busy && st.upto < DAYS) void runDays(false, st.upto + 1);
+  });
   allDays.addEventListener('click', () => !busy && st.upto < DAYS && runDays(true, DAYS));
 
   const tried = new Set<Person>();
@@ -683,20 +751,36 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
     pb.board.clearBubbles();
     for (const q of tried) pb.board.look(q, 'calm');
     tried.add(p);
+    // One after the other: he goes into the frame, he protests, then the chancellor answers.
+    busy = true;
+    point.disabled = true;
+    wish.quiet();
+    slot.show(p, a === 'head');
     pb.board.look(p, r.look);
     pb.board.bubble(p, { text: r.say, ...(r.mood ? { mood: r.mood } : {}) });
+    await inv.wait(900);
+    if (!inv.alive()) return;
+    busy = false;
     if (a !== 'head') {
-      scene.show(...r.scene(p), h('p', { class: 'advent-again' }, 'Such weiter.'));
+      wish.say(r.wish(p), 'worried');
+      // The board shows what the chancellor means: the letters he speaks of fly again.
+      const clue = clueOf(p, a);
+      busy = true;
+      st.page = clue.page;
+      paintAll();
+      await inv.replay(clue.letters, clue.gap);
+      busy = false;
+      if (inv.alive()) paintAll();
       return;
     }
-    // Hartwig: the chain plays again in gold.
+    // Hartwig: the frame is filled, the chain plays again in gold.
     solved = true;
     busy = true;
+    wish.say(r.wish(p), 'smile');
     st.selected = undefined;
     st.gold = true;
     st.page = 'all';
     paintAll();
-    scene.show(...r.scene(p));
     // The board sorts itself: the plot as a tree; what the player arranged comes back in the next step.
     const before = desk.positions;
     await pb.board.glide(TREE, ctx.reducedMotion ? 0 : 1400);
@@ -714,7 +798,7 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
 
   paintAll();
   return {
-    root: h('div', { class: 's13-game' }, dayLine, stage(inv.book.el, pb.board.root, controls, pick, scene.el)),
+    root: h('div', { class: 's13-game' }, wish.el, dayLine, stage(pb.board.root, inv.book.el, [controls, pick])),
     async showHelp(level) {
       if (level === 2) {
         if (busy) return;
@@ -758,62 +842,94 @@ export function headGame(ctx: PlayContext, desk: Desk): PlayWidget {
 /** What someone on the list wrongly, or missing from it, says on the board, and the chancellor's word. */
 export const OBJECTION: Record<Person, { say: string; scene: string }> = {
   hartwig: { say: '', scene: '' },
-  albrecht: { say: 'Glück gehabt!', scene: 'Albrecht hat an Tag 4 dem Schmied geschrieben, gleich nach Hartwigs Brief. Bleibt er frei, ist er morgen gewarnt.' },
-  bertram: { say: 'Glück gehabt!', scene: 'Bertram hat an Tag 4 dem Schmied geschrieben, gleich nach Hartwigs Brief. Bleibt er frei, ist er morgen gewarnt.' },
-  konrad: { say: 'Glück gehabt!', scene: 'Konrad hat an Tag 4 dem Schmied geschrieben, gleich nach Hartwigs Brief. Bleibt er frei, ist er morgen gewarnt.' },
-  gerold: { say: 'Glück gehabt!', scene: 'Gerold hat drei Briefe bekommen und Hartwig geantwortet. Und wer sonst kommt an die Schwerter aus dem Zeughaus?' },
-  ulrich: { say: 'Ich öffne das Tor.', scene: 'Am Festnahmetag hat Ulrich die Burgwache. Wer öffnet Hartwigs Freunden das Tor?' },
-  ruprecht: { say: 'Schon wieder ich?', scene: 'Ruprecht schreibt allen, die Wein bestellen. Viele Briefe heißt nur: viel Arbeit.' },
-  adelheid: { say: 'Mein Bruder!', scene: 'Adelheid schreibt ihrem Bruder jede Woche, seit Jahren, auch lange vor Tag 3.' },
-  irmgard: { say: 'Die Rechnung!', scene: 'Irmgard hat Hartwig eine Rechnung geschickt, und er hat bezahlt. Mehr nicht.' },
+  albrecht: { say: 'Glück gehabt!', scene: 'Albrecht schrieb dem Schmied, gleich nach Hartwigs Brief. Er gehört dazu!' },
+  bertram: { say: 'Glück gehabt!', scene: 'Bertram schrieb dem Schmied, gleich nach Hartwigs Brief. Er gehört dazu!' },
+  konrad: { say: 'Glück gehabt!', scene: 'Konrad schrieb dem Schmied, gleich nach Hartwigs Brief. Er gehört dazu!' },
+  gerold: { say: 'Glück gehabt!', scene: 'Gerold bekam drei Briefe und antwortete Hartwig. Und er hat die Schwerter!' },
+  ulrich: { say: 'Ich öffne das Tor.', scene: 'Am Festnahmetag hat Ulrich die Burgwache. Wer öffnet sonst Hartwigs Freunden das Tor?' },
+  ruprecht: { say: 'Schon wieder ich?', scene: 'Ruprecht schreibt allen, die Wein bestellen. Viel Arbeit, mehr nicht.' },
+  adelheid: { say: 'Mein Bruder!', scene: 'Adelheid schreibt ihrem Bruder jede Woche, schon lange vor Tag 3.' },
+  irmgard: { say: 'Die Rechnung!', scene: 'Eine Rechnung an Hartwig, und er hat bezahlt. Mehr nicht.' },
   hildegard: { say: 'Ich?', scene: 'Hildegards Briefe hängen mit keinem der anderen zusammen.' },
 };
+
+export const ARREST_WISH = 'Wer in Hartwigs Kette mitschreibt, kommt auf die Liste. Kein Unschuldiger!';
+
+/** The chancellor's list: the names on it, and the place for his seal (empty until the list is right). */
+function arrestSheet() {
+  const names = h('ul', { class: 's13-sheet-names', 'data-testid': 's13-list', 'aria-live': 'polite' });
+  const seal = h('span', { class: 's13-sheet-seal', 'data-testid': 's13-seal', 'aria-label': 'Platz für das Siegel des Kanzlers' });
+  const el = h('div', { class: 's13-sheet', 'data-state': 'open' }, h('span', { class: 's13-sheet-title' }, 'Festnehmen'), names, seal);
+  return {
+    el,
+    set(people: readonly Person[]) {
+      names.replaceChildren(...people.map((p) => h('li', {}, NAME[p])));
+    },
+    sealIt() {
+      el.dataset.state = 'sealed';
+    },
+  };
+}
 
 export function arrestGame(ctx: PlayContext, desk: Desk): PlayWidget {
   const list = new Set<Person>([HEAD]);
   let done = false;
+  let busy = false;
   const toggle = (p: Person) => {
-    if (done) return;
+    if (done || busy) return;
+    pb.board.clearBubbles();
     if (p === HEAD) {
-      inv.pb.board.bubble(p, { text: 'Der Kopf.' });
+      wish.say('Hartwig steht schon drauf.');
       return;
     }
     if (list.has(p)) list.delete(p);
     else list.add(p);
-    inv.pb.board.bubble(p, undefined);
+    wish.say(ARREST_WISH);
     paintAll();
   };
-  const inv = investigation(ctx, desk, { onTap: toggle, pageable: true, markable: true });
+  const inv = investigation(ctx, desk, { onTap: toggle, pageable: true, markable: true, badges: false });
   const { pb, st } = inv;
   inv.jumpTo(DAYS, 'all');
-  const scene = sceneBox('s13-scene');
-  const go = h('button', { type: 'button', class: 'primary', 'data-testid': 's13-arrest' });
-  const names = h('p', { class: 's13-who', 'data-testid': 's13-list', 'aria-live': 'polite' });
+  const sheet = arrestSheet();
+  const wish = wishBar(ARREST_WISH, sheet.el);
+  const go = h('button', { type: 'button', class: 'primary', 'data-testid': 's13-arrest' }, 'Liste dem Kanzler geben');
 
   const paintAll = () => {
     inv.paint();
     for (const p of PEOPLE) pb.board.mark(p, 'listed', list.has(p));
-    const ordered = PEOPLE.filter((p) => list.has(p));
-    names.textContent = `Auf der Liste: ${ordered.map((p) => NAME[p]).join(', ')}`;
-    go.textContent = `Diese ${ordered.length} festnehmen`;
-    go.hidden = done;
+    sheet.set(PEOPLE.filter((p) => list.has(p)));
+    // The button comes once someone besides Hartwig is on the list.
+    go.hidden = done || list.size < 2;
   };
 
   go.addEventListener('click', async () => {
-    if (done) return;
+    if (done || busy) return;
     pb.board.clearBubbles();
     const objections = arrestObjections(list);
     if (objections.length) {
-      for (const o of objections) pb.board.bubble(o.who, { text: OBJECTION[o.who].say, mood: o.kind === 'missing' ? 'bad' : undefined });
-      scene.show('Der Kanzler schüttelt den Kopf.', h('ul', {}, ...objections.map((o) => h('li', {}, OBJECTION[o.who].scene))), h('p', { class: 'advent-again' }, 'Tippe die Bildnisse an, um die Liste zu ändern.'));
+      // One at a time: the first one who is wrong speaks up, then the chancellor says why.
+      const o = objections[0]!;
+      busy = true;
+      wish.quiet();
+      pb.board.bubble(o.who, { text: OBJECTION[o.who].say, ...(o.kind === 'missing' ? { mood: 'bad' as const } : {}) });
+      pb.board.mark(o.who, 'shake', true);
+      await inv.wait(900);
+      if (!inv.alive()) return;
+      pb.board.mark(o.who, 'shake', false);
+      wish.say(OBJECTION[o.who].scene, 'worried');
+      busy = false;
       return;
     }
     done = true;
+    busy = true;
+    pb.board.clearBubbles();
+    paintAll();
+    sheet.sealIt();
+    wish.say('Sechs Namen, mein Siegel drunter. Jetzt muss es der König erfahren.', 'smile');
+    await inv.wait(700);
+    if (!inv.alive()) return;
     st.gold = true;
     paintAll();
-    scene.show(
-      '„Sechs Namen“, sagt der Kanzler und setzt sein Siegel unter die Liste. „Kein Weinhändler, keine Schwester, keine Baumeisterin. Die Wache steht bereit. Jetzt muss nur noch der König erfahren, an welchem Tag.“',
-    );
     for (const p of PEOPLE) if (!list.has(p)) pb.board.look(p, 'smile');
     await inv.replay(CHAIN, 160);
     ctx.done();
@@ -821,7 +937,7 @@ export function arrestGame(ctx: PlayContext, desk: Desk): PlayWidget {
 
   paintAll();
   return {
-    root: h('div', { class: 's13-game' }, h('p', { class: 's13-dayline' }, 'Tippe an, wer auf die Liste soll. Hartwig steht schon drauf.'), stage(inv.book.el, pb.board.root, h('div', { class: 's13-pick' }, names, go), scene.el)),
+    root: h('div', { class: 's13-game' }, wish.el, stage(pb.board.root, inv.book.el, [h('div', { class: 's13-pick' }, go)])),
     dispose: inv.dispose,
   };
 }
@@ -831,32 +947,58 @@ export function arrestGame(ctx: PlayContext, desk: Desk): PlayWidget {
 export const KING_PLANS: readonly { plan: Plan; text: string; scene: string[]; say: (day: number) => string }[] = [
   {
     plan: 'seal',
-    text: 'Ein Brief mit einem stärkeren Siegel',
+    text: 'Ein Brief mit stärkerem Siegel',
     say: () => 'Kanzler an König? Gerade jetzt?',
     scene: ['Das Siegel hält. Aber im Postbuch steht „Kanzler → König“, zum ersten Mal, seit der König verreist ist. Hartwig flieht in der Nacht.'],
   },
   {
     plan: 'abbess',
-    text: 'Über die Äbtissin, die den Brief weitergibt',
+    text: 'Über Äbtissin Hildegard, die ihn weitergibt',
     say: () => 'Eine Kette! Wie bei mir.',
-    scene: ['Im Postbuch steht „Kanzler → Hildegard“, am nächsten Tag „Hildegard → König“. Genau so eine Kette hast du eben selbst gefunden. Hartwig auch. Er flieht in der Nacht.'],
+    scene: ['„Kanzler → Hildegard“, am Tag danach „Hildegard → König“: Genau so eine Kette hast du eben selbst gefunden. Hartwig auch.'],
   },
   {
     plan: 'none',
     text: 'Gar nicht schreiben',
     say: () => 'Alles ruhig.',
-    scene: ['Hartwig merkt nichts. Aber der König erfährt auch nichts, und ohne seinen Befehl darf niemand einen Fürsten festnehmen. Als er aus Lindau zurück ist, sind die Schwerter aus dem Zeughaus fort. Die Festnahme kommt zu spät.'],
+    scene: ['Ohne Befehl des Königs darf niemand einen Fürsten festnehmen. Als er aus Lindau zurück ist, sind die Schwerter fort. Die Festnahme kommt zu spät.'],
   },
   {
     plan: 'daily',
-    text: 'Der Kanzler schreibt dem König ab sofort jeden Tag einen Brief, ob es etwas zu sagen gibt oder nicht',
+    text: 'Jeden Tag ein Brief, ob nötig oder nicht',
     say: (day) => (day === ARREST_DAY ? 'Was …?!' : day > 9 ? 'Schon wieder. Gähn.' : 'Kanzler an König.'),
     scene: [
-      'Im Postbuch steht jeden Tag dasselbe: „Kanzler → König“. An welchem Tag etwas Wichtiges drinsteht, sieht man nicht. Es kostet Pergament und Botenlohn, aber Hartwig merkt nichts.',
+      'Jeden Tag steht dasselbe im Postbuch: „Kanzler → König“. Welcher Brief wichtig ist, sieht man nicht. Das kostet Pergament und Botenlohn, aber Hartwig merkt nichts.',
       `Am Morgen von Tag ${ARREST_DAY} stehen die Männer des Königs vor allen sechs Türen zugleich.`,
     ],
   },
 ];
+
+export const KING_WISH = 'Der König muss den Tag der Festnahme erfahren. Hartwig darf nichts merken.';
+const VERDICT: Record<Plan, string> = {
+  seal: 'Er hat den Brief nicht gelesen. Gesehen hat er ihn trotzdem.',
+  abbess: 'Die Kette im Postbuch hat uns verraten.',
+  none: 'Hartwig merkt nichts, aber der König auch nicht.',
+  daily: 'Jeden Tag derselbe Brief, und Hartwig hat nichts gemerkt!',
+};
+
+/** The two things the letter to the king must do, each "?" until a way was tried, then yes or no. */
+function kingGoals() {
+  const mark = (testId: string, label: string) => {
+    const state = h('span', { class: 's13-goal-mark', 'aria-hidden': 'true' }, '?');
+    const el = h('li', { class: 's13-goal', 'data-testid': testId, 'data-state': 'open' }, state, h('span', {}, label));
+    return {
+      el,
+      set(v: boolean | undefined) {
+        el.dataset.state = v === undefined ? 'open' : v ? 'yes' : 'no';
+        state.textContent = v === undefined ? '?' : v ? '✓' : '✗';
+      },
+    };
+  };
+  const king = mark('s13-goal-king', 'König weiß Bescheid');
+  const quiet = mark('s13-goal-quiet', 'Hartwig merkt nichts');
+  return { el: h('ul', { class: 's13-goals' }, king.el, quiet.el), king, quiet };
+}
 
 export function kingGame(ctx: PlayContext): PlayWidget {
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ctx.reducedMotion ? 0 : ms));
@@ -875,6 +1017,8 @@ export function kingGame(ctx: PlayContext): PlayWidget {
     bubble.className = `s13-say${mood ? ` ${mood}` : ''}`;
   };
   lookAs('calm');
+  const goals = kingGoals();
+  const wish = wishBar(KING_WISH, goals.el);
   const DAYS_LATER = [9, 10, 11, 12];
   let page = 9;
   let entries: Letter[] = [];
@@ -915,7 +1059,12 @@ export function kingGame(ctx: PlayContext): PlayWidget {
     open = [];
     lookAs('calm');
     say(undefined);
+    wish.quiet();
+    goals.king.set(undefined);
+    goals.quiet.set(undefined);
     buttons[i]!.classList.add('picked');
+    // The choices sit below the desk on a phone: bring Hartwig and his book into view before he reads.
+    wish.el.scrollIntoView?.({ block: 'start', behavior: ctx.reducedMotion ? 'auto' : 'smooth' });
     for (const d of out.days) {
       page = d.day;
       open = [...open, d.day];
@@ -952,6 +1101,11 @@ export function kingGame(ctx: PlayContext): PlayWidget {
       say('Was …?!', 'bad');
     }
     art.dataset.plan = k.plan;
+    await wait(700);
+    if (!alive) return;
+    goals.king.set(out.kingKnows);
+    goals.quiet.set(out.fleesOn === undefined);
+    wish.say(VERDICT[k.plan], k.plan === 'daily' ? 'smile' : 'worried');
     if (k.plan === 'daily') {
       won = true;
       buttons[i]!.classList.add('picked');
@@ -966,7 +1120,7 @@ export function kingGame(ctx: PlayContext): PlayWidget {
   }
 
   return {
-    root: h('div', { class: 's13-game' }, desk, scene.el, h('div', { class: 'advent-choices' }, ...buttons)),
+    root: h('div', { class: 's13-game' }, wish.el, desk, scene.el, h('div', { class: 'advent-choices' }, ...buttons)),
     dispose: () => {
       alive = false;
     },

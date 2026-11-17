@@ -11,7 +11,7 @@ import { DOORS } from './doors/index.ts';
 
 /** Day → door code. PROVISIONAL: the final order and the doors themselves are still open. Only doors in `DOORS` are built. */
 export const DAY_TO_DOOR: readonly string[] = [
-  'T4', // 1  Das Gold des Drachen
+  'G1', // 1  Der Geldwechsler
   'S13', // 2  Das Postbuch
   'C2', // 3  Zwei Schreiber, ein Kassenbuch
   'N12', // 4  Der Löwe der Herzogin

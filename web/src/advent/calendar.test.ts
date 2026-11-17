@@ -9,7 +9,7 @@ const d = (text: string) => parseDate(text)!;
 
 /** A stand-in door, so the statuses can be checked while no real door is built. */
 const TEST_DOOR: Door = {
-  id: 'T4',
+  id: 'S13',
   title: 'Probetür',
   story: ['Es war einmal.'],
   steps: [{ kind: 'choice', title: 'Wahl', prompt: ['Welche?'], choices: [{ text: 'Diese', scene: ['Gut.'], next: true }] }],
@@ -20,7 +20,7 @@ const TEST_DOOR: Door = {
 function setup(today: string) {
   const storage = new AppStorage(new MemoryKeyValue(), CONTENT);
   let now = d(today);
-  const cal = new AdventCalendar(storage, () => now, { T4: TEST_DOOR });
+  const cal = new AdventCalendar(storage, () => now, { S13: TEST_DOOR });
   return { storage, cal, set: (t: string) => (now = d(t)) };
 }
 
@@ -73,38 +73,40 @@ describe('the calendar', () => {
     const { cal, set } = setup('2026-11-20');
     expect(cal.days().every((e) => e.status === 'locked')).toBe(true);
     set('2026-12-02');
-    const t4 = DAY_TO_DOOR.indexOf('T4') + 1;
-    expect(cal.day(t4)?.status).toBe('open');
-    expect(cal.day(t4)?.door?.title).toBe('Probetür');
+    const probe = DAY_TO_DOOR.indexOf('S13') + 1;
+    expect(cal.day(probe)?.status).toBe('open');
+    expect(cal.day(probe)?.door?.title).toBe('Probetür');
     const unbuilt = cal.days().find((e) => e.day <= 2 && !e.door);
     if (unbuilt) expect(unbuilt.status).toBe('building');
     expect(cal.day(3)?.status).toBe('locked');
-    cal.finish('T4');
-    cal.finish('T4');
-    expect(cal.progress()).toEqual({ finished: ['T4'] });
-    expect(cal.day(t4)?.status).toBe('finished');
+    cal.finish('S13');
+    cal.finish('S13');
+    expect(cal.progress()).toEqual({ finished: ['S13'] });
+    expect(cal.day(probe)?.status).toBe('finished');
   });
 
   it('keeps finished doors under "advent", which a progress reset clears', () => {
     expect(GAME_DATA_KEYS).toContain('advent');
     const { cal, storage } = setup('2026-12-24');
-    cal.finish('T4');
-    expect(storage.gameData('advent')).toEqual({ finished: ['T4'] });
+    cal.finish('S13');
+    expect(storage.gameData('advent')).toEqual({ finished: ['S13'] });
     storage.resetProgress();
     expect(cal.progress()).toEqual({ finished: [] });
   });
 
   it('drops unknown or broken stored data', () => {
-    expect(parseProgress({ finished: ['T4', 'X9', 3, 'T4'] })).toEqual({ finished: ['T4'] });
+    expect(parseProgress({ finished: ['S13', 'X9', 3, 'S13'] })).toEqual({ finished: ['S13'] });
     expect(parseProgress('nonsense')).toEqual({ finished: [] });
   });
 });
 
 describe('the doors', () => {
-  it('none is built yet: every open day says "wird noch gebaut"', () => {
-    expect(Object.keys(DOORS)).toEqual([]);
+  it('only the built doors play; every other open day says "wird noch gebaut"', () => {
+    expect(Object.keys(DOORS)).toEqual(['G1']);
     const storage = new AppStorage(new MemoryKeyValue(), CONTENT);
     const cal = new AdventCalendar(storage, () => d('2026-12-24'));
-    expect(cal.days().every((e) => e.status === 'building')).toBe(true);
+    expect(cal.day(1)?.status).toBe('open');
+    expect(cal.day(1)?.door?.title).toBe('Der Geldwechsler');
+    expect(cal.days().filter((e) => e.day > 1).every((e) => e.status === 'building')).toBe(true);
   });
 });

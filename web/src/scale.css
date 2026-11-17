@@ -1,0 +1,421 @@
+/* Der Geldwechsler (advent/scale-view.ts): the table, the coins, the scale, the cards. Hover only where there is a hover. */
+:root {
+  --sc-coin: #f1c84b;
+  --sc-coin-edge: #b8860b;
+  --sc-coin-text: #3a2a05;
+  --sc-slot: #9aa6b5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sc-coin: #e0b43a;
+    --sc-coin-edge: #7a5a0a;
+    --sc-slot: #5b6a80;
+  }
+}
+
+.sc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sc-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.sc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+
+.sc-tab {
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: 2px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.15;
+}
+
+.sc-tab small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.sc-tab.current {
+  border-color: var(--advent-gold-dark);
+  background: var(--advent-open-bg);
+}
+
+.sc-tab.solved b {
+  color: var(--green);
+}
+
+.sc-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sc-scale {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-bal svg {
+  width: 44px;
+  height: 22px;
+  display: block;
+}
+
+.sc-bal-post {
+  stroke: var(--muted);
+  stroke-width: 2.5;
+  fill: none;
+}
+
+.sc-bal-beam {
+  fill: var(--sc-coin);
+  stroke: var(--sc-coin-edge);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  transform-origin: 30px 8px;
+  transform: rotate(0deg);
+  transition: transform 0.4s ease-out;
+}
+
+.sc-scale[data-tilt='-1'] .sc-bal-beam {
+  transform: rotate(-12deg);
+}
+
+.sc-scale[data-tilt='1'] .sc-bal-beam {
+  transform: rotate(12deg);
+}
+
+.sc-scale-text {
+  min-width: 7.5em;
+}
+
+.sc-counts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.sc-counts > span:first-child {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.sc-hint {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.7rem;
+  background: var(--advent-scene-bg);
+  border: 1px solid var(--advent-scene-border);
+  font-weight: 600;
+}
+
+.sc-hint.sc-ok {
+  border-color: var(--green);
+  background: var(--green-bg);
+}
+
+.sc-hand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.2rem;
+}
+
+.sc-hand-empty {
+  color: var(--muted);
+}
+
+.sc-label {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.1;
+}
+
+/* the table: old stack | middle | new stack */
+.sc-table {
+  display: grid;
+  grid-template-columns: 50px 1fr 50px;
+  gap: 0.3rem;
+  align-items: start;
+}
+
+.sc-middle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 4rem;
+}
+
+.sc-col,
+.sc-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.sc-zone {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 2px dashed var(--sc-slot);
+  border-radius: 0.6rem;
+}
+
+.sc-divider {
+  min-width: 50px;
+}
+
+.sc-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 46px;
+  padding: 2px;
+  border-radius: 0.5rem;
+}
+
+.sc-stack.sc-empty {
+  min-height: 28px;
+  border: 2px dashed var(--sc-slot);
+  background: transparent;
+}
+
+.sc-coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 26px;
+  padding: 0 0.3rem;
+  border: 2px solid var(--sc-coin-edge);
+  border-radius: 999px;
+  background: var(--sc-coin);
+  color: var(--sc-coin-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+.sc-coin.sc-pivot {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.sc-coin.sc-held {
+  height: 30px;
+  min-width: 56px;
+}
+
+button.sc-take {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.sc-stack.sc-solved-stack .sc-coin {
+  border-color: var(--green);
+}
+
+.sc-sub-btn {
+  padding: 2px;
+  border: 2px dashed var(--accent);
+  border-radius: 0.6rem;
+  background: transparent;
+  cursor: pointer;
+  min-width: 50px;
+}
+
+.sc-sub-btn.sc-sel,
+.sc-sub-btn.sc-sel .sc-stack {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--advent-open-bg);
+}
+
+.sc-sub-btn:disabled {
+  cursor: default;
+}
+
+.sc-gap {
+  height: 0;
+}
+
+.sc-out .sc-stack {
+  background: var(--advent-finished-bg);
+}
+
+.sc-btn {
+  min-height: 44px;
+  padding: 0.3rem 0.6rem;
+  border: 2px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.sc-btn.sc-weigh,
+.sc-btn.sc-new-btn {
+  min-width: 50px;
+  min-height: 40px;
+  padding: 0.2rem 0.2rem;
+  font-size: 0.78rem;
+  line-height: 1.1;
+}
+
+.sc-btn.sc-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.sc-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .sc-btn:hover:not(:disabled),
+  .sc-sub-btn:hover:not(:disabled),
+  .sc-tab:hover {
+    border-color: var(--accent);
+  }
+  button.sc-take:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+.sc-btn:focus-visible,
+.sc-sub-btn:focus-visible,
+.sc-tab:focus-visible,
+button.sc-take:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sc-solved {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* the next action nods */
+.sc-pulse {
+  animation: sc-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes sc-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(55, 118, 171, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(55, 118, 171, 0);
+  }
+}
+
+.sc-shake {
+  animation: sc-shake 0.3s ease-in-out;
+}
+
+@keyframes sc-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+/* the cards */
+.sc-explains {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sc-explain {
+  padding: 0.6rem 0.9rem;
+}
+
+.sc-explain summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.sc-explain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+}
+
+.sc-explain-body p {
+  margin: 0;
+}
+
+.sc-py {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
+.sc-py-line {
+  display: block;
+  white-space: pre;
+}
+
+.sc-py-note {
+  color: var(--code-comment);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-pulse,
+  .sc-shake {
+    animation: none;
+  }
+  .sc-bal-beam {
+    transition: none;
+  }
+  .sc-pulse {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

@@ -23,6 +23,7 @@ import './robot-work.css';
 import './factory.css';
 import './elevator.css';
 import './advent.css';
+import './scale.css';
 
 const storage = new AppStorage(localStorage, CONTENT);
 

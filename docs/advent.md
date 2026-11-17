@@ -4,7 +4,7 @@
 player decides, there are no points, stars or scores (success shows in the game itself). The content of the doors is
 planned in [advent-interactive.md](advent-interactive.md) (the written-out versions are binding).
 
-**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange, the Fadenbrett and the doors T4, S13, C2, S3 and C7 built, the other 19 doors not yet**; the route is `#/advent`, listed first under "Spiele"
+**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange, the Fadenbrett and the doors T4, S13, C2, N12, S3 and C7 built, the other 18 doors not yet**; the route is `#/advent`, listed first under "Spiele"
 on Home. The calendar is German only; its Home card is translated.
 
 ## Which day, which door
@@ -141,6 +141,45 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   letter starting now has a reason Hartwig accepts; days 9–12 have a few ordinary letters; Ruprecht is fetched and let
   go, for the others the chancellor objects before anyone is arrested; Bertram and Konrad get Albrecht's reply; the
   wrong choices in step 3 for Hildegard, the lords and Gerold are not in the doc.
+
+## N12 Der Löwe der Herzogin
+
+- Rules and data (pure): `web/src/advent/banner.ts`. The duchess' lion (rampant, looking left, red on gold, black
+  eye and claws) as shapes on a 100 × 100 field (`lion(look)`: mane, snout lion/cat/dog, ears, three or four legs,
+  mouth, tongue, tail, lean, mirrored); `rasterize(shapes, n)` samples 5 × 5 points per square (black counts three
+  times). At 12 × 12 the painter's lion is drawn by hand (`LION_12`, a rasterization loses the jaw and the gaps
+  between the legs; it agrees with the rasterized one on two squares of three), `painterGrid(n)`. The letter:
+  `letterLine` in words („Reihe 1: Gold, Gold, Rot, …“), described („dunkles Rot wie Kirschen“) or numbers with the
+  colour table 1 Gold, 2 Rot, 3 Schwarz („Reihe 1: 1 1 2 …“); `readLetter` weaves it back. 288 squares a page, a
+  scribe writes a page a day, three copies: 144 / 576 / 2304 squares, ½ / 2 / 8 pages, 1½ / 6 / 24 days; `verdict`:
+  12 blocky from the chapel door, 48 looks the same as 24 from there but takes over three weeks, 24 is right.
+  `HAND_COPIES`, `WORD_LIONS`, `CHERRY_REDS`, `translated` are Schritt 1 and 2's failures. Unit tests check the
+  doc's numbers and that the copies drift and the letter in numbers copies exactly. No run-length abbreviation: that
+  stays with N6.
+- Screen: `web/src/advent/banner-view.ts`, door data `web/src/advent/doors/n12-banner.ts`. The workshop: the duchess
+  (calm, happy, frowning, cross) with her painting on an easel and a speech bubble, the road with a messenger who
+  rides from loom to loom carrying what is sent (painting, scroll, letter, letter with threads), three looms
+  (Brügge, Arras, Tournai) on which the banner comes up row by row with a shuttle; each weaver speaks in a bubble
+  under his loom (green when it works, red when not). Equal banners glow. "Schneller" while it plays.
+- Steps: (1) Wie verschicken? the painting copied from town to town (Brügge close, Arras a cat, Tournai a dog's
+  snout), the description in words (three legs, a tongue, Tournai reads „links“ from behind the shield and his lion
+  looks right), the letter (three equal 12 × 12 lions; ends the step). (2) Den Brief schreiben: a 12 × 12 grid over
+  the pale painting, Gold/Rot/Schwarz, tap or drag to paint (the grid takes the touch); the letter in words writes
+  itself below, the row just painted marked; after five squares "Den Rest malt der Lehrling" fills every square the
+  player has not touched from `LION_12`. Sent off: Brügge weaves, Arras' bubble shows twelve reds, Tournai "Ich
+  verstehe kein Deutsch." Then: describe closer (two different cherry reds, Tournai still nothing), translate
+  (Arras weaves yellow for „jaune“, Tournai's translator drops a row), the colour table (the letter turns into
+  numbers row by row with three threads on top; three equal lions; ends the step). (3) Wie fein? 12 / 24 / 48
+  buttons, the banner up close or "Mit der Herzogin an die Kapellentür treten" (a chapel in perspective with the
+  banner small and slightly blurred above the altar: 12 blocky, 24 and 48 alike); squares, pages as sheets, the
+  scribes' days; the duchess comments every change. "Mit n × n weben lassen": 12 is refused at the door, 48 runs 24
+  day squares and she is cross, 24 runs six days, the three looms weave equal 24 × 24 lions and the chapel glows.
+- Help: step 2 level 3 lets the apprentice paint the rest; step 3 level 3 makes the chapel-door button beckon.
+- Choices not in the doc: the 12 × 12 lion is drawn by hand; the bubbles' words; the description's third lion
+  looks right (heraldic left); Tournai's weaver stays without German when the colours are only described; the
+  translations' mistakes (yellow, a dropped row); a page is 288 squares (so 144 is half a page, as in the doc);
+  the player's own painting is woven in step 2 and is the 12 × 12 of step 3, 24 and 48 come from the painter's
+  picture; the doc's slider-like choice is three buttons (C7 has the slider).
 
 ## The Zeitleiste (C2, later C1)
 
@@ -308,6 +347,6 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 
 ## Tests
 
-`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, the Zeitleiste with a
+`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, N12's lion, letter and numbers, the Zeitleiste with a
 C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order, the Warteschlange with N5/N7-like toys, C7's table and rules) and
-`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, S3 and C7 played to the end with `?heute=`).
+`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, N12, S3 and C7 played to the end with `?heute=`).

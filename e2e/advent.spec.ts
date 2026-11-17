@@ -2,12 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY_TO_DOOR } from '../web/src/advent/calendar.ts';
 import { stored } from './helpers.ts';
 
-/** The days T4 (Das Gold des Drachen), S13 (Das Postbuch), C2 (Zwei Schreiber, ein Kassenbuch), S3 (Das Schnappschloss) and C7 (Die Sanduhr der Audienz) are on for now (the order is provisional). */
+/** The days T4 (Das Gold des Drachen), S13 (Das Postbuch), C2 (Zwei Schreiber, ein Kassenbuch), N12 (Der Löwe der Herzogin), S3 (Das Schnappschloss) and C7 (Die Sanduhr der Audienz) are on for now (the order is provisional). */
 const T4_DAY = DAY_TO_DOOR.indexOf('T4') + 1;
 const C2_DAY = DAY_TO_DOOR.indexOf('C2') + 1;
 const S3_DAY = DAY_TO_DOOR.indexOf('S3') + 1;
 const C7_DAY = DAY_TO_DOOR.indexOf('C7') + 1;
 const S13_DAY = DAY_TO_DOOR.indexOf('S13') + 1;
+const N12_DAY = DAY_TO_DOOR.indexOf('N12') + 1;
 
 /** Opens the calendar as if today were `date` (the `?heute=` override). */
 async function openCalendar(page: Page, date: string) {
@@ -76,8 +77,8 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   await expect(door(page, 3)).toHaveAttribute('data-status', 'locked');
   for (const day of [T4_DAY, S13_DAY]) if (day <= 2) await expect(door(page, day)).toHaveAttribute('data-status', 'open');
   // A day whose door is not built yet says so.
-  await openCalendar(page, '2026-12-04');
-  const unbuilt = [1, 2, 3, 4].find((d) => !['T4', 'S13', 'C2', 'S3', 'C7'].includes(DAY_TO_DOOR[d - 1]!))!;
+  await openCalendar(page, '2026-12-06');
+  const unbuilt = [1, 2, 3, 4, 5, 6].find((d) => !['T4', 'S13', 'C2', 'N12', 'S3', 'C7'].includes(DAY_TO_DOOR[d - 1]!))!;
   await expect(door(page, unbuilt)).toHaveAttribute('data-status', 'building');
   await door(page, unbuilt).click();
   await expect(page.getByTestId('advent-notice')).toContainText('wird noch gebaut');
@@ -833,4 +834,159 @@ test('S13: who else to arrest, Hartwig reads the book in the Neue Lage, then "Wo
   expect(await stored(page, 'points')).toBeNull();
   await page.getByTestId('advent-done').click();
   await expect(door(page, S13_DAY)).toHaveAttribute('data-status', 'finished');
+});
+
+async function openN12(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openCalendar(page, `2026-12-${String(N12_DAY).padStart(2, '0')}`);
+  await door(page, N12_DAY).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Der Löwe der Herzogin');
+  await expect(page.getByTestId('advent-door')).toContainText('Herzogin Kunigunde');
+  await page.getByTestId('advent-next').click();
+}
+const loom = (page: Page, i: number) => page.getByTestId(`n12-loom-${i}`);
+const woven = async (page: Page) => Promise.all([0, 1, 2].map((i) => loom(page, i).getAttribute('data-grid')));
+
+/** Paints a few squares by dragging over the grid (row `row`, columns `from` to `to`). */
+async function drag(page: Page, row: number, from: number, to: number) {
+  const box = (await page.getByTestId('n12-grid').boundingBox())!;
+  const cell = box.width / 12;
+  await page.mouse.move(box.x + cell * (from + 0.5), box.y + cell * (row + 0.5));
+  await page.mouse.down();
+  await page.mouse.move(box.x + cell * (to + 0.5), box.y + cell * (row + 0.5), { steps: 8 });
+  await page.mouse.up();
+}
+
+test('N12: how to send the lion: copied paintings drift, words differ, the letter weaves three equal lions', async ({ page }) => {
+  await openN12(page);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Wie verschicken?');
+  await expect(page.getByTestId('n12-say')).toContainText('Drei Banner');
+  await page.getByTestId('n12-send-0').click();
+  await expect(page.getByTestId('n12-say')).toContainText('Hundeschnauze');
+  await expect(page.getByTestId('n12-bubble-2')).toContainText('Löwe?');
+  let g = await woven(page);
+  expect(new Set(g).size).toBe(3);
+  await expect(page.getByTestId('n12-send-0')).toHaveClass(/tried/);
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+
+  await page.getByTestId('n12-send-1').click();
+  await expect(page.getByTestId('n12-say')).toContainText('keiner wie der andere');
+  g = await woven(page);
+  expect(new Set(g).size).toBe(3);
+
+  await page.getByTestId('n12-send-2').click();
+  await expect(page.getByTestId('n12-say')).toContainText('Drei gleiche Löwen');
+  g = await woven(page);
+  expect(g[0]).toMatch(/^12:/);
+  expect(new Set(g).size).toBe(1);
+  await expect(page.getByTestId('n12-send-scene')).toContainText('Die dritte Abschrift ist genau wie die erste');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+});
+
+test('N12: painting the letter square by square, the apprentice, which red, and the colour table', async ({ page }) => {
+  await openN12(page);
+  await page.getByTestId('n12-send-2').click();
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Den Brief schreiben');
+  await expect(page.getByTestId('n12-send-letter')).toBeDisabled();
+  await expect(page.locator('[data-testid="n12-letter"] li').first()).toHaveText('Reihe 1: Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold');
+  // Dragging paints red; the letter writes itself.
+  await drag(page, 0, 2, 2);
+  await expect(page.locator('[data-testid="n12-letter"] li').first()).toHaveText('Reihe 1: Gold, Gold, Rot, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold');
+  await page.getByTestId('n12-wool-black').click();
+  await drag(page, 2, 2, 2);
+  await expect(page.locator('[data-testid="n12-letter"] li').nth(2)).toContainText('Reihe 3: Gold, Gold, Schwarz');
+  await page.getByTestId('n12-wool-red').click();
+  await drag(page, 1, 1, 5);
+  await expect(page.getByTestId('n12-apprentice')).toBeVisible();
+  await page.getByTestId('n12-apprentice').click();
+  await expect(page.locator('[data-testid="n12-letter"] li').nth(1)).toHaveText('Reihe 2: Gold, Rot, Rot, Rot, Rot, Rot, Rot, Rot, Gold, Gold, Rot, Gold');
+  await page.getByTestId('n12-send-letter').click();
+
+  // Brügge weaves, Arras asks which red, Tournai has no German.
+  await expect(page.getByTestId('n12-bubble-1')).toContainText('Welches Rot?');
+  await expect(page.getByTestId('n12-bubble-2')).toContainText('Ich verstehe kein Deutsch.');
+  await expect(loom(page, 0)).toHaveAttribute('data-rows', '12');
+  await expect(loom(page, 1)).toHaveAttribute('data-rows', '0');
+
+  await page.getByTestId('n12-colour-0').click();
+  await expect(page.getByTestId('n12-say')).toContainText('Zwei verschiedene Rot');
+  let g = await woven(page);
+  expect(g[0]).not.toBe(g[1]);
+  await page.getByTestId('n12-colour-1').click();
+  await expect(page.getByTestId('n12-say')).toContainText('drei Fassungen');
+  g = await woven(page);
+  expect(new Set(g).size).toBe(3);
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+
+  await page.getByTestId('n12-colour-2').click();
+  await expect(page.getByTestId('n12-letter-table')).toBeVisible();
+  await expect(page.locator('[data-testid="n12-letter"] li').nth(1)).toHaveText('Reihe 2: 1 2 2 2 2 2 2 2 1 1 2 1');
+  await expect(page.getByTestId('n12-say')).toContainText('Drei gleiche Löwen');
+  g = await woven(page);
+  expect(new Set(g).size).toBe(1);
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+});
+
+test('N12: how fine: the chapel door, 12 blocky, 48 too slow, 24 woven; then "Wo gibt es das heute?"', async ({ page }) => {
+  await openN12(page);
+  await page.getByTestId('n12-send-2').click();
+  await page.getByTestId('advent-next').click();
+  await page.getByTestId('advent-help').click();
+  await page.getByTestId('advent-help').click();
+  await page.getByTestId('advent-help').click();
+  await page.getByTestId('n12-send-letter').click();
+  await page.getByTestId('n12-colour-2').click();
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Wie fein?');
+  await expect(page.getByTestId('n12-say')).toContainText('Bauklötzen');
+  const facts = page.getByTestId('n12-facts');
+  await expect(facts).toContainText('144 Kästchen');
+  await expect(facts).toContainText('eine halbe Seite');
+  await expect(facts).toContainText('anderthalb Tage');
+  await page.getByTestId('n12-size-24').click();
+  await expect(facts).toContainText('576 Kästchen');
+  await expect(facts).toContainText('2 Seiten');
+  await expect(facts).toContainText('6 Tage');
+  await page.getByTestId('n12-size-48').click();
+  await expect(facts).toContainText('2.304 Kästchen');
+  await expect(facts).toContainText('8 Seiten');
+  await expect(facts).toContainText('24 Tage');
+
+  // Help level 3 points at the chapel door; from there 48 looks as fine as 24.
+  for (let i = 0; i < 3; i++) await page.getByTestId('advent-help').click();
+  await expect(page.getByTestId('n12-door')).toHaveClass(/n12-pointed/);
+  await page.getByTestId('n12-door').click();
+  await expect(page.getByTestId('n12-view')).toHaveAttribute('data-at', 'door');
+  await expect(page.getByTestId('n12-say')).toContainText('Feiner sehe ich ihn von hier nicht');
+  await page.getByTestId('n12-size-12').click();
+  await expect(page.getByTestId('n12-say')).toContainText('Bauklötze, sogar von hier hinten');
+
+  await page.getByTestId('n12-order').click();
+  await expect(page.getByTestId('n12-say')).toContainText('So nicht');
+  await expect(page.getByTestId('n12-size-12')).toHaveClass(/tried/);
+  await page.getByTestId('n12-size-48').click();
+  await page.getByTestId('n12-order').click();
+  await expect(page.getByTestId('n12-days')).toHaveAttribute('data-done', '24');
+  await expect(page.getByTestId('n12-say')).toContainText('Drei Wochen');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('n12-size-24').click();
+  await page.getByTestId('n12-order').click();
+  await expect(page.getByTestId('n12-days')).toHaveAttribute('data-done', '6');
+  await expect(page.getByTestId('n12-fine-scene')).toContainText('in sechs Tagen fertig');
+  const g = await woven(page);
+  expect(g[0]).toMatch(/^24:/);
+  expect(new Set(g).size).toBe(1);
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');
+  await page.getByRole('button', { name: /12 Kameras/ }).click();
+  await expect(page.getByTestId('advent-reply')).toContainText('So viele Augen hat kein Handy');
+  await page.getByRole('button', { name: /12 Millionen Kästchen/ }).click();
+  await expect(page.getByTestId('advent-resolution')).toContainText('Auflösung');
+  await expect(page.getByTestId('advent-resolution')).toContainText('Jacquard');
+  expect(await stored(page, 'advent')).toEqual({ finished: ['N12'] });
+  await page.getByTestId('advent-done').click();
+  await expect(door(page, N12_DAY)).toHaveAttribute('data-status', 'finished');
 });

@@ -19,11 +19,12 @@ const key = (chapter: Chapter, level: Level) => `${chapter}.${level}`;
 const gram = (w: number) => `${w} g`;
 const weighingText = (w: Weighing & { lighter: boolean }) => `${gram(w.a)} ${w.a < w.b ? '<' : '>'} ${gram(w.b)}`;
 
-const coin = (w: number, extra = '') => h('span', { class: `sc-coin${extra}`, 'data-w': String(w) }, gram(w));
+const coin = (w: number, extra = '', i = 0) =>
+  h('span', { class: `sc-coin${extra}`, 'data-w': String(w), style: `--i:${i};--cw:${40 + Math.round((w - 8) * 0.45)}px` }, gram(w));
 
 /** A stack as coins, top first. */
 function stack(coins: readonly number[], cls = '', mark?: (w: number, i: number) => string): HTMLElement {
-  return h('div', { class: `sc-stack ${cls}` }, ...coins.map((w, i) => coin(w, mark?.(w, i) ?? '')));
+  return h('div', { class: `sc-stack ${cls}` }, ...coins.map((w, i) => coin(w, mark?.(w, i) ?? '', i)));
 }
 
 const BALANCE = `<svg viewBox="0 0 60 30" aria-hidden="true" focusable="false">
@@ -50,6 +51,13 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     k: number;
   } | null = null;
   let selected: number | null = null;
+  /** What the last move did, in one short line, and the coin that just arrived (it pops). */
+  let note: string | null = null;
+  let pop: number | null = null;
+  /** The substack end that was just weighed with the hand coin. */
+  let cmp: { i: number; end: 'top' | 'bottom' } | null = null;
+  /** After a solved level: how it compares with the player's own earlier best. */
+  let winNote = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
 
@@ -82,6 +90,10 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     selected = null;
     scale = null;
     shake = null;
+    note = null;
+    pop = null;
+    cmp = null;
+    winNote = '';
     level = newLevel;
     table = new Table(chapter, LEVELS[level], rand);
     render();
@@ -93,6 +105,10 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
       const k = key(chapter, level);
       const n = table.comparisons;
       const best = bests.get(k);
+      if (best === undefined) winNote = 'Dein erster Versuch ist geschafft.';
+      else if (n < best) winNote = `Neuer Bestwert! Vorher: ${best}.`;
+      else if (n === best) winNote = 'So gut wie dein Bestwert.';
+      else winNote = `Dein Bestwert: ${best}. Geht es mit weniger?`;
       if (best === undefined || n < best) bests.set(k, n);
       explainBox.hidden = false;
       ctx.done();
@@ -109,12 +125,18 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
   // ---------------------------------------------------------------- the moves
 
   const take = () => {
+    cmp = null;
+    pop = null;
     if (table.take()) render();
   };
 
   const weighTop = (i: number) => {
     const placed = table.weighTop(i);
     shake = placed ? null : i;
+    cmp = { i, end: 'top' };
+    const l = table.last!;
+    note = placed ? `${gram(l.a)} ist leichter: sie liegt obenauf.` : `${gram(l.a)} ist schwerer: sie passt nicht obenauf.`;
+    pop = placed ? l.a : null;
     const last = table.last;
     if (table.result) moved();
     else weighed(last);
@@ -123,12 +145,19 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
   const weighBottom = (i: number) => {
     const placed = table.weighBottom(i);
     shake = placed ? null : i;
+    cmp = { i, end: 'bottom' };
+    const l = table.last!;
+    note = placed ? `${gram(l.a)} ist schwerer: sie rutscht nach unten.` : `${gram(l.a)} ist leichter: sie passt nicht nach unten.`;
+    pop = placed ? l.a : null;
     const last = table.last;
     if (table.result) moved();
     else weighed(last);
   };
 
   const newSub = () => {
+    cmp = null;
+    note = 'Ein neuer Stapel.';
+    pop = table.hand;
     table.newSub();
     moved();
   };
@@ -147,6 +176,8 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     }
     const a = selected;
     selected = null;
+    cmp = null;
+    const before = table.comparisons;
     const first = Math.min(a, i);
     if (ctx.reducedMotion) {
       table.merge(a, i);
@@ -156,6 +187,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
             tilt: table.last.a < table.last.b ? -1 : 1,
           }
         : null;
+      note = `Gemischt: ${table.comparisons - before} Wägungen.`;
       moved();
       return;
     }
@@ -186,6 +218,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
           play = null;
           busy = false;
           table.merge(a, i);
+          note = `Gemischt: ${steps.length} Wägungen.`;
           moved();
         }, WEIGH_MS);
         // The rest (one side empty) follows for free.
@@ -197,13 +230,16 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
   };
 
   const drawDivider = () => {
+    note = null;
     table.drawDivider();
     render();
   };
 
   const weighDivider = () => {
-    table.weighDivider();
+    const side = table.weighDivider();
     const last = table.last;
+    note = side === 'left' ? `${gram(last!.a)} ist leichter: nach links.` : `${gram(last!.a)} ist schwerer: nach rechts.`;
+    pop = last!.a;
     if (table.result) moved();
     else weighed(last);
   };
@@ -243,7 +279,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     const t = table;
     switch (t.phase) {
       case 'done':
-        return `Sortiert! ${t.comparisons} Wägungen.`;
+        return `Sortiert! ${t.comparisons} Wägungen. ${winNote}`;
       case 'draw':
         return 'Ziehe einen Teiler aus dem alten Stapel.';
       case 'take':
@@ -305,7 +341,9 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     const t = table;
     const merging = t.phase === 'merge' && !play;
     const holding = t.phase === 'hold';
-    const body = stack(coins, `${shake === i ? 'sc-shake' : ''}${selected === i ? ' sc-sel' : ''}`);
+    const body = stack(coins, `${shake === i ? 'sc-shake' : ''}${selected === i ? ' sc-sel' : ''}`, (_w, k) =>
+      (cmp?.i === i && holding && (cmp.end === 'top' ? k === 0 : k === coins.length - 1) ? ' sc-cmp' : ''),
+    );
     if (merging) {
       const b = h(
         'button',
@@ -349,9 +387,9 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
         if (n === play.skip) continue;
         if (n === play.at) {
           cols.push(
-            h('div', { class: 'sc-col sc-sub sc-merging' }, stack(play.a)),
-            h('div', { class: 'sc-col sc-sub sc-merging' }, stack(play.b)),
-            h('div', { class: 'sc-col sc-sub sc-out' }, stack(play.out)),
+            h('div', { class: 'sc-col sc-sub sc-merging' }, stack(play.a, '', (_w, i) => (i === 0 ? ' sc-cmp' : ''))),
+            h('div', { class: 'sc-col sc-sub sc-merging' }, stack(play.b, '', (_w, i) => (i === 0 ? ' sc-cmp' : ''))),
+            h('div', { class: 'sc-col sc-sub sc-out' }, stack(play.out, '', (_w, i) => (i === 0 ? ' sc-pop' : ''))),
           );
           continue;
         }
@@ -499,6 +537,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
             'data-testid': 'sc-hint',
             'aria-live': 'polite',
           },
+          note && t.phase !== 'done' ? h('span', { class: 'sc-note', 'data-testid': 'sc-note' }, note) : null,
           hint(),
         ),
         h(
@@ -531,6 +570,10 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
       ].filter((x): x is NonNullable<typeof x> => x !== null)),
     );
     explainBox.hidden = !hasSolved();
+    if (pop !== null && !ctx.reducedMotion) {
+      board.querySelector(`.sc-table .sc-coin[data-w="${pop}"]`)?.classList.add('sc-pop');
+    }
+    pop = null;
   }
 
   render();

@@ -68,6 +68,8 @@ test('Der Geldwechsler: the goal is in the picture, only weighings are counted, 
   await page.getByTestId('sc-top-0').click();
   await expect(page.getByTestId('sc-count')).toHaveText('Wägungen: 1');
   await expect(page.getByTestId('sc-scale')).toContainText('9 g < 17 g');
+  // The picture says what the weighing did.
+  await expect(page.getByTestId('sc-note')).toHaveText('9 g ist leichter: sie liegt obenauf.');
   // Nochmal (via level tab) restores the stack and the counter.
   await page.getByTestId('sc-level-1').click();
   await expect(page.getByTestId('sc-count')).toHaveText('Wägungen: 0');
@@ -76,6 +78,7 @@ test('Der Geldwechsler: the goal is in the picture, only weighings are counted, 
   const n = await count(page);
   await expect(page.getByTestId('sc-best')).toHaveText(`Bestwert: ${n}`);
   await expect(page.getByTestId('sc-hint')).toContainText('Sortiert');
+  await expect(page.getByTestId('sc-hint')).toContainText('erster Versuch');
   const weights = await page.locator('[data-testid="sc-new"] .sc-coin').allTextContents();
   expect(weights).toEqual(['9 g', '12 g', '17 g', '23 g', '30 g']);
   await page.getByTestId('sc-again').click();

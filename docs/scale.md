@@ -9,6 +9,8 @@ The point is to try things and see what they cost.
 
 **Status: built** as advent door G1 on day 1 (`web/src/advent/doors/geldwechsler.ts`, rules in `advent/scale.ts`, picture in `advent/scale-view.ts`, cards in `advent/scale-explain.ts`). It is German only and not a route of its own. The three chapters are the door's three steps; the three levels are tabs inside each step; a step's "Weiter" appears once one level of the chapter is solved. The player's own best per level lives as long as the page.
 
+**Feel (added later):** after every move one line says what it did ("9 g ist leichter: sie liegt obenauf.", "Gemischt: 4 Wägungen."); the coin just weighed against lights up, a placed coin pops, heavier coins are drawn a bit bigger, a solved stack shines coin by coin and the hint compares with the player's own earlier try ("Neuer Bestwert! Vorher: 11."). None of it with reduced motion except the text.
+
 ## Principles
 
 1. **Weights are visible, moves are limited.** Every coin shows its weight. Only the moves of the current chapter

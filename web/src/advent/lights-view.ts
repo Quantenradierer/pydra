@@ -7,11 +7,14 @@
  * wick should take; and one button (Anzünden, Schneller, Nächster Wunsch).
  *
  * Steps: the Küster's wick row by row (the flame ends at the bottom, the star stays dark), the player's own wick to the
- * star, the children's corner to the star, from the top to the children; then free. The doors stay the calendar's
- * buttons, with their state look; the flame never opens one.
+ * star, the children's corner to the star, from the top to the children, the children's greeting (letters on the
+ * candles, a ribbon on the tub that fills as the flame passes); then the Küster's rows against the player's own wick,
+ * one after the other; then free. After each wish a folded "Was steckt dahinter?" (lights-explain.ts). The doors stay
+ * the calendar's buttons (opened ones without their glow here, so only lit candles glow); the flame never opens one.
  */
 import { h, svg } from '../dom.ts';
-import { BOTTOM_LEFT, TOP, branch, children, isComplete, judge, order, wishes, type Part, type Rule, type Wish } from './lights.ts';
+import { BOTTOM_LEFT, GREETING, LETTERS, TOP, branch, children, isComplete, judge, order, wishes, type Part, type Rule, type Wish, type Wishes } from './lights.ts';
+import { explain } from './lights-explain.ts';
 import { STAR_AT, TREE_SIZE, doorBox, doorTree, placeAt } from './tree-view.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -146,7 +149,10 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
   wick.setAttribute('pathLength', '1');
   const burnt = document.createElementNS(NS, 'path');
   burnt.setAttribute('class', 'lt-burnt');
-  cord.append(casing, wick, burnt);
+  // The Küster's rows, kept faint while the player's own wick runs (the end scene).
+  const ghost = document.createElementNS(NS, 'path');
+  ghost.setAttribute('class', 'lt-ghost');
+  cord.append(ghost, casing, wick, burnt);
 
   const sparkLayer = document.createElementNS(NS, 'svg');
   sparkLayer.setAttribute('class', 'lt-sparks');
@@ -172,7 +178,48 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
   const startTag = tag('start');
   const endTag = tag('end');
 
-  const tree = doorTree(door, { starLit: false, label: 'Die 24 Türchen mit der Lichterkette', className: 'lt-tree', extras: [sparkLayer, speaker, startTag, endTag] });
+  // The children's letters, one at every candle's lower left corner, and their ribbon on the tub.
+  const letters = h(
+    'div',
+    { class: 'lt-letters', 'data-testid': 'lights-letters', hidden: true, 'aria-hidden': 'true' },
+    ...[...LETTERS].map(([d, ch]) => {
+      const bx = doorBox(d);
+      return h('span', { class: 'lt-letter', 'data-day': d, style: placeAt(bx.x - bx.half + 1, bx.y + bx.half - 1) }, ch);
+    }),
+  );
+  const cells: HTMLElement[] = [];
+  const ribbon = h(
+    'div',
+    { class: 'lt-ribbon', 'data-testid': 'lights-ribbon', hidden: true, role: 'img', style: placeAt(TREE_SIZE.w / 2, TREE_SIZE.h - 15) },
+    ...GREETING.split(' ').map((word) =>
+      h(
+        'span',
+        { class: 'lt-ribbon-word' },
+        ...[...word].map((ch) => {
+          const c = h('span', { class: 'lt-cell', 'data-want': ch }, ch);
+          cells.push(c);
+          return c;
+        }),
+      ),
+    ),
+  );
+  const showRibbon = (read: string) => {
+    cells.forEach((c, i) => {
+      const got = read[i];
+      c.textContent = got ?? c.dataset.want!;
+      c.classList.toggle('lt-got', got !== undefined);
+      c.classList.toggle('lt-wrong', got !== undefined && got !== c.dataset.want);
+    });
+    ribbon.setAttribute('aria-label', read ? `Die Kette liest: ${read}` : `Der Gruß: ${GREETING}`);
+    ribbon.dataset.read = read;
+  };
+
+  const tree = doorTree(door, {
+    starLit: false,
+    label: 'Die 24 Türchen mit der Lichterkette',
+    className: 'lt-tree',
+    extras: [letters, ribbon, sparkLayer, speaker, startTag, endTag],
+  });
   tree.querySelector('.advent-tree-art')!.after(cord);
   const star = tree.querySelector('.at-star')!;
   const nodeOf = (day: number) => tree.querySelector<HTMLElement>(`.advent-tree-node[data-day="${day}"]`)!;
@@ -201,13 +248,37 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
   );
   const action = h('button', { type: 'button', class: 'primary lt-action', 'data-testid': 'lights-action', hidden: true });
   const controls = h('div', { class: 'lt-controls' }, card, action);
-  const root = h('div', { class: 'lights', 'data-testid': 'lights' }, tree, controls);
+  const explainBody = h('div', { class: 'lt-explain-body' });
+  const explainBox = h(
+    'details',
+    { class: 'lt-explain advent-resolution', 'data-testid': 'lights-explain', hidden: true },
+    h('summary', {}, 'Was steckt dahinter?'),
+    explainBody,
+  );
+  explainBox.addEventListener('toggle', () => {
+    if (explainBox.open) explainBox.scrollIntoView({ block: 'nearest', behavior: rm ? 'auto' : 'smooth' });
+  });
+  const showExplain = (r: Rule | undefined) => {
+    explainBox.hidden = !r;
+    if (!r) return;
+    explainBox.open = false;
+    explainBody.replaceChildren(...explain(r, ownDown));
+    explainBox.dataset.kind = r === 'rows' ? 'rows' : r.join('-');
+    explainBox.classList.remove('lt-pop');
+    if (!rm) {
+      void explainBox.offsetWidth;
+      explainBox.classList.add('lt-pop');
+    }
+  };
+  const root = h('div', { class: 'lights', 'data-testid': 'lights' }, tree, controls, explainBox);
 
   // ---------------------------------------------------------------- state
 
-  let round = 0; // 0-2: the wishes; 3: free
+  let round = 0; // 0-3: the wishes; 4: the Küster's rows against the player's own; 5: free
   let rule: Rule | undefined = 'rows';
-  let ws: [Wish, Wish, Wish] = wishes(undefined);
+  let ws: Wishes = wishes(undefined);
+  let ownDown: Rule | undefined; // the player's wick from the top (third wish), for the end scene
+  let compareStep = 0;
   let wrong = 0;
   let running = false;
   let fast = false;
@@ -317,6 +388,8 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
     spark.classList.remove('lt-on');
     puff.classList.remove('lt-on');
     tree.dataset.lit = '0';
+    for (const l of letters.querySelectorAll('.lt-on')) l.classList.remove('lt-on');
+    showRibbon('');
     lit = false;
     for (const t of [startTag, endTag]) {
       t.classList.remove('lt-ok', 'lt-bad');
@@ -433,7 +506,7 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
     tree.dataset.running = '1';
     speaker.classList.add('lt-quiet');
     const days = order(rule);
-    const wish = round < 3 ? ws[round] : undefined;
+    const wish = round < 4 ? ws[round] : undefined;
     const out = wish ? judge(rule, wish) : undefined;
     const step = () => (fast ? 70 : rm ? 220 : 260);
 
@@ -449,6 +522,10 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
       nodeOf(d).classList.add('lt-lit');
       tree.dataset.lit = String(i + 1);
       burnt.setAttribute('d', pathOf(days.slice(0, i + 1)));
+      if (wish?.spell) {
+        letters.querySelector(`.lt-letter[data-day="${d}"]`)?.classList.add('lt-on');
+        showRibbon(out!.read.slice(0, i + 1));
+      }
       chimes.candle(i);
       prev = p;
       if (i === 0 && wish?.start !== undefined) {
@@ -476,16 +553,18 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
     }
     if (disposed) return;
     await wait(350);
-    if (wish && out) markTag(endTag, out.endOk);
-    const won = !!out && out.startOk && out.endOk;
+    if (wish?.end !== undefined && out) markTag(endTag, out.endOk);
+    const won = !!out && out.startOk && out.endOk && out.spellOk;
     if (!wish || won) tree.classList.add('lt-glow');
     await wait(wish ? 450 : 0);
     running = false;
     delete tree.dataset.running;
     card.classList.remove('lt-busy');
     if (disposed) return;
-    if (!wish) {
+    if (!wish && round === 4) compared();
+    else if (!wish) {
       speak('kuester', starLit ? 'Schön! Bis hinauf zum Stern.' : `Endet bei Kerze ${last}. Auch schön!`);
+      showExplain(rule);
       readyToLight();
     } else if (won) solved();
     else missed(out!, wish);
@@ -493,7 +572,7 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
 
   // ---------------------------------------------------------------- the wishes
 
-  const who = (r: number): Who => (r === 1 ? 'kinder' : 'kuester');
+  const who = (r: number): Who => (r === 1 || r === 3 ? 'kinder' : 'kuester');
 
   const missed = (out: ReturnType<typeof judge>, wish: Wish) => {
     if (round === 0 && rule === 'rows') {
@@ -514,7 +593,8 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
     wrong++;
     const kids = round === 1;
     let text: string;
-    if (!out.startOk) text = `Fängt bei Kerze ${out.first} an. ${kids ? `Wir stehen doch bei ${wish.start}!` : 'Ich steh doch oben!'}`;
+    if (!out.spellOk) text = `Da steht „${out.read.slice(0, 6)}…“. Das kann keiner lesen!`;
+    else if (!out.startOk) text = `Fängt bei Kerze ${out.first} an. ${kids ? `Wir stehen doch bei ${wish.start}!` : 'Ich steh doch oben!'}`;
     else if (wish.end === 'star') text = `Endet bei Kerze ${out.last}. Der Stern bleibt dunkel.`;
     else text = `Endet bei Kerze ${out.last}. Die Kinder stehen bei ${wish.end}!`;
     speak(who(round), text);
@@ -530,52 +610,95 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
 
   const hint = (): string => {
     const w = ws[round]!;
-    if (round === 0) return 'Kerze 24 hängt ganz oben. Die Kerze selbst: zuerst oder zuletzt?';
+    if (round === 0) return 'Jede Kerze erst, wenn alles unter ihr brennt. Die Kerze: zuerst oder zuletzt?';
     if (round === 1) return w.start === BOTTOM_LEFT ? 'Kerze 1 hängt ganz links unten. Welcher Ast zuerst?' : 'Kerze 7 hängt ganz rechts unten. Welcher Ast zuerst?';
-    return 'Oben anfangen heißt: die Kerze selbst zuerst. Welcher Ast zuletzt?';
+    if (round === 2) return 'Eine Kerze muss brennen, bevor sie ihre Äste anzündet. Welcher Ast zuletzt?';
+    return 'Links von jeder Kerze hängt, was im Gruß davor kommt.';
   };
 
   const solved = () => {
+    showExplain(rule);
     if (round === 0) {
       ws = wishes(order(rule!)[0]);
-      speak('kuester', 'Herrlich! Der Stern leuchtet als Letztes.');
+      speak('kuester', 'Herrlich! Erst alles darunter, zuletzt der Stern.');
       setAction('Nächster Wunsch', () => startRound(1), true);
     } else if (round === 1) {
       speak('kinder', 'Juhu! Von uns bis hinauf zum Stern!');
       setAction('Nächster Wunsch', () => startRound(2), true);
+    } else if (round === 2) {
+      ownDown = rule;
+      speak('kuester', 'Genau! Jede Kerze brennt vor ihren Ästen.');
+      setAction('Nächster Wunsch', () => startRound(3), true);
     } else {
       star.classList.add('lit');
       chimes.star();
-      speak('kuester', 'Genau so! Jetzt kannst du jede Kette legen.');
-      root.dataset.done = '1';
-      setAction('Frei legen', () => startRound(3));
+      speak('kinder', 'Juhu! Schöne Weihnacht euch allen!');
+      setAction('Weiter', () => startRound(4), true);
     }
+  };
+
+  /** The end scene, one wick after the other: first the Küster's rows, then the player's own from the top. */
+  const compared = () => {
+    if (compareStep === 0) {
+      compareStep = 1;
+      speak('kuester', 'Reihe für Reihe: erst die ganze Breite.');
+      void (async () => {
+        await wait(rm ? 600 : 1800);
+        if (disposed) return;
+        putOut();
+        ghost.setAttribute('d', pathOf(order('rows')));
+        rule = ownDown ?? ['self', 'left', 'right'];
+        layWick();
+        speak('kuester', 'Und deine: erst ganz hinab, dann zurück.');
+        setAction('Deine zeigen', () => void light(), true);
+      })();
+      return;
+    }
+    speak('kuester', 'Meine geht in die Breite, deine in die Tiefe. Schau unten nach!');
+    showExplain('rows');
+    root.dataset.done = '1';
+    setAction('Frei legen', () => startRound(5));
   };
 
   const startRound = (r: number) => {
     round = r;
     wrong = 0;
     root.dataset.round = String(r);
+    showExplain(undefined);
+    ghost.setAttribute('d', '');
+    letters.hidden = r !== 3;
+    ribbon.hidden = r !== 3;
     putOut();
-    const w = r < 3 ? ws[r] : undefined;
+    const w = r < 4 ? ws[r] : undefined;
     placeTag(startTag, 'start', w?.start);
     placeTag(endTag, 'end', w?.end);
     if (r === 0) {
-      speak('kuester', 'Der Stern soll als Letztes leuchten. Zünd an!');
+      speak('kuester', 'Der Stern leuchtet erst, wenn alles unter ihm brennt. Zünd an!');
       readyToLight();
       return;
     }
     hideAction();
-    // A new wish starts with an empty card (the wick comes off).
-    if (r < 3) {
-      parts = [];
-      rule = undefined;
+    // The end scene: the card steps aside (it keeps its place), the Küster's rows come back first.
+    card.classList.toggle('lt-away', r === 4);
+    if (r === 4) {
+      compareStep = 0;
+      rule = 'rows';
       layWick();
-      showParts();
+      speak('kuester', 'Zwei Wege von oben. Erst meiner, wie am Anfang.');
+      void wait(rm ? 0 : 700).then(() => {
+        if (!disposed && round === 4) setAction('Meinen zeigen', () => void light(), true);
+      });
+      return;
     }
+    // A new wish (and free play) starts with an empty card (the wick comes off).
+    parts = [];
+    rule = undefined;
+    layWick();
+    showParts();
     // One thing at a time: the wish first, then the button.
-    if (r === 1) speak('kinder', `Wir zünden hier unten bei Kerze ${w!.start} an. Stern zuletzt!`);
-    else if (r === 2) speak('kuester', `Ich zünde oben an. Zuletzt soll Kerze ${w!.end} brennen.`);
+    if (r === 1) speak('kinder', `Wir sind klein: Anfang unten bei Kerze ${w!.start}. Stern zuletzt!`);
+    else if (r === 2) speak('kuester', 'Jede Kerze reicht ihr Licht an ihre Äste. Zuletzt zu den Kindern!');
+    else if (r === 3) speak('kinder', 'Wir haben Buchstaben aufgehängt. Die Kette soll unseren Gruß lesen!');
     else speak('kuester', 'Leg die Schnur, wie du willst.');
     void wait(rm ? 0 : 700).then(() => {
       if (!disposed && round === r && !running && rule) readyToLight();

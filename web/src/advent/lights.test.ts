@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { branch, children, isComplete, judge, order, wishes, type Part, type Rule } from './lights.ts';
+import { GREETING, LETTERS, branch, children, isComplete, judge, order, reads, ruleKind, wishes, type Part, type Rule } from './lights.ts';
 
 const K: Part = 'self';
 const L: Part = 'left';
@@ -56,13 +56,40 @@ describe('the Lichterkette on the 24-door fir', () => {
   });
 
   it('each wish has exactly one rule that fulfils it (the first: two), and the Küster’s rows fail the first', () => {
-    const fits = (w: ReturnType<typeof wishes>[number]) => ALL.filter((r) => { const o = judge(r, w); return o.startOk && o.endOk; });
+    const fits = (w: ReturnType<typeof wishes>[number]) => ALL.filter((r) => { const o = judge(r, w); return o.startOk && o.endOk && o.spellOk; });
     for (const firstStart of [1, 7]) {
-      const [a, b, c] = wishes(firstStart);
+      const [a, b, c, d] = wishes(firstStart);
+      expect(fits(d)).toEqual([[L, K, R]]);
       expect(fits(a)).toEqual([[L, R, K], [R, L, K]]);
       expect(judge('rows', a)).toMatchObject({ first: 24, last: 7, endOk: false, starLit: false });
       expect(fits(b)).toEqual([firstStart === 1 ? [R, L, K] : [L, R, K]]);
       expect(fits(c)).toEqual([firstStart === 1 ? [K, L, R] : [K, R, L]]);
     }
+  });
+
+  it('the greeting: one letter per candle, read only by left branch, candle, right branch', () => {
+    expect(LETTERS.size).toBe(24);
+    expect(GREETING.replace(/ /g, '')).toHaveLength(24);
+    expect(reads([L, K, R])).toBe('SCHÖNEWEIHNACHTEUCHALLEN');
+    for (const r of ALL.filter((r) => (r as Part[]).join() !== [L, K, R].join())) expect(reads(r)).not.toBe(reads([L, K, R]));
+    expect(reads('rows')).not.toBe(reads([L, K, R]));
+    expect(judge([L, K, R], { spell: GREETING })).toMatchObject({ spellOk: true, startOk: true, endOk: true });
+    expect(judge([L, R, K], { spell: GREETING })).toMatchObject({ spellOk: false, read: reads([L, R, K]) });
+  });
+
+  it('a search tree: at every candle its left branch comes earlier in the greeting, its right branch later', () => {
+    const pos = new Map(order([L, K, R]).map((d, i) => [d, i]));
+    const kids = children();
+    for (const [d, k] of kids) {
+      if (k.left) for (const x of branch(k.left)) expect(pos.get(x)!).toBeLessThan(pos.get(d)!);
+      if (k.right) for (const x of branch(k.right)) expect(pos.get(x)!).toBeGreaterThan(pos.get(d)!);
+    }
+  });
+
+  it('names the rules: where the candle stands decides pre-, in- or post-order', () => {
+    expect(ruleKind([K, L, R])).toBe('pre');
+    expect(ruleKind([R, K, L])).toBe('in');
+    expect(ruleKind([R, L, K])).toBe('post');
+    expect(ruleKind('rows')).toBe('rows');
   });
 });

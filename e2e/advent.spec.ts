@@ -94,13 +94,14 @@ async function lightWick(page: Page) {
 
 const part = (page: Page, p: 'self' | 'left' | 'right') => page.getByTestId(`lights-part-${p}`);
 
-test('Lichterkette: always there, even in November; the Küster’s rows, then the three wishes; no door opens', async ({ page }) => {
+test('Lichterkette: always there, even in November; the Küster’s rows, the four wishes with “Was steckt dahinter?”, rows against depth; no door opens', async ({ page }) => {
+  test.setTimeout(90_000);
   await openCalendar(page, '2026-11-20');
   await page.getByTestId('advent-lights').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lichterkette');
   const say = page.getByTestId('lights-say');
   // The Küster's wish, the goal at the star, one button; the card comes later.
-  await expect(say).toHaveText('Der Stern soll als Letztes leuchten. Zünd an!');
+  await expect(say).toHaveText('Der Stern leuchtet erst, wenn alles unter ihm brennt. Zünd an!');
   await expect(page.getByTestId('lights-tag-end')).toHaveAttribute('data-at', 'star');
   await expect(page.getByTestId('lights-tag-start')).toBeHidden();
   await expect(page.getByTestId('lights-card')).toBeHidden();
@@ -134,11 +135,21 @@ test('Lichterkette: always there, even in November; the Küster’s rows, then t
   await lightWick(page);
   await expect(page.locator('.at-star')).toHaveClass(/lit/);
   await expect(page.getByTestId('lights-tag-end')).toHaveClass(/lt-ok/);
-  await expect(say).toContainText('Der Stern leuchtet als Letztes');
+  await expect(say).toContainText('zuletzt der Stern');
+  // "Was steckt dahinter?": folded, opens to the name, the rule as Python with the candle's line lit, an example.
+  const explain = page.getByTestId('lights-explain');
+  await expect(explain).toBeVisible();
+  await expect(explain).not.toHaveAttribute('open', '');
+  await explain.locator('summary').click();
+  await expect(explain).toContainText('Postorder');
+  await expect(explain.locator('.lt-py-hot')).toHaveText(/zuenden\(kerze\)/);
+  await expect(explain.getByTestId('lights-code')).toContainText('kette(kerze.links)');
+  await expect(explain).toContainText('löscht dein Rechner einen Ordner');
 
   // The children stand at the other corner (7): the same order starts at 1.
   await page.getByTestId('lights-action').filter({ hasText: 'Nächster Wunsch' }).click();
-  await expect(say).toContainText('bei Kerze 7 an');
+  await expect(say).toContainText('Anfang unten bei Kerze 7');
+  await expect(page.getByTestId('lights-explain')).toBeHidden();
   await expect(page.getByTestId('lights-tag-start')).toHaveAttribute('data-at', '7');
   // A new wish starts with an empty card; a tapped part shows its branch on the tree.
   await expect(page.getByTestId('lights-card')).toHaveAttribute('data-order', '');
@@ -167,9 +178,45 @@ test('Lichterkette: always there, even in November; the Küster’s rows, then t
   await part(page, 'self').click();
   await part(page, 'left').click();
   await lightWick(page);
-  await expect(page.getByTestId('lights')).toHaveAttribute('data-done', '1');
-  await expect(say).toContainText('Jetzt kannst du jede Kette legen');
+  await expect(say).toContainText('Jede Kerze brennt vor ihren Ästen');
   await expect(page.locator('.lt-last')).toHaveCount(0);
+  await expect(page.getByTestId('lights-explain')).toHaveAttribute('data-kind', 'self-left-right');
+  await page.getByTestId('lights-explain').locator('summary').click();
+  await expect(page.getByTestId('lights-explain')).toContainText('Preorder');
+
+  // The children's greeting: letters on the candles, a ribbon on the tub; only left, candle, right reads it.
+  await page.getByTestId('lights-action').filter({ hasText: 'Nächster Wunsch' }).click();
+  await expect(say).toContainText('Die Kette soll unseren Gruß lesen');
+  await expect(page.getByTestId('lights-letters')).toBeVisible();
+  await expect(page.getByTestId('lights-ribbon')).toBeVisible();
+  await expect(page.getByTestId('lights-tag-start')).toBeHidden();
+  await part(page, 'left').click();
+  await part(page, 'right').click();
+  await lightWick(page);
+  await expect(say).toContainText('Das kann keiner lesen!');
+  await expect(page.locator('.lt-cell.lt-wrong').first()).toBeVisible();
+  await part(page, 'left').click();
+  await part(page, 'self').click();
+  await lightWick(page);
+  await expect(page.getByTestId('lights-ribbon')).toHaveAttribute('data-read', 'SCHÖNEWEIHNACHTEUCHALLEN');
+  await expect(page.locator('.lt-cell.lt-wrong')).toHaveCount(0);
+  await expect(say).toContainText('Schöne Weihnacht euch allen');
+  await page.getByTestId('lights-explain').locator('summary').click();
+  await expect(page.getByTestId('lights-explain')).toContainText('Suchbaum');
+  await expect(page.getByTestId('lights-explain')).toContainText('sortiert');
+
+  // The end scene: the Küster's rows, then the player's own wick from the top; then breadth against depth.
+  await page.getByTestId('lights-action').filter({ hasText: 'Weiter' }).click();
+  await expect(page.getByTestId('lights-letters')).toBeHidden();
+  await page.getByTestId('lights-action').filter({ hasText: 'Meinen zeigen' }).click();
+  await page.getByTestId('lights-action').filter({ hasText: 'Schneller' }).click();
+  await page.getByTestId('lights-action').filter({ hasText: 'Deine zeigen' }).click({ timeout: 15_000 });
+  await page.getByTestId('lights-action').filter({ hasText: 'Schneller' }).click();
+  await expect(page.getByTestId('lights')).toHaveAttribute('data-done', '1', { timeout: 15_000 });
+  await expect(say).toContainText('Meine geht in die Breite, deine in die Tiefe');
+  await page.getByTestId('lights-explain').locator('summary').click();
+  await expect(page.getByTestId('lights-explain')).toContainText('Breitensuche');
+  await expect(page.locator('.lt-mini')).toHaveCount(2);
   await page.getByTestId('lights-action').filter({ hasText: 'Frei legen' }).click();
   await expect(page.getByTestId('lights-tag-start')).toBeHidden();
 

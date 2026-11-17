@@ -33,18 +33,23 @@ tree's shape.
 A small game on the same fir, always playable (no date: November, December and after Christmas alike), entered by
 the "Lichterkette" button by the tub (`#/advent` stays the calendar first). It opens its own view (header
 "Lichterkette", back to the calendar) with the tree and below it one card and one button, all on one phone screen. The
-doors keep their state look and still open (or say "Geduld!") as in the calendar; today's ring does not pulse there,
-to keep it calm; the flame never opens a door. Logic in `web/src/advent/lights.ts`, view in
+doors still open (or say "Geduld!") as in the calendar; opened doors keep their ✓ but lose their candle glow there,
+so only a lit candle glows (the door shines warm under its flame); today's ring does not pulse there, to keep it calm;
+the flame never opens a door. Logic in `web/src/advent/lights.ts`, view in
 `web/src/advent/lights-view.ts`.
 
 - **What it is:** a wick (Schnur) runs from candle to candle; lit, a flame runs along it, each candle gets a flame and a
   halo and a soft chime (rising), the last candle's flame jumps to the star if it is 24 (right under the star), else
-  goes out with a puff (and a red dashed ring when that is not where the wish wanted it). The order is tree traversal (pre-, in-, post-order and level order), but
-  the game never names it: at every candle the card says what comes first: the candle itself, the left branch or the
+  goes out with a puff (and a red dashed ring when that is not where the wish wanted it). The order is tree traversal
+  (pre-, in-, post-order: depth first; level order: breadth first), named only in "Was steckt dahinter?": at every candle the card says what comes first: the candle itself, the left branch or the
   right branch (each branch is laid by the same rule). Left/right: of two children the one further left; a single
   child by the side it hangs to (straight below counts as left).
-- **Steps, one at a time:** (1) the Küster's wick lies row by row from the top; his wish "Der Stern soll als Letztes
-  leuchten" and an "Ende" tag at the star; only "Anzünden" (pulsing until used once); the flame ends at 7, "Pff!", the
+- **Every wish has a reason** the figure says in its bubble (≤ 12 words) that makes the order logical: the star
+  shines only when everything below it burns (postorder: the whole after its parts); the children are small and reach only the
+  bottom (start in a corner); every candle passes its light on to its branches (preorder: the parent before its
+  children); the children's greeting must read in order (inorder).
+- **Steps, one at a time:** (1) the Küster's wick lies row by row from the top; his wish "Der Stern leuchtet erst,
+  wenn alles unter ihm brennt" and an "Ende" tag at the star; only "Anzünden" (pulsing until used once); the flame ends at 7, "Pff!", the
   tag turns ✗. (2) The wick comes off and the card appears: tap the parts in order (after two the third follows;
   the third pops as it sets itself; tapping the first or second of a full order starts over with it, "Von vorn",
   tapping the third changes nothing); each tap outlines on the tree what the part means at the top (candle
@@ -52,16 +57,36 @@ to keep it calm; the flame never opens a door. Logic in `web/src/advent/lights.t
   bubble follows ("Und was kommt als Zweites?", then "Erst links, dann rechts, dann die Kerze. Zünd an!"); the wick
   is laid at once (drawn from start to end, a small waiting flame where it begins), then "Anzünden". Every new wish
   starts with an empty card; the button keeps its place when it is gone, so the card never moves under a finger. Star last needs both branches before the candle (two orders work).
-  (3) The children's wish: start at the bottom corner the player's wick did *not* start from, star last (so the
-  branches must be swapped). (4) The Küster on the ladder: start at 24, end with the children (candle first, the
-  other branch first). Then "Frei legen" without tags. Tags "Anfang"/"Ende" sit on the tree and turn ✓/✗ when the
+  (3) The children's wish ("Wir sind klein: Anfang unten bei Kerze 7"): start at the bottom corner the player's wick did *not* start
+  from, star last (so the branches must be swapped). (4) The Küster on the ladder ("Jede Kerze reicht ihr Licht an ihre
+  Äste. Zuletzt zu den Kindern!"): start at 24, end with the children (candle first, the other branch first). (5) The children's
+  greeting: a letter on every candle (a small badge at its lower left corner) and a ribbon on the tub with "SCHÖNE
+  WEIHNACHT EUCH ALLEN" faint; as the flame passes, each candle's letter fills the next place on the ribbon (gold if
+  right, red and struck through if not; "Da steht „SCÖNHE…“. Das kann keiner lesen!"). The letters hang like a search
+  tree ordered by place in the greeting (at every candle its left branch earlier, its right branch later), so only
+  left branch, candle, right branch reads it (starts at 1, ends at 7). (6) The end scene, one wick after the other:
+  the card steps aside (keeping its place), "Meinen zeigen" runs the Küster's rows again, then his rows stay as a faint
+  blue dashed line and "Deine zeigen" runs the player’s own wick from step (4) (preorder from the top): "Meine geht in
+  die Breite, deine in die Tiefe." Then "Frei legen" without tags (an empty card). Tags "Anfang"/"Ende" sit on the tree and turn ✓/✗ when the
   flame gets there (start on the first candle, end at the end); the bubble names one mismatch ("Fängt bei Kerze 1
   an. Wir stehen doch bei 7!"); from the second miss in a wish a hint follows. A won wish: the whole fir glows.
+- **Was steckt dahinter?** After each wish comes true (and in free play after every run) a folded card below the
+  game (`lights-explain.ts`, in the style of the doors' Auflösung) that never interrupts play; it is hidden when the
+  next wish starts. Open, it names the rule (Preorder / Inorder / Postorder, a kind of Tiefensuche; mirrored orders
+  "bleibt Postorder"), shows it as Python (`def kette(kerze):` calling itself for `kerze.links` and `kerze.rechts` in
+  the player's order, the lines edged in the card's colours, the `zuenden(kerze)` line lit with "# zuerst" /
+  "# dazwischen" / "# zuletzt"), one everyday example (postorder: deleting a folder, a folder's size; preorder:
+  copying a folder, a table of contents; inorder: a search tree with a small 8/3/12 drawing, sorted output, finding a
+  name fast) and the recursion sentence ("Ein Ast ist selbst wieder ein Baum …"). After the end scene: Breitensuche
+  against Tiefensuche with two small firs side by side, each candle numbered in its wick's order (the first six
+  highlighted), the queue as Python (`warteschlange.pop(0)`), and the example: what is one step away first, the
+  shortest way (a Navi), friends of friends.
 - While the flame runs the bubble steps aside (one thing at a time). "Schneller" during the run. Reduced motion: no pulsing, drawing, flicker or tweening; the flame still steps candle
   by candle. No points, no counters.
-- Decisions: the level order is only the Küster's given wick (it is not built from the three parts); the in-order
-  orders are on the card but no wish asks for them. A unit test checks every order on the 24-door tree and that each
-  wish has exactly the intended rule(s).
+- Decisions: the level order is only the Küster's given wick (it is not built from the three parts). Inorder is not
+  "left to right as the candles hang" on this tree (16 hangs straight below 20, its child 11 to the right of 20), so
+  the letters are placed by the in-order, not by x. Unit tests check every order on the 24-door tree, that each wish
+  has exactly the intended rule(s) (the greeting: only left, candle, right), and that the letters form a search tree.
 
 ## Dates
 

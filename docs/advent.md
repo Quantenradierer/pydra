@@ -4,7 +4,7 @@
 player decides, there are no points, stars or scores (success shows in the game itself). The content of the doors is
 planned in [advent-interactive.md](advent-interactive.md) (the written-out versions are binding).
 
-**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange, the Fadenbrett and the doors T4, S13, C2, N12, S3 and C7 built, the other 18 doors not yet**; the route is `#/advent`, listed first under "Spiele"
+**Status: frame, the Zeitleiste, the Karte des Reiches, the Warteschlange, the Fadenbrett and the doors T4, S13, C2, N12, S3, T14 and C7 built, the other 17 doors not yet**; the route is `#/advent`, listed first under "Spiele"
 on Home. The calendar is German only; its Home card is translated.
 
 ## Which day, which door
@@ -181,6 +181,53 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   the player's own painting is woven in step 2 and is the 12 × 12 of step 3, 24 and 48 come from the painter's
   picture; the doc's slider-like choice is three buttons (C7 has the slider).
 
+## T14 Die Kapelle bis zur Christmette
+
+- Rules (pure): `web/src/advent/chapel.ts`. Irmgard's thirteen tablets (work, weeks, needs) exactly as in the doc's
+  table: 27 weeks in all, the longest chain Fundament → Mauern → Dachstuhl → Dach → Gewölbe → Boden → Altar = 15
+  (`CHAIN`). The Christmette is in week 16, so the chapel must stand at the end of week 15 (`DEADLINE`). `JOST_ROW`
+  (by the alphabet), `firstFault`, `free`, `needsText`. `schedule(row, crews, changed)`: whole weeks; whenever a crew
+  is free (lowest number first) it takes the first tablet of the row that is not taken and whose needs are finished,
+  else it waits; returns jobs, finish and idle weeks per crew. `waitedOnChain` names the first chain work that could
+  have started earlier and what was taken instead; `toFront`; `holdsUp(row)` = the works where a week longer makes
+  the chapel later; `RAIN` (vault 5 weeks), `SPEEDUPS`, `withSpeedups`, `rainPlan`. Unit tests go through all 26,730
+  rows that hold: one crew always 27; three crews give 15 (23,760) or 16 (2,970, always because the roof truss
+  waited behind the centering and the window frames, and fixed by hanging it in front); four crews always 15; for
+  every row that makes 15 the chain is exactly the doc's and the rain choices give 17 / 16 / 15 as in the doc.
+- Screen: `web/src/advent/chapel-view.ts`, door data `web/src/advent/doors/t14-chapel.ts`. The building site: a
+  Kerbholz on top (a notch cut per week, the Christmette as a star on week 16, red past week 15, the finish week
+  outlined), the hill with the chapel as a cut-away (each work its own part that grows from the bottom while it is
+  built; the centering comes out when the floor is laid, the bell goes from the foundry into the tower), the foundry
+  in the town, Irmgard with her plan, a bench where idle crews sit with dice ("Nichts frei!", a counter "n Wochen
+  gewürfelt"); crews have coloured caps; what Irmgard says below the hill. Something built without its needs topples
+  and leaves debris (stones, beams, tiles, shards, the bell in the grass, the altar in the rain with a puddle) with a
+  word ("Rumms!", "Klirr!", "Platsch!", "Dong!"). The Christmette: night, snow, the people of Eschenbach with
+  lanterns; in time the windows glow and the bell rings, too early "Wo ist denn der Altar?". Under the hill the
+  tablets: short name, weeks as tally strokes, what they need; a number when they are in a row. "Schneller" while
+  weeks run.
+- Steps: (1) Jost' Reihenfolge: Jost builds his row; the altar stands on the meadow in the rain and the build stops
+  ("Altar aufstellen braucht: Boden"); "Jost weitermachen lassen" plays the rest (4 works stand, 9 lie in the grass).
+  (2) Eine Reihe legen: tap a tablet and one crew builds it at once, week by week on the stick; bright tablets can go,
+  grey ones may be tried and fall (no weeks counted). At week 16 the Christmette passes in the shell; at the end 27
+  weeks, Jost asks about casting the bell first: also 27. (3) Drei Bautrupps: the player's row on the wall, tap a
+  tablet to hang it in front; three crews play it week by week; late rows end at the Christmette with Irmgard naming
+  what waited (`waitedOnChain`); in time, then "Einen vierten Trupp holen": again 15, the fourth sat 14 weeks.
+  (4) Was hält alles auf? the finished chapel, each tablet with its finish week; "+1 Woche" makes one work a week
+  longer: the stick's finish moves or not, what moves shows "Woche 10 → 11" and flashes on the chapel; "Rote Kreide"
+  marks tablets and parts; Irmgard checks (a wrong one: "trotzdem in Woche 15"; missing ones: how many). (5) Neue
+  Lage: rain, vault 5 weeks, week 17; two purses for two of five speedups; the build plays with rain during the
+  vault; too late shows the Christmette in the shell and a line per speedup; Dachstuhl + Dach makes 15 with the full
+  Christmette.
+- Help: step 2 level 1 lights the free tablets, level 2 pulses the newly freed after each build, level 3 lays the next
+  one and leaves a button for more; step 3 level 2 lights the roof truss, level 3 hangs it in front; step 4 lights
+  Turm and Dach, then the altar, level 3 marks the chain; step 5 level 3 picks the two right speedups.
+- Choices not in the doc: tablets are built the moment they are tapped instead of laying a whole row and then a
+  trial build (feedback right away; grey tablets may still be tried and fall); the falls' words and reasons; the
+  Christmette in week 16 means "done by the end of week 15"; the week bar with a row per crew is a Kerbholz plus
+  crews on the site and a bench (no lanes: C2 has the Zeitleiste), no threads between tablets (S13 has the
+  Fadenbrett); later steps use the player's row (every row that makes 15 behaves alike), else Irmgard's;
+  step 3's help and step 5's help are not in the doc; the doc's "twelve tablets" in the older draft are thirteen.
+
 ## The Zeitleiste (C2, later C1)
 
 - Rules (pure): `web/src/advent/timeline.ts`. A `Scenario<S>` is a start state and the people, each with cards. A card
@@ -347,6 +394,6 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
 
 ## Tests
 
-`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, N12's lion, letter and numbers, the Zeitleiste with a
+`web/src/advent/*.test.ts` (dates, override, mapping rules, the tree's shape, door data, the dragon's numbers, the Fadenbrett's threads, S13's Postbuch, N12's lion, letter and numbers, T14's tablets, crews, chain and rain, the Zeitleiste with a
 C1-like deadlock toy, C2's counts and rules, the realm's routes and T6's numbers, S3's six months for every order, the Warteschlange with N5/N7-like toys, C7's table and rules) and
-`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, N12, S3 and C7 played to the end with `?heute=`).
+`e2e/advent.spec.ts` (Home card, November/December with the tree's rows and today's glow, T4, S13, C2, N12, S3, T14 and C7 played to the end with `?heute=`).

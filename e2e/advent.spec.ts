@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { DAY_TO_DOOR } from '../web/src/advent/calendar.ts';
 import { stored } from './helpers.ts';
 
-/** The days T4 (Das Gold des Drachen), S13 (Das Postbuch), C2 (Zwei Schreiber, ein Kassenbuch), N12 (Der Löwe der Herzogin), S3 (Das Schnappschloss) and C7 (Die Sanduhr der Audienz) are on for now (the order is provisional). */
+/** The days T4 (Das Gold des Drachen), S13 (Das Postbuch), C2 (Zwei Schreiber, ein Kassenbuch), N12 (Der Löwe der Herzogin), S3 (Das Schnappschloss), T14 (Die Kapelle bis zur Christmette) and C7 (Die Sanduhr der Audienz) are on for now (the order is provisional). */
 const T4_DAY = DAY_TO_DOOR.indexOf('T4') + 1;
 const C2_DAY = DAY_TO_DOOR.indexOf('C2') + 1;
 const S3_DAY = DAY_TO_DOOR.indexOf('S3') + 1;
@@ -77,8 +77,8 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   await expect(door(page, 3)).toHaveAttribute('data-status', 'locked');
   for (const day of [T4_DAY, S13_DAY]) if (day <= 2) await expect(door(page, day)).toHaveAttribute('data-status', 'open');
   // A day whose door is not built yet says so.
-  await openCalendar(page, '2026-12-06');
-  const unbuilt = [1, 2, 3, 4, 5, 6].find((d) => !['T4', 'S13', 'C2', 'N12', 'S3', 'C7'].includes(DAY_TO_DOOR[d - 1]!))!;
+  await openCalendar(page, '2026-12-09');
+  const unbuilt = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !['T4', 'S13', 'C2', 'N12', 'S3', 'T14', 'C7'].includes(DAY_TO_DOOR[d - 1]!))!;
   await expect(door(page, unbuilt)).toHaveAttribute('data-status', 'building');
   await door(page, unbuilt).click();
   await expect(page.getByTestId('advent-notice')).toContainText('wird noch gebaut');
@@ -989,4 +989,143 @@ test('N12: how fine: the chapel door, 12 blocky, 48 too slow, 24 woven; then "Wo
   expect(await stored(page, 'advent')).toEqual({ finished: ['N12'] });
   await page.getByTestId('advent-done').click();
   await expect(door(page, N12_DAY)).toHaveAttribute('data-status', 'finished');
+});
+
+const T14_DAY = DAY_TO_DOOR.indexOf('T14') + 1;
+
+async function openT14(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openCalendar(page, '2026-12-06');
+  await door(page, T14_DAY).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Die Kapelle bis zur Christmette');
+  await expect(page.getByTestId('advent-door')).toContainText('Baumeisterin Irmgard');
+  await page.getByTestId('advent-next').click();
+}
+const tab = (page: Page, w: string) => page.getByTestId(`t14-tablet-${w}`);
+/** The doc's order of the tablets: three crews finish it in week 16 (the roof truss waits). */
+const TABLE_ORDER = ['fundament', 'giessen', 'mauern', 'turm', 'geruest', 'rahmen', 'dachstuhl', 'dach', 'gewoelbe', 'glas', 'boden', 'altar', 'haengen'];
+
+/** Schritt 1 and 2: Jost's row, then the tablets in the table's order. */
+async function t14Row(page: Page) {
+  await page.getByTestId('t14-jost').click();
+  await page.getByTestId('advent-next').click();
+  for (const w of TABLE_ORDER) {
+    await tab(page, w).click();
+    await expect(tab(page, w)).toHaveAttribute('data-state', 'built');
+  }
+  await page.getByTestId('advent-next').click();
+}
+
+test('T14: Jost’s alphabetical row puts the altar in the rain; one crew needs 27 weeks, what lacks its needs falls', async ({ page }) => {
+  await openT14(page);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 1: Jost’ Reihenfolge');
+  await expect(page.getByTestId('t14-board')).toHaveAttribute('data-order', /^altar,boden,dach,dachstuhl,rahmen,fundament,/);
+  await page.getByTestId('t14-jost').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Altar aufstellen braucht: Boden');
+  await expect(tab(page, 'altar')).toHaveAttribute('data-state', 'fail');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+  await page.getByTestId('t14-jost-more').click();
+  await expect(page.getByTestId('t14-say')).toContainText('4 Arbeiten stehen, 9 liegen im Gras');
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Eine Reihe legen');
+  await expect(tab(page, 'fundament')).toHaveAttribute('data-state', 'free');
+  await expect(tab(page, 'glas')).toHaveAttribute('data-state', 'blocked');
+  // Grey can be tried: the glass shatters and nothing is counted.
+  await tab(page, 'glas').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Glas einsetzen braucht: Fensterrahmen und Gewölbe');
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-week', '0');
+  await tab(page, 'fundament').click();
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-week', '2');
+  await expect(tab(page, 'mauern')).toHaveAttribute('data-state', 'free');
+  // Help 3: the scholar lays the next one himself.
+  for (let i = 0; i < 3; i++) await page.getByTestId('advent-help').click();
+  await expect(tab(page, 'giessen')).toHaveAttribute('data-state', 'built');
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-week', '5');
+  for (const w of TABLE_ORDER.slice(2)) {
+    await tab(page, w).click();
+    await expect(tab(page, w)).toHaveAttribute('data-state', 'built');
+  }
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-week', '27');
+  await expect(page.getByTestId('t14-row-scene')).toContainText('27 Wochen');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+});
+
+test('T14: three crews are late with the roof truss behind, in time with it in front; a fourth crew changes nothing', async ({ page }) => {
+  await openT14(page);
+  await t14Row(page);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Drei Bautrupps');
+  await expect(page.getByTestId('t14-board')).toHaveAttribute('data-order', TABLE_ORDER.join(','));
+  await page.getByTestId('t14-crews-run').click();
+  await expect(page.getByTestId('t14-bubble-people')).toContainText('Wo ist denn der Altar?');
+  await expect(page.getByTestId('t14-say')).toContainText('Der Dachstuhl hätte in Woche 7 anfangen können, kam aber erst in Woche 8 dran');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await tab(page, 'dachstuhl').click();
+  await expect(page.getByTestId('t14-board')).toHaveAttribute('data-order', /^dachstuhl,fundament,/);
+  await page.getByTestId('t14-crews-run').click();
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-finish', '15');
+  await expect(page.getByTestId('t14-say')).toContainText('Woche 15, eine Woche vor der Christmette');
+  await page.getByTestId('t14-fourth').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Wieder Woche 15');
+  await expect(page.getByTestId('t14-crews-scene')).toContainText('Der vierte Trupp saß');
+  await expect(page.getByTestId('advent-next')).toBeVisible();
+});
+
+test('T14: a week longer shows what holds up, the red chain, the rain and the Fürst’s money; then "Wo gibt es das heute?"', async ({ page }) => {
+  await openT14(page);
+  await t14Row(page);
+  await tab(page, 'dachstuhl').click();
+  await page.getByTestId('t14-crews-run').click();
+  await page.getByTestId('t14-fourth').click();
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 4: Was hält alles auf?');
+  await tab(page, 'turm').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Turm eine Woche länger: trotzdem in Woche 15 fertig. Nur Glocke aufhängen rückt nach.');
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-finish', '15');
+  await tab(page, 'dachstuhl').click();
+  await expect(page.getByTestId('t14-say')).toContainText('erst in Woche 16 fertig');
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-finish', '16');
+  await expect(tab(page, 'altar')).toContainText('Woche 15 → 16');
+  await page.getByTestId('t14-tool-chalk').click();
+  for (const w of ['fundament', 'mauern', 'dachstuhl', 'turm']) await tab(page, w).click();
+  await page.getByTestId('t14-check').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Turm? Eine Woche länger, und die Kapelle ist trotzdem in Woche 15 fertig');
+  await tab(page, 'turm').click();
+  await page.getByTestId('t14-check').click();
+  await expect(page.getByTestId('t14-say')).toContainText('es fehlen noch 4');
+  for (const w of ['dach', 'gewoelbe', 'boden', 'altar']) await tab(page, w).click();
+  await page.getByTestId('t14-check').click();
+  await expect(page.getByTestId('t14-chain-scene')).toContainText('Diese Kette hält alles auf');
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 5: Neue Lage');
+  await expect(page.getByTestId('t14-say')).toContainText('erst in Woche 17 fertig');
+  await expect(page.getByTestId('t14-rain-run')).toBeDisabled();
+  await page.getByTestId('t14-speedup-turm').click();
+  await page.getByTestId('t14-speedup-crew').click();
+  await expect(page.getByTestId('t14-speedup-dach')).toBeDisabled();
+  await page.getByTestId('t14-rain-run').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Erst in Woche 17 fertig');
+  await expect(page.getByTestId('t14-rain-scene')).toContainText('Der Turm war früher fertig');
+  await page.getByTestId('t14-speedup-crew').click();
+  await page.getByTestId('t14-speedup-dachstuhl').click();
+  await page.getByTestId('t14-rain-run').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Erst in Woche 16 fertig');
+  await expect(page.getByTestId('advent-next')).toBeHidden();
+  await page.getByTestId('t14-speedup-turm').click();
+  await page.getByTestId('t14-speedup-dach').click();
+  await page.getByTestId('t14-rain-run').click();
+  await expect(page.getByTestId('t14-say')).toContainText('Woche 15, trotz des Regens');
+  await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-finish', '15');
+  await page.getByTestId('advent-next').click();
+
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');
+  await page.getByRole('button', { name: /Werbung/ }).click();
+  await expect(page.getByTestId('advent-reply')).toContainText('Irmgards Täfelchen');
+  await page.getByRole('button', { name: /Teile, die vorher da sein müssen/ }).click();
+  await expect(page.getByTestId('advent-resolution')).toContainText('kritischer Pfad');
+  expect(await stored(page, 'advent')).toEqual({ finished: ['T14'] });
+  await page.getByTestId('advent-done').click();
+  await expect(door(page, T14_DAY)).toHaveAttribute('data-status', 'finished');
 });

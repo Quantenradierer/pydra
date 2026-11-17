@@ -5,6 +5,7 @@ import { C7 } from './c7-audience.ts';
 import { N12 } from './n12-banner.ts';
 import { S13 } from './s13-postbook.ts';
 import { S3 } from './s3-padlock.ts';
+import { T14 } from './t14-chapel.ts';
 import { T4 } from './t4-dragon.ts';
 
-export const DOORS: Readonly<Record<string, Door>> = { T4, S13, C2, N12, S3, C7 };
+export const DOORS: Readonly<Record<string, Door>> = { T4, S13, C2, N12, S3, T14, C7 };

@@ -69,7 +69,7 @@ export interface TodayAnswer {
 }
 
 export interface Door {
-  /** The door's code in docs/advent-interactive.md, e.g. "T4". */
+  /** The door's code as in calendar.ts (DAY_TO_DOOR), e.g. "T4". */
   id: string;
   title: Text;
   /** The story the player reads first. */

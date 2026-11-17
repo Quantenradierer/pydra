@@ -2,14 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../content/lessons.ts';
 import { AppStorage, GAME_DATA_KEYS, MemoryKeyValue } from '../storage.ts';
 import { AdventCalendar, DAY_TO_DOOR, DAYS, daysUntilStart, isDayOpen, openDays, parseDate, parseProgress, seasonYear, todayFrom, type CalendarDate } from './calendar.ts';
+import type { Door } from './door.ts';
 import { DOORS } from './doors/index.ts';
 
 const d = (text: string) => parseDate(text)!;
 
+/** A stand-in door, so the statuses can be checked while no real door is built. */
+const TEST_DOOR: Door = {
+  id: 'T4',
+  title: 'Probetür',
+  story: ['Es war einmal.'],
+  steps: [{ kind: 'choice', title: 'Wahl', prompt: ['Welche?'], choices: [{ text: 'Diese', scene: ['Gut.'], next: true }] }],
+  today: { question: 'Wo?', answers: [{ text: 'Hier', correct: true }, { text: 'Da', reply: 'Nein.' }, { text: 'Dort', reply: 'Nein.' }, { text: 'Nirgends', reply: 'Nein.' }] },
+  resolution: ['So.'],
+};
+
 function setup(today: string) {
   const storage = new AppStorage(new MemoryKeyValue(), CONTENT);
   let now = d(today);
-  const cal = new AdventCalendar(storage, () => now);
+  const cal = new AdventCalendar(storage, () => now, { T4: TEST_DOOR });
   return { storage, cal, set: (t: string) => (now = d(t)) };
 }
 
@@ -58,24 +69,13 @@ describe('the calendar', () => {
     for (const id of Object.keys(DOORS)) expect(DAY_TO_DOOR).toContain(id);
   });
 
-  it('keeps map days and timeline days apart, and S5 after S3', () => {
-    const day = (id: string) => DAY_TO_DOOR.indexOf(id) + 1;
-    const apart = (ids: string[]) => {
-      const days = ids.map(day).sort((a, b) => a - b);
-      for (let i = 1; i < days.length; i++) expect(days[i]! - days[i - 1]!).toBeGreaterThan(1);
-    };
-    apart(['S3', 'S5', 'T6']);
-    apart(['C1', 'C2']);
-    expect(day('S5')).toBeGreaterThan(day('S3'));
-  });
-
   it('shows locked, open, building and finished doors', () => {
     const { cal, set } = setup('2026-11-20');
     expect(cal.days().every((e) => e.status === 'locked')).toBe(true);
     set('2026-12-02');
     const t4 = DAY_TO_DOOR.indexOf('T4') + 1;
     expect(cal.day(t4)?.status).toBe('open');
-    expect(cal.day(t4)?.door?.title).toBe('Das Gold des Drachen');
+    expect(cal.day(t4)?.door?.title).toBe('Probetür');
     const unbuilt = cal.days().find((e) => e.day <= 2 && !e.door);
     if (unbuilt) expect(unbuilt.status).toBe('building');
     expect(cal.day(3)?.status).toBe('locked');
@@ -101,27 +101,10 @@ describe('the calendar', () => {
 });
 
 describe('the doors', () => {
-  it('each has a story, steps, a today-question with exactly one right answer of four, and an Auflösung', () => {
-    for (const door of Object.values(DOORS)) {
-      expect(door.story.length).toBeGreaterThan(0);
-      expect(door.steps.length).toBeGreaterThan(0);
-      expect(door.today.answers).toHaveLength(4);
-      expect(door.today.answers.filter((a) => a.correct)).toHaveLength(1);
-      for (const a of door.today.answers) if (!a.correct) expect(a.reply, a.text).toBeTruthy();
-      expect(door.resolution.length).toBeGreaterThan(0);
-      for (const step of door.steps) {
-        if (step.kind === 'choice') expect(step.choices.some((c) => c.next), step.title).toBe(true);
-        if (step.help) expect(step.help).toHaveLength(3);
-      }
-    }
-  });
-
-  it('T4: the estimate step offers 20, 1000, 2000 and 10.000 tries, and every estimate leads on to the game', () => {
-    const step = DOORS.T4!.steps[2]!;
-    expect(step.kind).toBe('choice');
-    if (step.kind === 'choice') {
-      expect(step.choices.map((c) => c.text)).toEqual(['20', '1000', '2000', '10.000']);
-      expect(step.choices.every((c) => c.next)).toBe(true);
-    }
+  it('none is built yet: every open day says "wird noch gebaut"', () => {
+    expect(Object.keys(DOORS)).toEqual([]);
+    const storage = new AppStorage(new MemoryKeyValue(), CONTENT);
+    const cal = new AdventCalendar(storage, () => d('2026-12-24'));
+    expect(cal.days().every((e) => e.status === 'building')).toBe(true);
   });
 });

@@ -9,10 +9,7 @@ import type { AppStorage } from '../storage.ts';
 import type { Door } from './door.ts';
 import { DOORS } from './doors/index.ts';
 
-/**
- * Day → door (codes as in docs/advent-interactive.md). PROVISIONAL: the final order is still open. Rules kept: map days
- * (S3, S5, T6) and timeline days (C1, C2) not next to each other, S5 after S3. Only doors in `DOORS` are built yet.
- */
+/** Day → door code. PROVISIONAL: the final order and the doors themselves are still open. Only doors in `DOORS` are built. */
 export const DAY_TO_DOOR: readonly string[] = [
   'T4', // 1  Das Gold des Drachen
   'S13', // 2  Das Postbuch

@@ -484,3 +484,58 @@ button.sc-take:focus-visible {
     transform: none;
   }
 }
+
+/* Chapter 4 "Nur die Mitte": the wanted place, the pile that holds it (gold), the piles that may stay unsorted (dim). */
+.sc-want {
+  margin: 0;
+  font-weight: 700;
+  color: var(--sc-coin-edge);
+}
+
+.sc-place {
+  font-size: 0.7rem;
+}
+
+.sc-goal-seg {
+  outline: 2px dashed var(--sc-coin-edge);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+.sc-skip {
+  opacity: 0.55;
+}
+
+.sc-ledger {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  width: 100%;
+  text-align: center;
+}
+
+.sc-ledger caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 0.2rem;
+}
+
+.sc-ledger th,
+.sc-ledger td {
+  padding: 0.2rem 0.3rem;
+  border-top: 1px solid var(--advent-scene-border);
+}
+
+.sc-ledger thead th {
+  font-weight: 600;
+  color: var(--muted, inherit);
+}
+
+.sc-ledger tbody th {
+  text-align: left;
+  font-weight: 500;
+}
+
+.sc-ledger .sc-here {
+  font-weight: 800;
+  background: var(--advent-scene-bg);
+}

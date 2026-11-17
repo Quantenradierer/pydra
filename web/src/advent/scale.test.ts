@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, Table, isSorted, mergeSorted, mulberry32, type Chapter, type Level } from './scale.ts';
+import { LEVELS, SELECT_LEVELS, Table, isSorted, mergeSorted, mulberry32, type Chapter, type Level } from './scale.ts';
 
 const levels = [1, 2, 3] as const;
 
@@ -234,5 +234,56 @@ describe('chapter 3', () => {
     const c: Chapter = 1;
     const l: Level = 2;
     expect([c, l]).toEqual([1, 2]);
+  });
+});
+
+describe('chapter 4: only the middle', () => {
+  const find = (l: Level, seed: number) => {
+    const { coins, place } = SELECT_LEVELS[l];
+    const t = new Table(4, coins, mulberry32(seed), place);
+    let guard = 0;
+    while (t.phase !== 'done' && guard++ < 500) {
+      if (t.phase === 'draw') t.drawDivider();
+      else if (t.phase === 'take') t.take();
+      else if (t.phase === 'hold') t.weighDivider();
+      else if (t.phase === 'pick') {
+        expect(t.openPile(t.targetIndex())).toBe(true);
+      }
+    }
+    return t;
+  };
+  it('has unique weights and a place inside the bag', () => {
+    for (const l of levels) {
+      const { coins, place } = SELECT_LEVELS[l];
+      expect(new Set(coins).size).toBe(coins.length);
+      expect(place).toBeGreaterThanOrEqual(1);
+      expect(place).toBeLessThanOrEqual(coins.length);
+    }
+  });
+  it('finds the coin of the wanted place on every level and seed', () => {
+    for (let seed = 1; seed <= 30; seed++)
+      for (const l of levels) {
+        const { coins, place } = SELECT_LEVELS[l];
+        const t = find(l, seed);
+        expect(t.result).toEqual([[...coins].sort((x, y) => x - y)[place - 1]]);
+      }
+  });
+  it('only the pile that holds the place may be opened, and usually less is weighed than for sorting', () => {
+    let wins = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const { coins, place } = SELECT_LEVELS[3];
+      const t = new Table(4, coins, mulberry32(seed), place);
+      t.drawDivider();
+      while (t.phase === 'take') {
+        t.take();
+        t.weighDivider();
+      }
+      const piles = t.row.map((s, i) => (s.kind === 'pile' ? i : -1)).filter((i) => i >= 0);
+      const other = piles.find((i) => i !== t.targetIndex());
+      if (other !== undefined) expect(t.openPile(other)).toBe(false);
+      const sorted = playQuick(coins, seed).comparisons;
+      if (find(3, seed).comparisons < sorted) wins++;
+    }
+    expect(wins).toBeGreaterThan(20);
   });
 });

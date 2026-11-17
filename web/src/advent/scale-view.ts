@@ -6,7 +6,7 @@
  */
 import { h } from '../dom.ts';
 import type { PlayContext, PlayWidget } from './door.ts';
-import { LEVELS, LEVEL_LABEL, Table, mergeSorted, mulberry32, type Chapter, type Level, type Seg, type Weighing } from './scale.ts';
+import { Table, levelCoins, levelLabel, levelPlace, mergeSorted, mulberry32, type Chapter, type Level, type Seg, type Weighing } from './scale.ts';
 import { explainCards } from './scale-explain.ts';
 
 const WEIGH_MS = 400;
@@ -35,7 +35,7 @@ const BALANCE = `<svg viewBox="0 0 60 30" aria-hidden="true" focusable="false">
 export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
   const rand = mulberry32(Math.floor(Math.random() * 2 ** 31));
   let level: Level = 1;
-  let table = new Table(chapter, LEVELS[level], rand);
+  let table = new Table(chapter, levelCoins(chapter, level), rand, levelPlace(chapter, level));
   let busy = false;
   let shake: number | null = null;
   /** The weighing on the scale, and which way the beam leans (-1 left pan lighter, 1 heavier). */
@@ -95,7 +95,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     cmp = null;
     winNote = '';
     level = newLevel;
-    table = new Table(chapter, LEVELS[level], rand);
+    table = new Table(chapter, levelCoins(chapter, level), rand, levelPlace(chapter, level));
     render();
   }
 
@@ -279,13 +279,17 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     const t = table;
     switch (t.phase) {
       case 'done':
+        if (chapter === 4) {
+          const u = t.unsorted();
+          return `Gefunden: ${t.result![0]} g liegt auf Platz ${t.place}! ${t.comparisons} Wägungen${u > 0 ? `, ${u} Münzen blieben ungeordnet` : ''}. ${winNote}`;
+        }
         return `Sortiert! ${t.comparisons} Wägungen. ${winNote}`;
       case 'draw':
         return 'Ziehe einen Teiler aus dem alten Stapel.';
       case 'take':
         return 'Nimm die oberste Münze vom alten Stapel.';
       case 'hold':
-        if (chapter === 3) return 'Wiege die Münze mit dem Teiler: leichter nach links, schwerer nach rechts.';
+        if (chapter >= 3) return 'Wiege die Münze mit dem Teiler: leichter nach links, schwerer nach rechts.';
         if (t.subs.length === 0) return 'Lege die Münze als neuen Stapel hin.';
         return chapter === 1
           ? 'Wiege sie mit einer Stapelspitze oder leg einen neuen Stapel an.'
@@ -294,6 +298,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
         if (play) return 'Die Münzen werden gewogen und gemischt.';
         return selected === null ? 'Alle liegen in Stapeln. Tippe zwei Stapel an: sie werden gemischt.' : 'Tippe den zweiten Stapel an.';
       case 'pick':
+        if (chapter === 4) return `Platz ${t.place} liegt im goldenen Stapel. Tippe ihn an: nur den musst du noch ordnen.`;
         return 'Tippe einen Stapel mit mehreren Münzen an: er wird der alte Stapel.';
     }
   }
@@ -332,7 +337,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
     h(
       'div',
       { class: 'sc-col sc-new', 'data-testid': 'sc-new' },
-      h('span', { class: 'sc-label' }, 'Neuer Stapel'),
+      h('span', { class: 'sc-label' }, chapter === 4 ? 'Gefunden' : 'Neuer Stapel'),
       table.result ? stack(table.result, 'sc-solved-stack') : h('div', { class: 'sc-stack sc-empty' }),
     );
 
@@ -417,6 +422,13 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
 
   function middleRow(): HTMLElement[] {
     const t = table;
+    const ranges = t.ranges();
+    const goal = t.targetIndex();
+    const place = (i: number) => {
+      if (chapter !== 4) return null;
+      const [a, b] = ranges[i]!;
+      return h('span', { class: 'sc-label sc-place' }, a === b ? `Platz ${a}` : `Plätze ${a}–${b}`);
+    };
     return t.row.map((s: Seg, i) => {
       if (s.kind === 'open') {
         const holding = t.phase === 'hold';
@@ -457,12 +469,19 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
           ),
         );
       }
-      if (s.kind === 'coin') return h('div', { class: 'sc-col sc-single' }, h('div', { class: 'sc-stack' }, coin(s.coin, s.divider ? ' sc-pivot' : '')));
-      const pick = t.phase === 'pick';
+      if (s.kind === 'coin')
+        return h(
+          'div',
+          { class: `sc-col sc-single${chapter === 4 && i === goal ? ' sc-goal-seg' : ''}` },
+          place(i),
+          h('div', { class: 'sc-stack' }, coin(s.coin, s.divider ? ' sc-pivot' : '')),
+        );
+      const pick = t.phase === 'pick' && (chapter !== 4 || i === goal);
       const inner = stack(s.coins);
       return h(
         'div',
-        { class: 'sc-col sc-pile' },
+        { class: `sc-col sc-pile${chapter === 4 ? (i === goal ? ' sc-goal-seg' : ' sc-skip') : ''}` },
+        place(i),
         pick
           ? h(
               'button',
@@ -479,6 +498,21 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
           : inner,
       );
     });
+  }
+
+  /** The player's own bests for the same three stacks in chapters 1 to 3: the same coins, different ways. */
+  function ledger(): HTMLElement {
+    const cell = (c: Chapter, l: Level) => {
+      const v = bests.get(key(c, l));
+      return h('td', { class: c === chapter ? 'sc-here' : '' }, v === undefined ? '·' : String(v));
+    };
+    return h(
+      'table',
+      { class: 'sc-ledger', 'data-testid': 'sc-ledger' },
+      h('caption', {}, 'Dein Kassenbuch: Wägungen'),
+      h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, 'Oben drauf'), h('th', {}, 'Oben/unten'), h('th', {}, 'Teiler'))),
+      h('tbody', {}, ...LEVEL_LIST.map((l) => h('tr', {}, h('th', {}, levelLabel(chapter, l)), cell(1, l), cell(2, l), cell(3, l)))),
+    );
   }
 
   function render() {
@@ -505,7 +539,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
                 onclick: () => restart(l),
               },
               h('b', {}, `${bests.has(key(chapter, l)) ? '✓ ' : ''}${l}`),
-              h('small', {}, LEVEL_LABEL[l]),
+              h('small', {}, levelLabel(chapter, l)),
             ),
           ),
         ),
@@ -530,6 +564,9 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
             best !== undefined ? h('span', { class: 'sc-best', 'data-testid': 'sc-best' }, `Bestwert: ${best}`) : null,
           ),
         ),
+        chapter === 4 && t.place !== null
+          ? h('p', { class: 'sc-want', 'data-testid': 'sc-want' }, `Gesucht: Platz ${t.place} von ${t.size}, von leicht nach schwer.`)
+          : null,
         h(
           'p',
           {
@@ -553,7 +590,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
           h(
             'div',
             { class: 'sc-middle', 'data-testid': 'sc-middle' },
-            ...(chapter === 3 ? (t.phase === 'done' ? [] : middleRow()) : t.phase === 'done' ? [] : middleSorting()),
+            ...(chapter >= 3 ? (t.phase === 'done' && chapter === 3 ? [] : middleRow()) : t.phase === 'done' ? [] : middleSorting()),
           ),
           newColumn(),
         ),
@@ -569,6 +606,7 @@ export function scaleGame(chapter: Chapter, ctx: PlayContext): PlayWidget {
           : null,
       ].filter((x): x is NonNullable<typeof x> => x !== null)),
     );
+    if (chapter < 4 && hasSolved()) board.append(ledger());
     explainBox.hidden = !hasSolved();
     if (pop !== null && !ctx.reducedMotion) {
       board.querySelector(`.sc-table .sc-coin[data-w="${pop}"]`)?.classList.add('sc-pop');

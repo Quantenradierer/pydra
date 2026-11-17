@@ -32,6 +32,12 @@ export const geldwechsler: Door = {
       prompt: ['Sortiere mit einem Teiler: leichtere Münzen nach links, schwerere nach rechts.'],
       mount: (ctx) => scaleGame(3, ctx),
     },
+    {
+      kind: 'play',
+      title: 'Nur die Mitte',
+      prompt: ['Finde die Münze auf dem gesuchten Platz. Du musst nicht alles sortieren.'],
+      mount: (ctx) => scaleGame(4, ctx),
+    },
   ],
   today: {
     question: 'Wo sortiert heute jemand fast genauso?',
@@ -55,7 +61,7 @@ export const geldwechsler: Door = {
     ],
   },
   resolution: [
-    'Das Wiegen heißt in der Informatik ein *Vergleich*. Gute Sortierverfahren kommen mit wenigen Vergleichen aus: *Mergesort* mischt sortierte Stapel, *Quicksort* teilt an einem Teiler.',
+    'Das Wiegen heißt in der Informatik ein *Vergleich*. Gute Sortierverfahren kommen mit wenigen Vergleichen aus: *Mergesort* mischt sortierte Stapel, *Quicksort* teilt an einem Teiler. Wer nur eine bestimmte Münze sucht, die Mitte etwa, muss nicht alles sortieren: Das ist *Quickselect*.',
     'Pythons `sorted()` und `list.sort()` nutzen *Timsort*: Es sucht Läufe, die schon sortiert sind, und mischt sie wie in Kapitel 1. Darum ist ein fast sortierter Stapel dort so billig.',
   ],
 };

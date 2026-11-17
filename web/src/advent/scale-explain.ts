@@ -107,6 +107,34 @@ const CARDS: Record<Chapter, readonly { title: string; body: () => Node[] }[]> =
       ],
     },
   ],
+  4: [
+    {
+      title: 'Was steckt dahinter? Quickselect',
+      body: () => [
+        p(
+          'Du hast nur den Stapel geordnet, in dem der gesuchte Platz liegt, die anderen blieben liegen. Das ist ',
+          b('Quickselect'),
+          ': Quicksort, das nach dem Teilen nur eine Seite weiterverfolgt.',
+        ),
+        code(
+          'def finde(muenzen, platz):  # platz: 0 = leichteste',
+          '    teiler = random.choice(muenzen)',
+          '    links = [m for m in muenzen if m < teiler]',
+          '    rechts = [m for m in muenzen if m > teiler]',
+          '    if platz < len(links):',
+          '        return finde(links, platz)',
+          '    if platz == len(links):',
+          '        return teiler',
+          '    return finde(rechts, platz - len(links) - 1)',
+        ),
+        p(
+          'Im Schnitt braucht das nur etwa 2 bis 3 Wägungen pro Münze, Sortieren dagegen etwa n · log n. So findet man den Median (die Mitte), den ',
+          c('statistics.median'),
+          ' berechnet, ohne alles zu sortieren.',
+        ),
+      ],
+    },
+  ],
 };
 
 /** The cards of a chapter, as folded `<details>`. */

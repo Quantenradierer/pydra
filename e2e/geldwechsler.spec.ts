@@ -89,7 +89,7 @@ test('Der Geldwechsler: the goal is in the picture, only weighings are counted, 
   await expect(page.getByTestId('scale-explain')).toBeVisible();
 });
 
-test('Der Geldwechsler: through all three chapters, then "Wo gibt es das heute?"', async ({ page }) => {
+test('Der Geldwechsler: through all four chapters, then "Wo gibt es das heute?"', async ({ page }) => {
   await openDoor(page);
   await solveStacks(page, 1);
   await page.getByTestId('advent-next').click();
@@ -112,6 +112,12 @@ test('Der Geldwechsler: through all three chapters, then "Wo gibt es das heute?"
   expect(n).toBeLessThanOrEqual(10);
   await expect(page.locator('[data-testid="sc-new"] .sc-coin')).toHaveText(['9 g', '12 g', '17 g', '23 g', '30 g']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByTestId('scale')).toHaveAttribute('data-chapter', '4');
+  await expect(page.getByTestId('sc-want')).toHaveText('Gesucht: Platz 4 von 7, von leicht nach schwer.');
+  await solveDivider(page);
+  await expect(page.getByTestId('sc-hint')).toContainText('Gefunden: 23 g liegt auf Platz 4');
+  await expect(page.locator('[data-testid="sc-new"] .sc-coin')).toHaveText(['23 g']);
   await page.getByTestId('advent-next').click();
   await page.getByTestId('advent-answer-0').waitFor();
   await page.locator('[data-testid^="advent-answer-"][data-correct="true"]').click();

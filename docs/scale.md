@@ -7,9 +7,11 @@ can only be compared with certain coins and put in certain places. The game coun
 algorithms are compared, and expects nothing: there is no budget, no failing, any number of comparisons is fine.
 The point is to try things and see what they cost.
 
-**Status: built** as advent door G1 on day 1 (`web/src/advent/doors/geldwechsler.ts`, rules in `advent/scale.ts`, picture in `advent/scale-view.ts`, cards in `advent/scale-explain.ts`). It is German only and not a route of its own. The three chapters are the door's three steps; the three levels are tabs inside each step; a step's "Weiter" appears once one level of the chapter is solved. The player's own best per level lives as long as the page.
+**Status: built** as advent door G1 on day 1 (`web/src/advent/doors/geldwechsler.ts`, rules in `advent/scale.ts`, picture in `advent/scale-view.ts`, cards in `advent/scale-explain.ts`). It is German only and not a route of its own. The four chapters are the door's four steps; the three levels are tabs inside each step; a step's "Weiter" appears once one level of the chapter is solved. The player's own best per level lives as long as the page.
 
 **Feel (added later):** after every move one line says what it did ("9 g ist leichter: sie liegt obenauf.", "Gemischt: 4 Wägungen."); the coin just weighed against lights up, a placed coin pops, heavier coins are drawn a bit bigger, a solved stack shines coin by coin and the hint compares with the player's own earlier try ("Neuer Bestwert! Vorher: 11."). None of it with reduced motion except the text.
+
+**Chapter 4 and the Kassenbuch (added later):** the first three chapters only ever ask "sort everything", so a player had little to find out after a minute. Chapter 4 changes the goal: find the one coin on a given place (the middle, or the 3rd heaviest of 15), with the divider moves of chapter 3. Only the pile that holds the place may be opened, the rest may stay unsorted, and the end says how many coins never had to be sorted. Chapters 1 to 3 show the player's own "Kassenbuch": the best count of each of the three stacks in each chapter, side by side, so the same coins can be compared across methods (own numbers only, no reference).
 
 ## Principles
 
@@ -75,9 +77,17 @@ Different moves, no substacks:
 What the player can find out: a divider from the middle splits well and is cheap; a divider that happens to be the
 lightest or heaviest coin splits nothing and is expensive. "Nochmal" draws new random dividers.
 
+## Chapter 4: Nur die Mitte (quickselect)
+
+Same moves and table as chapter 3, other goal. The picture says "Gesucht: Platz 4 von 7, von leicht nach schwer." and
+labels every part of the row with the places it covers ("Plätze 1–5", "Platz 6"). The part that holds the wanted place
+has a dashed gold outline; the other piles are dimmed and cannot be opened. The level is done when the wanted place is
+a single coin (a divider, or a pile of one): "Gefunden: 23 g liegt auf Platz 4! 11 Wägungen, 2 Münzen blieben ungeordnet."
+Levels: 7 coins (place 4), 11 coins (place 6), 15 coins (place 13, the 3rd heaviest). Card: Quickselect, `statistics.median`.
+
 ## Levels
 
-Each chapter has the same three stacks, so counts can be compared across chapters:
+Chapters 1 to 3 have the same three stacks (chapter 4 has its own, bigger ones, above), so counts can be compared across chapters:
 
 | Level | Coins | Stack |
 | --- | --- | --- |
@@ -106,7 +116,8 @@ A folded card, short, with a picture or a few lines of Python:
   most a+b−1), the divider row, "sorted" at the end.
 - Unique weights in every level.
 - A seeded random divider, so tests are repeatable.
-- e2e on a phone viewport: solve 1.1 and 3.1; the counter goes up only on comparisons; "Nochmal" restores the stack.
+- Chapter 4: the right coin is found on every level and seed; only the pile with the wanted place can be opened; it usually weighs less than sorting.
+- e2e on a phone viewport: solve 1.1, 3.1 and 4.1; the counter goes up only on comparisons; "Nochmal" restores the stack.
 
 ## Decided
 

@@ -141,6 +141,20 @@ describe('N6: the "Was steckt dahinter?" cards', () => {
     }
   });
 
+  it('the card’s merge loop: summing the two rarest counts again and again gives Huffman’s 60', () => {
+    const oft = [...counts(DRAGON)];
+    expect([...oft].sort((x, y) => y - x)).toEqual([10, 8, 6, 3, 1]);
+    let striche = 0;
+    while (oft.length > 1) {
+      oft.sort((x, y) => x - y);
+      const [a, b] = oft.splice(0, 2) as [number, number];
+      striche += a + b;
+      oft.push(a + b);
+    }
+    expect(striche).toBe(60);
+    expect(cost(DRAGON, huffman(DRAGON))).toBe(striche);
+  });
+
   it('the stroke-by-stroke reader of the card: „/--/-/“ is und König der', () => {
     const tafel = ['/', '-/', '--/', '---/', '----'];
     expect(readings('/--/-/', tafel)).toEqual([[0, 2, 1]]);

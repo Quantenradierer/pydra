@@ -20,6 +20,7 @@ import { STAR_AT, TREE_SIZE, doorBox, doorTree, placeAt } from './tree-view.ts';
 const NS = 'http://www.w3.org/2000/svg';
 const PART_NAME: Record<Part, string> = { self: 'Kerze', left: 'linker Ast', right: 'rechter Ast' };
 const PART_SAY: Record<Part, string> = { self: 'die Kerze', left: 'links', right: 'rechts' };
+const PART_SLOT: Record<Part, string> = { self: 'Kerze', left: 'links', right: 'rechts' };
 
 type Who = 'kuester' | 'kinder';
 
@@ -236,6 +237,11 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
     ),
   );
   const ruleWords = h('p', { class: 'sr-only', 'aria-live': 'polite' });
+  // The order as a row of numbered slots under the parts: a tapped part flies into the next one.
+  const slots = [0, 1, 2].map((i) =>
+    h('span', { class: 'lt-slot', 'data-testid': `lights-slot-${i + 1}` }, h('span', { class: 'lt-slot-n' }, `${i + 1}.`), h('span', { class: 'lt-slot-v' })),
+  );
+  const slotRow = h('div', { class: 'lt-slots', 'aria-hidden': 'true' }, ...slots);
   const card = h(
     'div',
     { class: 'lt-card', 'data-testid': 'lights-card', hidden: true, role: 'group', 'aria-label': 'An jeder Kerze: was zuerst?' },
@@ -244,6 +250,7 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
     h('span', { class: 'lt-card-label lt-card-self' }, 'Kerze'),
     h('span', { class: 'lt-card-label lt-card-left' }, 'linker Ast'),
     h('span', { class: 'lt-card-label lt-card-right' }, 'rechter Ast'),
+    slotRow,
     ruleWords,
   );
   const action = h('button', { type: 'button', class: 'primary lt-action', 'data-testid': 'lights-action', hidden: true });
@@ -406,6 +413,13 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
       b.classList.toggle('lt-set', n >= 0);
       b.setAttribute('aria-label', `${PART_NAME[p]}${n >= 0 ? `: ${n + 1}.` : ''}`);
     });
+    slots.forEach((slot, i) => {
+      const p = parts[i];
+      const v = slot.querySelector('.lt-slot-v')!;
+      v.textContent = p ? PART_SLOT[p] : '';
+      slot.dataset.part = p ?? '';
+      slot.classList.toggle('lt-slot-next', i === parts.length);
+    });
     card.classList.toggle('lt-pulse', !cardUsed && !rm);
     card.dataset.order = parts.join('-');
     ruleWords.textContent = isComplete(parts) ? `Erst ${PART_NAME[parts[0]!]}, dann ${PART_NAME[parts[1]!]}, dann ${PART_NAME[parts[2]!]}.` : '';
@@ -426,7 +440,9 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
     parts = again ? [p] : [...parts, p];
     // After two the third is clear.
     if (parts.length === 2) parts.push((['self', 'left', 'right'] as const).find((x) => !parts.includes(x))!);
+    const filled = parts.length;
     showParts();
+    for (let i = filled === 3 ? 1 : 0; i < filled; i++) flyIn(i);
     if (parts.length === 3) autoPop(parts[2]!);
     flash(p);
     const w = who(round);
@@ -442,6 +458,22 @@ export function lightsGame(door: (day: number) => HTMLElement, opts: { reducedMo
       hideAction();
     }
   }
+
+  /** A part just put in the order flies from its button into its slot. */
+  const flyIn = (i: number) => {
+    if (rm) return;
+    const v = slots[i]!.querySelector<HTMLElement>('.lt-slot-v')!;
+    const from = partButtons.find((b) => b.dataset.part === parts[i])!.getBoundingClientRect();
+    const to = v.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    v.animate([{ transform: `translate(${dx}px, ${dy}px) scale(1.3)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], {
+      duration: 380,
+      delay: i === 2 && parts.length === 3 ? 160 : 0,
+      easing: 'cubic-bezier(.3,.7,.4,1)',
+      fill: 'backwards',
+    });
+  };
 
   /** The third number, set by itself, pops so it is seen. */
   const autoPop = (p: Part) => {

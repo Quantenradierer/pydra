@@ -179,8 +179,10 @@
   background: transparent;
   text-align: left;
 }
-.lift-item:hover:not(:disabled) {
-  background: var(--code-bg);
+@media (hover: hover) {
+  .lift-item:hover:not(:disabled) {
+    background: var(--code-bg);
+  }
 }
 .lift-item:focus-visible {
   outline: 3px solid var(--focus);

@@ -122,9 +122,14 @@ test('Lichterkette: always there, even in November; the Küster’s rows, the fo
   await expect(page.getByTestId('lights-card')).toBeVisible({ timeout: 5_000 });
   await expect(say).toContainText('Leg du die Schnur neu');
   const before = (await page.getByTestId('lights-card').boundingBox())!;
+  // The order as slots „1. ___ 2. ___ 3. ___“: the next empty one is marked, a tapped part fills it.
+  await expect(page.getByTestId('lights-slot-1')).toHaveClass(/lt-slot-next/);
   await part(page, 'self').click();
+  await expect(page.getByTestId('lights-slot-1')).toHaveText('1.Kerze');
+  await expect(page.getByTestId('lights-slot-2')).toHaveClass(/lt-slot-next/);
   await part(page, 'left').click();
   await expect(page.getByTestId('lights-card')).toHaveAttribute('data-order', 'self-left-right');
+  await expect(page.getByTestId('lights-slot-3')).toHaveText('3.rechts');
   expect((await page.getByTestId('lights-card').boundingBox())!.x).toBe(before.x);
   await lightWick(page);
   await expect(say).toHaveText('Endet bei Kerze 7. Der Stern bleibt dunkel.');
@@ -1447,6 +1452,9 @@ test('N6: the dragon chronicle: the old table 98, no dragons, an own table 60; t
   await expect(page.getByTestId('n6-front')).toContainText('Vorn im Buch');
   await page.getByTestId('n6-explain-huffman').locator('summary').click();
   await expect(page.getByTestId('n6-explain-huffman')).toContainText('Huffman');
+  // Beginner code: no heapq, the merges add up to the 60 strokes.
+  await expect(page.getByTestId('n6-explain-huffman')).not.toContainText('heapq');
+  await expect(page.getByTestId('n6-explain-huffman')).toContainText('4 + 10 + 18 + 28 = 60');
   await expect(page.getByTestId('advent-next')).toBeVisible();
   await page.getByTestId('advent-next').click();
 

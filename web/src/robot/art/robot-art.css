@@ -126,15 +126,21 @@
   cursor: pointer;
   outline: none;
 }
-.rb .rb-sock[role='button']:hover .rb-hit,
-.rb .rb-plug:hover rect,
-.rb .rb-lochit:hover rect,
 .rb .rb-sock[role='button'].picked .rb-hit,
 .rb .rb-plug.picked rect,
 .rb .rb-lochit.picked rect {
   stroke: var(--rb-acc);
   stroke-width: 2;
   opacity: 1;
+}
+@media (hover: hover) {
+  .rb .rb-sock[role='button']:hover .rb-hit,
+  .rb .rb-plug:hover rect,
+  .rb .rb-lochit:hover rect {
+    stroke: var(--rb-acc);
+    stroke-width: 2;
+    opacity: 1;
+  }
 }
 .rb .rb-sock[role='button'] .rb-hit {
   stroke-dasharray: 3 2;

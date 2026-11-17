@@ -329,6 +329,13 @@ export const looksBlockyFromTheDoor = (n: number) => n < SEEN_FROM_THE_DOOR;
 /** Two fineness look the same from the door when both are at least as fine as the eye can tell. */
 export const lookAlikeFromTheDoor = (a: number, b: number) => Math.min(a, SEEN_FROM_THE_DOOR) === Math.min(b, SEEN_FROM_THE_DOOR);
 
+/**
+ * The messenger rides off a week after the order: by then the three copies must be written (Schritt 3's second goal,
+ * beside a fine lion from the chapel door). 12 and 24 are in time, 48 is not.
+ */
+export const MESSENGER_DAY = 7;
+export const inTime = (n: number) => scribeDays(n) <= MESSENGER_DAY;
+
 /** What the duchess says to a fineness after the scribes are done; only 24 is right. */
 export type Verdict = 'blocks' | 'right' | 'too-slow';
 export function verdict(n: Fineness): Verdict {

@@ -990,6 +990,9 @@ test('N12: how to send the lion: copied paintings drift, words differ, the lette
   await page.getByTestId('n12-send-0').click();
   await expect(page.getByTestId('n12-say')).toContainText('Hundeschnauze');
   await expect(page.getByTestId('n12-bubble-2')).toContainText('Löwe?');
+  // The marks between the looms: three different banners.
+  await expect(page.getByTestId('n12-same-0')).toHaveAttribute('data-state', 'ne');
+  await expect(page.getByTestId('n12-same-1')).toHaveAttribute('data-state', 'ne');
   let g = await woven(page);
   expect(new Set(g).size).toBe(3);
   await expect(page.getByTestId('n12-send-0')).toHaveClass(/tried/);
@@ -1005,6 +1008,8 @@ test('N12: how to send the lion: copied paintings drift, words differ, the lette
   g = await woven(page);
   expect(g[0]).toMatch(/^12:/);
   expect(new Set(g).size).toBe(1);
+  await expect(page.getByTestId('n12-same-0')).toHaveAttribute('data-state', 'eq');
+  await expect(page.getByTestId('n12-same-1')).toHaveAttribute('data-state', 'eq');
   await expect(page.getByTestId('n12-send-scene')).toContainText('Die dritte Abschrift ist genau wie die erste');
   await expect(page.getByTestId('advent-next')).toBeVisible();
 });
@@ -1014,19 +1019,25 @@ test('N12: painting the letter square by square, the apprentice, which red, and 
   await page.getByTestId('n12-send-2').click();
   await page.getByTestId('advent-next').click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 2: Den Brief schreiben');
-  await expect(page.getByTestId('n12-send-letter')).toBeDisabled();
+  // The first square to paint beckons; the letter can only go once the lion is there.
+  await expect(page.getByTestId('n12-hint')).toBeVisible();
+  await expect(page.getByTestId('n12-send-letter')).toBeHidden();
   await expect(page.locator('[data-testid="n12-letter"] li').first()).toHaveText('Reihe 1: Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold');
   // Dragging paints red; the letter writes itself.
   await drag(page, 0, 2, 2);
   await expect(page.locator('[data-testid="n12-letter"] li').first()).toHaveText('Reihe 1: Gold, Gold, Rot, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold, Gold');
+  await expect(page.getByTestId('n12-hint')).toHaveCount(0);
+  await expect(page.locator('[data-testid="n12-letter"] li').first().locator('.n12-word-now')).toHaveText('Rot');
   await page.getByTestId('n12-wool-black').click();
   await drag(page, 2, 2, 2);
   await expect(page.locator('[data-testid="n12-letter"] li').nth(2)).toContainText('Reihe 3: Gold, Gold, Schwarz');
   await page.getByTestId('n12-wool-red').click();
   await drag(page, 1, 1, 5);
   await expect(page.getByTestId('n12-apprentice')).toBeVisible();
+  await expect(page.getByTestId('n12-send-letter')).toBeHidden();
   await page.getByTestId('n12-apprentice').click();
   await expect(page.locator('[data-testid="n12-letter"] li').nth(1)).toHaveText('Reihe 2: Gold, Rot, Rot, Rot, Rot, Rot, Rot, Rot, Gold, Gold, Rot, Gold');
+  await expect(page.getByTestId('n12-wish')).toContainText('Schick den Brief');
   await page.getByTestId('n12-send-letter').click();
 
   // Brügge weaves, Arras asks which red, Tournai has no German.
@@ -1034,6 +1045,10 @@ test('N12: painting the letter square by square, the apprentice, which red, and 
   await expect(page.getByTestId('n12-bubble-2')).toContainText('Ich verstehe kein Deutsch.');
   await expect(loom(page, 0)).toHaveAttribute('data-rows', '12');
   await expect(loom(page, 1)).toHaveAttribute('data-rows', '0');
+  await expect(page.getByTestId('n12-same-0')).toHaveAttribute('data-state', 'ne');
+  // One weaver speaks at a time: only Tournai's bubble is left.
+  await expect(page.getByTestId('n12-bubble-0')).toBeHidden();
+  await expect(page.getByTestId('n12-bubble-1')).toBeHidden();
 
   await page.getByTestId('n12-colour-0').click();
   await expect(page.getByTestId('n12-say')).toContainText('Zwei verschiedene Rot');
@@ -1066,19 +1081,27 @@ test('N12: how fine: the chapel door, 12 blocky, 48 too slow, 24 woven; then "Wo
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 3: Wie fein?');
-  await expect(page.getByTestId('n12-say')).toContainText('Bauklötzen');
+  await expect(page.getByTestId('n12-say')).toContainText('Bauklötze');
+  // The two goals: how it looks from the chapel door is open until one stands there; the messenger rides after a week.
+  const fine = page.getByTestId('n12-goal-door');
+  const quick = page.getByTestId('n12-goal-time');
+  await expect(fine).toHaveAttribute('data-state', 'open');
+  await expect(quick).toHaveAttribute('data-state', 'yes');
   const facts = page.getByTestId('n12-facts');
+  const days = page.getByTestId('n12-days');
   await expect(facts).toContainText('144 Kästchen');
   await expect(facts).toContainText('eine halbe Seite');
-  await expect(facts).toContainText('anderthalb Tage');
+  await expect(days).toContainText('anderthalb Tage');
   await page.getByTestId('n12-size-24').click();
   await expect(facts).toContainText('576 Kästchen');
   await expect(facts).toContainText('2 Seiten');
-  await expect(facts).toContainText('6 Tage');
+  await expect(days).toContainText('6 Tage');
+  await expect(page.getByTestId('n12-door')).toHaveClass(/n12-pointed/);
   await page.getByTestId('n12-size-48').click();
   await expect(facts).toContainText('2.304 Kästchen');
   await expect(facts).toContainText('8 Seiten');
-  await expect(facts).toContainText('24 Tage');
+  await expect(days).toContainText('24 Tage');
+  await expect(quick).toHaveAttribute('data-state', 'no');
 
   // Help level 3 points at the chapel door; from there 48 looks as fine as 24.
   for (let i = 0; i < 3; i++) await page.getByTestId('advent-help').click();
@@ -1086,8 +1109,10 @@ test('N12: how fine: the chapel door, 12 blocky, 48 too slow, 24 woven; then "Wo
   await page.getByTestId('n12-door').click();
   await expect(page.getByTestId('n12-view')).toHaveAttribute('data-at', 'door');
   await expect(page.getByTestId('n12-say')).toContainText('Feiner sehe ich ihn von hier nicht');
+  await expect(fine).toHaveAttribute('data-state', 'yes');
   await page.getByTestId('n12-size-12').click();
   await expect(page.getByTestId('n12-say')).toContainText('Bauklötze, sogar von hier hinten');
+  await expect(fine).toHaveAttribute('data-state', 'no');
 
   await page.getByTestId('n12-order').click();
   await expect(page.getByTestId('n12-say')).toContainText('So nicht');
@@ -1100,7 +1125,9 @@ test('N12: how fine: the chapel door, 12 blocky, 48 too slow, 24 woven; then "Wo
   await page.getByTestId('n12-size-24').click();
   await page.getByTestId('n12-order').click();
   await expect(page.getByTestId('n12-days')).toHaveAttribute('data-done', '6');
-  await expect(page.getByTestId('n12-fine-scene')).toContainText('in sechs Tagen fertig');
+  await expect(page.getByTestId('n12-fine-scene')).toContainText('von wie weit man es anschaut');
+  await expect(fine).toHaveAttribute('data-state', 'yes');
+  await expect(quick).toHaveAttribute('data-state', 'yes');
   const g = await woven(page);
   expect(g[0]).toMatch(/^24:/);
   expect(new Set(g).size).toBe(1);

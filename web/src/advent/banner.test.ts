@@ -6,6 +6,7 @@ import {
   daysText,
   FINENESS,
   HAND_COPIES,
+  inTime,
   letter,
   letterLine,
   lion,
@@ -110,5 +111,10 @@ describe('N12: how fine (the doc’s table)', () => {
     expect(lookAlikeFromTheDoor(24, 48)).toBe(true);
     expect(lookAlikeFromTheDoor(12, 24)).toBe(false);
     expect(FINENESS.map(verdict)).toEqual(['blocks', 'right', 'too-slow']);
+  });
+
+  it('the messenger rides after a week: 12 and 24 are copied in time, 48 is not; only 24 meets both goals', () => {
+    expect(FINENESS.map(inTime)).toEqual([true, true, false]);
+    expect(FINENESS.filter((n) => inTime(n) && !looksBlockyFromTheDoor(n))).toEqual([24]);
   });
 });

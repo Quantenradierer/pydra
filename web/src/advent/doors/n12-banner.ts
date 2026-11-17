@@ -6,22 +6,19 @@ export const N12: Door = {
   id: 'N12',
   title: 'Der Löwe der Herzogin',
   story: [
-    'Herzogin Kunigunde lässt Wandteppiche mit ihrem Wappen weben, einem roten Löwen auf Gold, einen für jede ihrer drei Burgen. Die besten Weber sitzen in Flandern, in Brügge, Arras und Tournai, zwei Wochen Ritt entfernt.',
-    'Im letzten Jahr schickte sie ein Bild ihres Hofmalers nach Brügge. Der Brügger Weber malte es für Arras ab, der Weber in Arras für Tournai. Jetzt hängen in ihren Burgen ein Löwe, etwas wie eine Katze und etwas, das niemand benennen kann.',
-    'Diesmal sollen es drei Banner für die Burgkapellen werden, und sie müssen genau gleich aussehen.',
-    'Du bist der Hofgelehrte. Ein Weber webt Faden für Faden, Reihe für Reihe, und er sagt dir: „Ich muss nur wissen, welche Farbe an jede Stelle kommt.“',
+    'Herzogin Kunigunde will drei Banner mit ihrem Wappen, einem roten Löwen auf Gold. Weben sollen sie drei Weber in Flandern, zwei Wochen Ritt entfernt.',
+    'Die drei Banner müssen genau gleich aussehen. Du bist der Hofgelehrte: Was gibst du dem Boten mit?',
   ],
   steps: [
     {
       kind: 'play',
       title: 'Wie verschicken?',
-      prompt: ['Wähle unter den Webstühlen, wie der Löwe nach Flandern reist.'],
+      prompt: ['Wähle, was der Bote nach Flandern bringt.'],
       mount: sendGame,
     },
     {
       kind: 'play',
       title: 'Den Brief schreiben',
-      prompt: ['Mal das Wappen Kästchen für Kästchen auf das Raster. Der Brief darunter schreibt sich mit.'],
       help: [
         'Der Weber braucht nur eine Farbe für jedes Kästchen. Alles Gold ist schon da, du brauchst nur Rot und Schwarz.',
         'Fang mit dem Kopf oben links an; Schwarz für das Auge und die Krallen.',
@@ -32,7 +29,7 @@ export const N12: Door = {
     {
       kind: 'play',
       title: 'Wie fein?',
-      prompt: ['Wähle, wie viele Kästchen eine Reihe hat. Die Banner hängen in den Burgkapellen.'],
+      prompt: ['Wähle, wie viele Kästchen eine Reihe hat.'],
       help: [
         'Wo hängt das Banner, und von wo schaut man es an?',
         'Zähl die Seiten. Wird das Gitter doppelt so fein, gibt es doppelt so viele Reihen und doppelt so viele Kästchen in jeder Reihe: viermal so viel Brief.',

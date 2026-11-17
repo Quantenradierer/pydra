@@ -216,7 +216,9 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   `letterLine` in words („Reihe 1: Gold, Gold, Rot, …“), described („dunkles Rot wie Kirschen“) or numbers with the
   colour table 1 Gold, 2 Rot, 3 Schwarz („Reihe 1: 1 1 2 …“); `readLetter` weaves it back. 288 squares a page, a
   scribe writes a page a day, three copies: 144 / 576 / 2304 squares, ½ / 2 / 8 pages, 1½ / 6 / 24 days; `verdict`:
-  12 blocky from the chapel door, 48 looks the same as 24 from there but takes over three weeks, 24 is right.
+  12 blocky from the chapel door, 48 looks the same as 24 from there but takes over three weeks, 24 is right;
+  `MESSENGER_DAY` = 7, `inTime(n)`: the messenger rides a week after the order (12 and 24 in time, 48 not), so only
+  24 meets both of step 3's goals (unit test).
   `HAND_COPIES`, `WORD_LIONS`, `CHERRY_REDS`, `translated` are Schritt 1 and 2's failures. Unit tests check the
   doc's numbers and that the copies drift and the letter in numbers copies exactly. No run-length abbreviation: N6's
   Auflösung names it (N6's game is about signs for frequent words).
@@ -224,24 +226,38 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   (calm, happy, frowning, cross) with her painting on an easel and a speech bubble, the road with a messenger who
   rides from loom to loom carrying what is sent (painting, scroll, letter, letter with threads), three looms
   (Brügge, Arras, Tournai) on which the banner comes up row by row with a shuttle; each weaver speaks in a bubble
-  under his loom (green when it works, red when not). Equal banners glow. "Schneller" while it plays.
+  under his loom (green when it works, red when not), one weaver at a time (the next one's bubble hides the last).
+  Between the looms two marks, "?" until judged, then "=" or "≠" one after the other when the messenger is back
+  (an empty loom is never equal): the goal "three equal banners" in the picture. Equal banners glow. "Schneller"
+  while it plays.
+- UX pass: the story is two short paragraphs; the duchess says each step's wish in one bubble of about twelve words;
+  choices are short (step 1 with a picture of what the messenger carries, step 2's colour table with its three
+  threads) and beckon until the first pick; step texts one short line (step 2 none, the duchess says it).
 - Steps: (1) Wie verschicken? the painting copied from town to town (Brügge close, Arras a cat, Tournai a dog's
   snout), the description in words (three legs, a tongue, Tournai reads „links“ from behind the shield and his lion
-  looks right), the letter (three equal 12 × 12 lions; ends the step). (2) Den Brief schreiben: a 12 × 12 grid over
-  the pale painting, Gold/Rot/Schwarz, tap or drag to paint (the grid takes the touch); the letter in words writes
-  itself below, the row just painted marked; after five squares "Den Rest malt der Lehrling" fills every square the
-  player has not touched from `LION_12`. Sent off: Brügge weaves, Arras' bubble shows twelve reds, Tournai "Ich
-  verstehe kein Deutsch." Then: describe closer (two different cherry reds, Tournai still nothing), translate
+  looks right), the letter (three equal 12 × 12 lions; ends the step). (2) Den Brief schreiben: the duchess small with her wish, a 12 × 12 grid
+  (about 30 px squares on a phone) over `LION_12` itself in pale squares (not the smooth painting, which did not fit
+  the grid), the first square to paint beckons until the first touch; Rot/Schwarz/Gold, tap or drag to paint (the
+  grid takes the touch); below it the letter in words, compact: only the row just painted and its neighbours, the
+  word of the square just painted lit red, so grid, wool and letter fit a phone screen; after five squares "Den
+  Rest malt der Lehrling" fills every square the player has not touched from `LION_12`; "Brief abschicken" only
+  appears once the lion is there (130 of 144 squares right, or the apprentice done). Sent off: Brügge weaves,
+  twelve skeins hang on Arras' loom ("Welches Rot? Ich habe zwölf!"), an unreadable letter with a red "?" on
+  Tournai's ("Ich verstehe kein Deutsch."), both marks "≠". Then: describe closer (two different cherry reds, Tournai still nothing), translate
   (Arras weaves yellow for „jaune“, Tournai's translator drops a row), the colour table (the letter turns into
-  numbers row by row with three threads on top; three equal lions; ends the step). (3) Wie fein? 12 / 24 / 48
-  buttons, the banner up close or "Mit der Herzogin an die Kapellentür treten" (a chapel in perspective with the
-  banner small and slightly blurred above the altar: 12 blocky, 24 and 48 alike); squares, pages as sheets, the
-  scribes' days; the duchess comments every change. "Mit n × n weben lassen": 12 is refused at the door, 48 runs 24
+  numbers row by row with three threads on top, then shows whole; three equal lions; ends the step). (3) Wie fein?
+  Over the view two goal tags, "Schön von der Kapellentür" ("?" up close, ✓/✗ at the door) and "Fertig vor dem Boten"
+  (✓/✗ at once); 12 / 24 / 48 buttons (beckoning until the first change, then the door button beckons until used),
+  the banner up close or "An die Kapellentür" in the view's corner (a chapel in perspective with the banner small
+  and slightly blurred above the altar: 12 blocky, 24 and 48 alike); squares and pages as sheets in one line; the
+  scribes' days as boxes, a week of them with the messenger on his horse at its end and what the three copies need
+  outlined on top (red past the messenger); the duchess comments every change. "Mit n × n weben lassen": 12 is refused at the door, 48 runs 24
   day squares and she is cross, 24 runs six days, the three looms weave equal 24 × 24 lions and the chapel glows.
 - Help: step 2 level 3 lets the apprentice paint the rest; step 3 level 3 makes the chapel-door button beckon.
 - Choices not in the doc: the 12 × 12 lion is drawn by hand; the bubbles' words; the description's third lion
   looks right (heraldic left); Tournai's weaver stays without German when the colours are only described; the
-  translations' mistakes (yellow, a dropped row); a page is 288 squares (so 144 is half a page, as in the doc);
+  translations' mistakes (yellow, a dropped row); the messenger who rides after a week (step 3's second goal, so
+  the cost of 48 is visible before ordering; the doc only says three weeks is too long); a page is 288 squares (so 144 is half a page, as in the doc);
   the player's own painting is woven in step 2 and is the 12 × 12 of step 3, 24 and 48 come from the painter's
   picture; the doc's slider-like choice is three buttons (C7 has the slider).
 

@@ -298,40 +298,54 @@ Paragraphs render `*text*` in italics and `` `text` `` as code.
   the chapel later; `RAIN` (vault 5 weeks), `SPEEDUPS`, `withSpeedups`, `rainPlan`. Unit tests go through all 26,730
   rows that hold: one crew always 27; three crews give 15 (23,760) or 16 (2,970, always because the roof truss
   waited behind the centering and the window frames, and fixed by hanging it in front); four crews always 15; for
-  every row that makes 15 the chain is exactly the doc's and the rain choices give 17 / 16 / 15 as in the doc.
-- Screen: `web/src/advent/chapel-view.ts`, door data `web/src/advent/doors/t14-chapel.ts`. The building site: a
+  every row that makes 15 the chain is exactly the doc's and the rain choices give 17 / 16 / 15 as in the doc; the
+  cards' `fertig("Altar")` numbers (15, rain 17, faster tower still 17, roof truss and roof 15).
+- Screen: `web/src/advent/chapel-view.ts`, door data `web/src/advent/doors/t14-chapel.ts`, the cards
+  `web/src/advent/chapel-explain.ts`. The building site: a
   Kerbholz on top (a notch cut per week, the Christmette as a star on week 16, red past week 15, the finish week
   outlined), the hill with the chapel as a cut-away (each work its own part that grows from the bottom while it is
   built; the centering comes out when the floor is laid, the bell goes from the foundry into the tower), the foundry
   in the town, Irmgard with her plan, a bench where idle crews sit with dice ("Nichts frei!", a counter "n Wochen
-  gewürfelt"); crews have coloured caps; what Irmgard says below the hill. Something built without its needs topples
+  auf der Bank"); crews have coloured caps; the finished chapel as a dashed outline on the hill (the goal, filled
+  by the parts, gone once all 13 stand); the finished roof is closed and tiled, the vault an arch with ribs under it; what Irmgard says below the hill. Something built without its needs topples
   and leaves debris (stones, beams, tiles, shards, the bell in the grass, the altar in the rain with a puddle) with a
   word ("Rumms!", "Klirr!", "Platsch!", "Dong!"). The Christmette: night, snow, the people of Eschenbach with
-  lanterns; in time the windows glow and the bell rings, too early "Wo ist denn der Altar?". Under the hill the
-  tablets: short name, weeks as tally strokes, what they need; a number when they are in a row. "Schneller" while
+  lanterns, and the crews leave the bench and join them with lanterns (no bench counter at night); in time the
+  windows glow and the bell rings, too early "Wo ist denn der Altar?". Under the hill the tablets: short name,
+  weeks ("2 Wo."), what they need (a note such as "Woche 10 → 11" takes the needs' place, so a tablet stays two
+  lines); a number when they are in a row. "Schneller" while
   weeks run.
 - Steps: (1) Jost' Reihenfolge: Jost builds his row; the altar stands on the meadow in the rain and the build stops
   ("Altar aufstellen braucht: Boden"); "Jost weitermachen lassen" plays the rest (4 works stand, 9 lie in the grass).
   (2) Eine Reihe legen: tap a tablet and one crew builds it at once, week by week on the stick; bright tablets can go,
   grey ones may be tried and fall (no weeks counted). At week 16 the Christmette passes in the shell; at the end 27
-  weeks, Jost asks about casting the bell first: also 27. (3) Drei Bautrupps: the player's row on the wall, tap a
+  weeks, Jost asks about casting the bell first: also 27. Until the first build the bright tablets beckon. (3) Drei Bautrupps: the player's row on the wall, tap a
   tablet to hang it in front; three crews play it week by week; late rows end at the Christmette with Irmgard naming
   what waited (`waitedOnChain`); in time, then "Einen vierten Trupp holen": again 15, the fourth sat 14 weeks.
-  (4) Was hält alles auf? the finished chapel, each tablet with its finish week; "+1 Woche" makes one work a week
-  longer: the stick's finish moves or not, what moves shows "Woche 10 → 11" and flashes on the chapel; "Rote Kreide"
-  marks tablets and parts; Irmgard checks (a wrong one: "trotzdem in Woche 15"; missing ones: how many). (5) Neue
-  Lage: rain, vault 5 weeks, week 17; two purses for two of five speedups; the build plays with rain during the
-  vault; too late shows the Christmette in the shell and a line per speedup; Dachstuhl + Dach makes 15 with the full
+  (4) Was hält alles auf? the finished chapel and under it "Irmgards rote Kette", seven dashed slots in the chain's
+  order; tapping a tablet makes it a week longer: the stick's finish moves or not, what moves shows "Woche 10 → 11"
+  and flashes on the chapel; if the chapel gets late ("Zu spät!") the work is chalked red and fills its slot, else
+  the tablet says "hat Luft"; with all seven the strip adds up "2 + 4 + 2 + 2 + 3 + 1 + 1 = 15 Wochen". (5) Neue
+  Lage: rain, vault 5 weeks, week 17; the red chain with the vault's 5 weeks adds up to 17; two purses for two of
+  five speedups; the build plays with rain during the vault; the strip shows the chain's weeks of the build; too
+  late shows the Christmette in the shell and a line per speedup; Dachstuhl + Dach makes 15 with the full
   Christmette.
+- Each step's start: Irmgard's wish in one short bubble (step 1 "Ob das hält?", step 3 "vor die Christmette ★",
+  step 4 "Welche Arbeiten dürfen keine Woche länger dauern?"), the first button nods until used. After steps 2-5 a
+  folded "Was steckt dahinter?" card (chapel-explain.ts) below the game: topological sorting with
+  `graphlib.TopologicalSorter` (package installs, a spreadsheet's =A1+B1); several workers on one row as a loop
+  (`make -j3`, parallel downloads); the critical path as the recursive `fertig(arbeit)` (`fertig("Altar")  # 15`,
+  a build's longest chain, project plans); the bottleneck (the rain and speedup numbers in Python, a profiler).
 - Help: step 2 level 1 lights the free tablets, level 2 pulses the newly freed after each build, level 3 lays the next
   one and leaves a button for more; step 3 level 2 lights the roof truss, level 3 hangs it in front; step 4 lights
-  Turm and Dach, then the altar, level 3 marks the chain; step 5 level 3 picks the two right speedups.
+  Turm and Dach, then the altar, level 3 chalks the whole chain; step 5 level 3 picks the two right speedups.
 - Choices not in the doc: tablets are built the moment they are tapped instead of laying a whole row and then a
   trial build (feedback right away; grey tablets may still be tried and fall); the falls' words and reasons; the
   Christmette in week 16 means "done by the end of week 15"; the week bar with a row per crew is a Kerbholz plus
   crews on the site and a bench (no lanes: C2 has the Zeitleiste), no threads between tablets (S13 has the
   Fadenbrett); later steps use the player's row (every row that makes 15 behaves alike), else Irmgard's;
-  step 3's help and step 5's help are not in the doc; the doc's "twelve tablets" in the older draft are thirteen.
+  step 3's help and step 5's help are not in the doc; step 4 has no separate chalk tool and check: what makes the
+  chapel late is chalked at once and the chain's slots show how many are still missing; the doc's "twelve tablets" in the older draft are thirteen.
 
 ## N6 Die Kurzschrift des Mönchs
 

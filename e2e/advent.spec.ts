@@ -1248,6 +1248,8 @@ test('T14: Jost’s alphabetical row puts the altar in the rain; one crew needs 
   }
   await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-week', '27');
   await expect(page.getByTestId('t14-row-scene')).toContainText('27 Wochen');
+  await page.getByTestId('t14-explain-order').click();
+  await expect(page.getByTestId('t14-explain-order')).toContainText('Topologisches Sortieren');
   await expect(page.getByTestId('advent-next')).toBeVisible();
 });
 
@@ -1268,6 +1270,7 @@ test('T14: three crews are late with the roof truss behind, in time with it in f
   await page.getByTestId('t14-fourth').click();
   await expect(page.getByTestId('t14-say')).toContainText('Wieder Woche 15');
   await expect(page.getByTestId('t14-crews-scene')).toContainText('Der vierte Trupp saß');
+  await expect(page.getByTestId('t14-explain-crews')).toBeVisible();
   await expect(page.getByTestId('advent-next')).toBeVisible();
 });
 
@@ -1287,20 +1290,24 @@ test('T14: a week longer shows what holds up, the red chain, the rain and the F�
   await expect(page.getByTestId('t14-say')).toContainText('erst in Woche 16 fertig');
   await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-finish', '16');
   await expect(tab(page, 'altar')).toContainText('Woche 15 → 16');
-  await page.getByTestId('t14-tool-chalk').click();
-  for (const w of ['fundament', 'mauern', 'dachstuhl', 'turm']) await tab(page, w).click();
-  await page.getByTestId('t14-check').click();
-  await expect(page.getByTestId('t14-say')).toContainText('Turm? Eine Woche länger, und die Kapelle ist trotzdem in Woche 15 fertig');
-  await tab(page, 'turm').click();
-  await page.getByTestId('t14-check').click();
-  await expect(page.getByTestId('t14-say')).toContainText('es fehlen noch 4');
-  for (const w of ['dach', 'gewoelbe', 'boden', 'altar']) await tab(page, w).click();
-  await page.getByTestId('t14-check').click();
+  // What makes the chapel late goes on Irmgard's red chain; the tower has slack.
+  const strip = page.getByTestId('t14-chain-strip');
+  await expect(strip).toHaveAttribute('data-found', '1');
+  await expect(tab(page, 'turm')).toContainText('hat Luft');
+  let found = 1;
+  for (const w of ['fundament', 'mauern', 'dach', 'gewoelbe', 'boden', 'altar']) {
+    await tab(page, w).click();
+    await expect(strip).toHaveAttribute('data-found', String(++found));
+  }
+  await expect(strip).toContainText('= 15 Wochen');
   await expect(page.getByTestId('t14-chain-scene')).toContainText('Diese Kette hält alles auf');
+  await page.getByTestId('t14-explain-chain').click();
+  await expect(page.getByTestId('t14-explain-chain')).toContainText('Kritischer Pfad');
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Schritt 5: Neue Lage');
   await expect(page.getByTestId('t14-say')).toContainText('erst in Woche 17 fertig');
+  await expect(page.getByTestId('t14-rain-chain')).toContainText('= 17 Wochen');
   await expect(page.getByTestId('t14-rain-run')).toBeDisabled();
   await page.getByTestId('t14-speedup-turm').click();
   await page.getByTestId('t14-speedup-crew').click();
@@ -1318,6 +1325,8 @@ test('T14: a week longer shows what holds up, the red chain, the rain and the F�
   await page.getByTestId('t14-rain-run').click();
   await expect(page.getByTestId('t14-say')).toContainText('Woche 15, trotz des Regens');
   await expect(page.getByTestId('t14-stick')).toHaveAttribute('data-finish', '15');
+  await expect(page.getByTestId('t14-rain-chain')).toContainText('= 15 Wochen');
+  await expect(page.getByTestId('t14-explain-speedup')).toBeVisible();
   await page.getByTestId('advent-next').click();
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Wo gibt es das heute?');

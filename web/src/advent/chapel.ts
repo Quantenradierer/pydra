@@ -190,11 +190,11 @@ export const RAIN: Weeks = { gewoelbe: 5 };
 export type Speedup = 'turm' | 'giessen' | 'dachstuhl' | 'dach' | 'crew';
 
 export const SPEEDUPS: readonly { id: Speedup; text: string; weeks?: Weeks }[] = [
-  { id: 'turm', text: 'Mehr Maurer am Turm: 3 statt 5 Wochen', weeks: { turm: 3 } },
-  { id: 'giessen', text: 'Den Glockengießer drängen: 2 statt 3 Wochen', weeks: { giessen: 2 } },
-  { id: 'dachstuhl', text: 'Fertigen Dachstuhl vom Zimmermann aus Lindau: 1 statt 2 Wochen', weeks: { dachstuhl: 1 } },
-  { id: 'dach', text: 'Ein zweiter Dachdecker-Trupp aufs Dach: 1 statt 2 Wochen', weeks: { dach: 1 } },
-  { id: 'crew', text: 'Einen vierten Bautrupp holen' },
+  { id: 'turm', text: 'Turm: mehr Maurer, 3 statt 5 Wochen', weeks: { turm: 3 } },
+  { id: 'giessen', text: 'Glocke: den Gießer drängen, 2 statt 3 Wochen', weeks: { giessen: 2 } },
+  { id: 'dachstuhl', text: 'Dachstuhl: fertig aus Lindau, 1 statt 2 Wochen', weeks: { dachstuhl: 1 } },
+  { id: 'dach', text: 'Dach: zweiter Dachdecker-Trupp, 1 statt 2 Wochen', weeks: { dach: 1 } },
+  { id: 'crew', text: 'Ein vierter Bautrupp' },
 ];
 
 /** The weeks and crews with the rain and the chosen speedups. */

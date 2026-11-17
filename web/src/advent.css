@@ -6493,8 +6493,17 @@ path.n12-wood {
 
 .t14-stick {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.1rem 0.4rem;
+}
+
+.t14-stick-goal {
+  flex: 1 0 100%;
+  text-align: right;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--advent-gold-dark);
 }
 
 .t14-stick-label {
@@ -6510,7 +6519,8 @@ path.n12-wood {
 }
 
 .t14-notches {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(var(--n, 16), 1fr);
   height: 1.3rem;
@@ -6721,9 +6731,52 @@ path.n12-wood {
 }
 
 .t14-vault {
-  fill: #e6dcc6;
+  fill: #d9ccb0;
   stroke: var(--t14-joint);
   stroke-width: 0.6;
+}
+
+/* The vault seen from inside, under the closed roof. */
+.t14-vault-in {
+  fill: #f1e8d4;
+  stroke: none;
+}
+
+.t14-ridge {
+  fill: none;
+  stroke: #6a2616;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+[data-built='13'] .t14-ghost {
+  display: none;
+}
+
+/* The finished chapel as a dashed outline: what the crews are building towards. */
+.t14-ghost path {
+  fill: rgba(255, 255, 255, 0.18);
+  stroke: rgba(94, 59, 31, 0.55);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.t14-night .t14-ghost path {
+  fill: none;
+  stroke: rgba(255, 235, 190, 0.55);
+}
+
+/* At the Christmette the crews put down their tools and come with lanterns. */
+.t14-crew .t14-lantern {
+  display: none;
+}
+
+.t14-crew.t14-festive .t14-lantern {
+  display: inline;
+}
+
+.t14-crew.t14-festive .t14-hammer {
+  display: none;
 }
 
 .t14-rib {
@@ -7143,7 +7196,7 @@ path.n12-wood {
 
 .t14-tab-weeks {
   font-weight: 800;
-  letter-spacing: 1px;
+  white-space: nowrap;
   color: #5e3b1f;
 }
 
@@ -7162,6 +7215,15 @@ path.n12-wood {
 
 .t14-tab-note[data-kind='later'] {
   color: #9a3b00;
+}
+
+.t14-tab-note[data-kind='same'] {
+  color: #17501f;
+}
+
+/* A note takes the place of the needs, so a tablet stays two lines. */
+.t14-tablet:has(.t14-tab-note:not(:empty)) .t14-tab-needs {
+  display: none;
 }
 
 .t14-tablet[data-state='blocked'] {
@@ -7223,10 +7285,6 @@ path.n12-wood {
   animation: t14-shake 0.4s;
 }
 
-.t14-board[data-tool='chalk'] .t14-tablet {
-  cursor: crosshair;
-}
-
 /* ---- controls */
 
 .t14-controls {
@@ -7249,25 +7307,130 @@ path.n12-wood {
   min-height: 44px;
 }
 
-.t14-tools {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
+.t14-go.t14-beckon {
+  animation: t14-nod 1.2s ease-in-out infinite;
 }
 
-.t14-tool {
-  min-height: 44px;
+@keyframes t14-nod {
+  50% {
+    box-shadow: 0 0 0 5px rgba(232, 182, 50, 0.55);
+    transform: scale(1.03);
+  }
+}
+
+/* Irmgard's red chain: one slot per work on it, empty until found. */
+.t14-chain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  background: var(--t14-board);
+  color: var(--fg);
+}
+
+.t14-chain-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--t14-late);
+}
+
+.t14-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* the chain's thread, behind the slots */
+  background: linear-gradient(var(--t14-late), var(--t14-late)) center / 100% 2px no-repeat;
+}
+
+.t14-link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2rem;
+  background-color: var(--t14-board);
+  padding: 0.05rem 0.1rem;
+  overflow: hidden;
+  border: 1.5px dashed var(--t14-late);
+  border-radius: 5px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.2px;
+  color: var(--t14-late);
+}
+
+.t14-link.t14-found {
+  border-style: solid;
+  border-color: #c62a1e;
+  background-color: var(--t14-tablet);
+  background-image: repeating-linear-gradient(-30deg, transparent 0 7px, rgba(198, 42, 30, 0.25) 7px 9px);
+  color: var(--t14-tablet-ink);
+  animation: t14-pop 0.45s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.t14-link b {
+  max-width: 100%;
+  hyphens: manual;
+  text-align: center;
+}
+
+.t14-link small {
+  font-size: 0.62rem;
   font-weight: 700;
 }
 
-.t14-tool[aria-pressed='true'] {
-  border-color: var(--advent-open);
-  background: var(--advent-open-bg);
+.t14-link.t14-changed small {
+  color: #1f4f9a;
 }
 
-.t14-tool[data-testid='t14-tool-chalk'][aria-pressed='true'] {
-  border-color: #c62a1e;
-  color: #c62a1e;
+.t14-chain-sum {
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+/* "Was steckt dahinter?" (chapel-explain.ts) */
+.t14-explain {
+  padding: 0.6rem 0.9rem;
+}
+
+.t14-explain summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.t14-explain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+}
+
+.t14-explain-body p {
+  margin: 0;
+}
+
+.t14-py {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
+.t14-py-line {
+  display: block;
+  white-space: pre;
+}
+
+.t14-py-note {
+  opacity: 0.7;
 }
 
 .t14-money {
@@ -7408,6 +7571,8 @@ path.n12-wood {
   .t14-notch.t14-bump::before,
   .t14-tablet.t14-glow,
   .t14-tablet.t14-pulse,
+  .t14-go.t14-beckon,
+  .t14-link.t14-found,
   .t14-tablet.t14-shake,
   .t14-part.t14-flash,
   .t14-falling,

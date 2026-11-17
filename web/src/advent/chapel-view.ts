@@ -41,6 +41,7 @@ import {
   type Weeks,
   type Work,
 } from './chapel.ts';
+import { explainCard } from './chapel-explain.ts';
 import type { PlayContext, PlayWidget } from './door.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -145,13 +146,15 @@ const PARTS: Record<Work, { box: [number, number, number, number]; art: string; 
   },
   dach: {
     box: [84, 54, 192, 70],
-    art: `<path class="t14-roof" d="M86 123 L180 56 L274 123 L263 123 L180 66 L97 123Z"/>
-      <path class="t14-tile-line" d="M100 113 L108 113 M114 103 L122 103 M128 93 L136 93 M142 83 L150 83 M156 73 L164 73 M252 113 L260 113 M238 103 L246 103 M224 93 L232 93 M210 83 L218 83 M196 73 L204 73"/>`,
+    art: `<path class="t14-roof" d="M84 124 L180 55 L276 124Z"/>
+      <path class="t14-tile-line" d="M161 70 H199 M141 84 H219 M121 98 H239 M102 112 H258 M170 62 V70 M190 62 V70 M160 70 V84 M180 70 V84 M200 70 V84 M150 84 V98 M170 84 V98 M190 84 V98 M210 84 V98 M140 98 V112 M160 98 V112 M200 98 V112 M220 98 V112 M130 112 V124 M150 112 V124 M210 112 V124 M230 112 V124"/>
+      <path class="t14-ridge" d="M84 124 L180 55 L276 124"/>`,
   },
   gewoelbe: {
-    box: [106, 84, 148, 50],
-    art: `<path class="t14-vault" d="M108 132 Q180 92 252 132 L252 124 Q180 84 108 124Z"/>
-      <path class="t14-rib" d="M130 120 L134 128 M155 110 L157 118 M180 106 V114 M205 110 L203 118 M230 120 L226 128"/>`,
+    box: [106, 92, 148, 42],
+    art: `<path class="t14-vault-in" d="M108 133 Q180 78 252 133Z"/>
+      <path class="t14-vault" d="M106 133 Q180 74 254 133 L246 133 Q180 86 114 133Z"/>
+      <path class="t14-rib" d="M180 105 V133 M150 112 L160 133 M210 112 L200 133"/>`,
   },
   glas: {
     box: [128, 128, 104, 40],
@@ -197,6 +200,8 @@ const SPOT: Record<Work, [number, number]> = {
 
 const BENCH = [304, 316, 328, 340];
 const START = [276, 266, 256, 246];
+/** Where the crews stand among the people at the Christmette. */
+const CROWD = [112, 236, 182, 252];
 
 /** What lies in the grass when something falls, and where. */
 type Debris = 'stones' | 'beams' | 'tiles' | 'shards' | 'bell' | 'altar' | 'none';
@@ -257,7 +262,8 @@ function personArt(cls: string, tunic: string, extra = ''): string {
   </g>`;
 }
 
-const crewArt = (c: number) => personArt('t14-worker', '#8a6a4a', `<path class="t14-cap" style="fill:${CAPS[c]}" d="M-3.8 -20.5 Q0 -26 3.8 -20.5Z"/>`);
+const crewArt = (c: number) =>
+  personArt('t14-worker', '#8a6a4a', `<path class="t14-cap" style="fill:${CAPS[c]}" d="M-3.8 -20.5 Q0 -26 3.8 -20.5Z"/><circle class="t14-lantern" cx="7" cy="-9" r="2"/>`);
 
 const IRMGARD = `<g class="t14-irmgard" transform="translate(286 ${GROUND})">
   <path class="t14-tunic" style="fill:#6b3f6e" d="M-7 0 Q-7 -20 0 -21 Q7 -20 7 0Z"/>
@@ -283,6 +289,9 @@ const villagerArt = (i: number) =>
 
 // ------------------------------------------------------------------ the scene
 
+/** The finished chapel as a dashed outline on the hill: the goal, which the parts fill as they are built. */
+const GHOST = `<g class="t14-ghost"><path d="M58 189 V64 H54 L78 24 L102 64 H98 V189 M100 189 V124 H84 L180 55 L276 124 H260 V189"/></g>`;
+
 export type Mood = 'calm' | 'happy' | 'worried';
 export type Bubble = { text: string; mood?: 'good' | 'bad' };
 type Weather = 'clear' | 'rain' | 'snow';
@@ -297,7 +306,7 @@ export interface Site {
   fall(w: Work, missing: readonly Work[]): Promise<void>;
   /** How many crews are on the site (the others are gone); where crew c stands. */
   crews(n: number): void;
-  crew(c: number, at: Work | 'bench' | 'start'): void;
+  crew(c: number, at: Work | 'bench' | 'start' | 'crowd'): void;
   bubble(key: string, at: [number, number] | undefined, b?: Bubble): void;
   /** For every crew: how many weeks it sat on the bench. */
   idle(weeks: number): void;
@@ -324,6 +333,7 @@ export function createSite(pace: Pacer, opts: { label?: string } = {}): Site {
     <path class="t14-far" d="M0 170 Q60 150 120 166 T240 160 T360 168 V210 H0Z"/>
     <path class="t14-ground" d="M0 210 V200 Q20 ${GROUND} 50 ${GROUND} H300 Q340 ${GROUND} 360 196 V210Z"/>
     ${FOUNDRY}
+    ${GHOST}
     <g class="t14-parts"></g>
     <g class="t14-mess"></g>
     ${BENCH_ART}
@@ -340,7 +350,7 @@ export function createSite(pace: Pacer, opts: { label?: string } = {}): Site {
   for (let i = 0; i < 30; i++) snowG.append(el('circle', { cx: (i * 41) % 360, cy: (i * 29) % 180, r: 1 + (i % 3) * 0.4 }));
 
   // The parts, in drawing order: back wall first, roof and tower last.
-  const DRAW: readonly Work[] = ['fundament', 'giessen', 'mauern', 'rahmen', 'glas', 'boden', 'altar', 'geruest', 'gewoelbe', 'dachstuhl', 'dach', 'turm', 'haengen'];
+  const DRAW: readonly Work[] = ['fundament', 'giessen', 'mauern', 'rahmen', 'glas', 'boden', 'altar', 'geruest', 'dachstuhl', 'dach', 'gewoelbe', 'turm', 'haengen'];
   const parts = new Map<Work, { g: SVGGElement; clip: SVGRectElement; progress: number }>();
   for (const w of DRAW) {
     const p = PARTS[w];
@@ -446,9 +456,11 @@ export function createSite(pace: Pacer, opts: { label?: string } = {}): Site {
     crew(c, at) {
       const g = crewGs[c]!;
       if (at === 'bench') placeCrew(c, BENCH[c]!, 190, true);
+      else if (at === 'crowd') placeCrew(c, CROWD[c]!, GROUND, false);
       else if (at === 'start') placeCrew(c, START[c]!, GROUND, false);
       else placeCrew(c, SPOT[at][0] + (c - 1) * 2, SPOT[at][1], false);
-      g.classList.toggle('t14-working', at !== 'bench' && at !== 'start');
+      g.classList.toggle('t14-working', at !== 'bench' && at !== 'start' && at !== 'crowd');
+      g.classList.toggle('t14-festive', at === 'crowd');
     },
     bubble(key, at, b) {
       let e = bubbleEls.get(key);
@@ -471,10 +483,10 @@ export function createSite(pace: Pacer, opts: { label?: string } = {}): Site {
       e.classList.add('t14-pop');
     },
     idle(weeks) {
-      idleBadge.hidden = weeks <= 0;
+      idleBadge.hidden = weeks <= 0 || root.classList.contains('t14-night');
       if (idleBadge.dataset.weeks !== String(weeks)) {
         idleBadge.dataset.weeks = String(weeks);
-        idleBadge.textContent = `${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} gewürfelt`;
+        idleBadge.textContent = `${weeks} ${weeks === 1 ? 'Woche' : 'Wochen'} auf der Bank`;
         idleBadge.classList.remove('t14-bump');
         void idleBadge.offsetWidth;
         idleBadge.classList.add('t14-bump');
@@ -485,6 +497,9 @@ export function createSite(pace: Pacer, opts: { label?: string } = {}): Site {
     },
     night(on) {
       root.classList.toggle('t14-night', on);
+      // The night is festive: no counting of idle weeks, the crews come along with lanterns.
+      idleBadge.hidden = on || idleBadge.dataset.weeks === '0';
+      if (on) crewGs.forEach((_, c) => site.crew(c, 'crowd'));
     },
     villagers(on) {
       villagerG.classList.toggle('t14-here', on);
@@ -535,7 +550,7 @@ export interface Stick {
 function createStick(): Stick {
   const label = h('span', { class: 't14-stick-label' }, 'Woche 0');
   const notches = h('div', { class: 't14-notches' });
-  const el = h('div', { class: 't14-stick', 'data-testid': 't14-stick', 'data-week': '0', 'aria-label': 'Kerbholz: eine Kerbe für jede Woche, die Christmette in Woche 16' }, label, notches);
+  const el = h('div', { class: 't14-stick', 'data-testid': 't14-stick', 'data-week': '0', 'aria-label': 'Kerbholz: eine Kerbe für jede Woche, die Christmette in Woche 16' }, label, notches, h('span', { class: 't14-stick-goal', 'aria-hidden': 'true' }, `★ Christmette in Woche ${CHRISTMETTE}: bis dahin fertig!`));
   let cells: HTMLElement[] = [];
   const stick: Stick = {
     el,
@@ -591,7 +606,7 @@ interface Board {
   button(w: Work): HTMLButtonElement;
 }
 
-const tally = (n: number) => '|'.repeat(n);
+const tally = (n: number) => `${n} Wo.`;
 
 /** Short names for what a tablet needs, so a tablet stays two lines on a phone. */
 const NEED: Partial<Record<Work, string>> = { rahmen: 'Rahmen', giessen: 'Glocke', geruest: 'Gerüst' };
@@ -701,6 +716,12 @@ function hurryButton(pace: Pacer) {
 const reveal = (site: Site) => site.root.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
 const primary = (label: string, testId: string, onclick: () => void) => h('button', { type: 'button', class: 'primary t14-go', 'data-testid': testId, onclick }, label);
+/** A button that nods until it is used once. */
+const beckoning = (b: HTMLButtonElement) => {
+  b.classList.add('t14-beckon');
+  b.addEventListener('click', () => b.classList.remove('t14-beckon'), { once: true });
+  return b;
+};
 
 const short = (w: Work) => tablet(w).short;
 const list = (ws: readonly Work[]) => (ws.length < 2 ? ws.map(short).join('') : `${ws.slice(0, -1).map(short).join(', ')} und ${short(ws.at(-1)!)}`);
@@ -797,8 +818,8 @@ export function jostGame(ctx: PlayContext): PlayWidget {
   board.lock(true);
   site.crews(1);
   site.stick.el.hidden = true;
-  site.say('„Jost hat meine Täfelchen nach dem Alphabet aufgehängt und von vorn angefangen. Schau dir an, was daraus wird.“', 'calm');
-  const go = primary('Jost bauen lassen', 't14-jost', () => void run(0));
+  site.say('„Jost baut nach dem Alphabet. Ob das hält?“', 'calm');
+  const go = beckoning(primary('Jost bauen lassen', 't14-jost', () => void run(0)));
   const more = primary('Jost weitermachen lassen', 't14-jost-more', () => void run(1));
   more.hidden = true;
   const scene = sceneBox('t14-jost-scene');
@@ -823,7 +844,7 @@ export function jostGame(ctx: PlayContext): PlayWidget {
           site.say(`„${FALL[w].line(miss)} ${needsText(w, miss)}.“`, 'worried');
           site.crew(0, 'start');
           hurry.stop();
-          scene.show('Jost hat einfach das nächste Täfelchen genommen, ohne nachzusehen, ob schon steht, was es braucht.');
+          scene.show('Jost nimmt einfach das nächste Täfelchen, ohne nachzusehen, ob steht, was es braucht.');
           more.hidden = false;
           ctx.done();
           return;
@@ -861,20 +882,21 @@ export function rowGame(ctx: PlayContext): PlayWidget {
   const board = createBoard((w) => void tap(w));
   board.order(WORKS, false);
   site.crews(1);
-  site.say('„Tipp die Täfelchen in der Reihenfolge an, in der gebaut wird. Was hell ist, kann gleich drankommen.“', 'calm');
+  site.say('„Tipp an, was gebaut wird. Was hell ist, kann jetzt drankommen.“', 'calm');
   const scholar = primary('Der Hofgelehrte legt das nächste hin', 't14-scholar', () => {
     const next = free(row)[0];
     if (next) void tap(next);
   });
   scholar.hidden = true;
   const scene = sceneBox('t14-row-scene');
+  const card = explainCard('order');
 
   const paint = (fresh: readonly Work[] = []) => {
     const open = free(row);
     for (const w of WORKS) {
       board.state(w, row.includes(w) ? 'built' : open.includes(w) ? 'free' : 'blocked');
       board.flag(w, 'pulse', level >= 2 && fresh.includes(w));
-      board.flag(w, 'glow', level === 1 && row.length === 0 && open.includes(w));
+      board.flag(w, 'glow', row.length === 0 && open.includes(w));
     }
     board.lock(busy);
   };
@@ -912,6 +934,7 @@ export function rowGame(ctx: PlayContext): PlayWidget {
         site.weather('clear');
         site.villagers(false);
         site.bubble('people', undefined);
+        site.crew(0, w);
       }
     });
     row.push(w);
@@ -934,11 +957,12 @@ export function rowGame(ctx: PlayContext): PlayWidget {
     await pace.wait(1400);
     site.say(`„Auch ${totalWeeks()} Wochen. Es gibt viele richtige Reihen, aber ein Trupp macht alles nacheinander.“`, 'calm');
     scene.show(`Ein Trupp braucht für alles zusammen ${totalWeeks()} Wochen, in jeder Reihe, die hält. Bis zur Christmette sind es ${CHRISTMETTE}.`);
+    card.show();
     ctx.done();
   }
 
   return {
-    root: h('div', { class: 't14-game', 'data-testid': 't14-row-game' }, site.root, scene.el, board.el, h('div', { class: 't14-controls' }, scholar)),
+    root: h('div', { class: 't14-game', 'data-testid': 't14-row-game' }, site.root, scene.el, card.el, board.el, h('div', { class: 't14-controls' }, scholar)),
     showHelp(l) {
       level = l;
       if (l === 3) {
@@ -970,12 +994,13 @@ export function crewsGame(ctx: PlayContext): PlayWidget {
     site.say(`„${short(w)} hängt jetzt vorn.“`, 'calm');
   });
   const scene = sceneBox('t14-crews-scene');
-  const go = primary('Mit drei Trupps bauen lassen', 't14-crews-run', () => void run());
-  const fourth = primary('Einen vierten Trupp holen', 't14-fourth', () => {
+  const card = explainCard('crews');
+  const go = beckoning(primary('Mit drei Trupps bauen lassen', 't14-crews-run', () => void run()));
+  const fourth = beckoning(primary('Einen vierten Trupp holen', 't14-fourth', () => {
     crews = 4;
     fourth.hidden = true;
     void run();
-  });
+  }));
   fourth.hidden = true;
 
   const show = () => {
@@ -987,7 +1012,7 @@ export function crewsGame(ctx: PlayContext): PlayWidget {
   };
   show();
   site.crews(3);
-  site.say('„Drei Trupps! Wer frei ist, nimmt sich das erste Täfelchen aus deiner Reihe, das schon gehen kann.“', 'calm');
+  site.say('„Drei Trupps! Schaffen wir es jetzt vor die Christmette ★?“', 'calm');
 
   async function run() {
     running = true;
@@ -1017,8 +1042,9 @@ export function crewsGame(ctx: PlayContext): PlayWidget {
           : '„Wir werden nicht fertig.“',
         'worried',
       );
-      scene.show('Tipp ein Täfelchen an, dann hängt Irmgard es ganz nach vorn. Dann lass noch einmal bauen.');
+      scene.show('Tipp ein Täfelchen an: Es kommt ganz nach vorn. Dann noch einmal bauen.');
       board.lock(false);
+      go.textContent = 'Noch einmal bauen lassen';
       go.hidden = false;
       return;
     }
@@ -1030,17 +1056,17 @@ export function crewsGame(ctx: PlayContext): PlayWidget {
       scene.show(`Die Trupps haben zusammen ${plan.idle.reduce((a, b) => a + b, 0)} Wochen auf der Bank gesessen.`);
       fourth.hidden = false;
     } else {
-      site.say(`„Wieder Woche ${plan.finish}! Und der vierte Trupp hat fast nur gewürfelt.“`, 'calm');
-      site.bubble('crew3', [BENCH[3]!, 166], { text: `${plan.idle[3]} Wochen Bank!` });
+      site.say(`„Wieder Woche ${plan.finish}! Der vierte Trupp saß fast nur auf der Bank.“`, 'calm');
       scene.show(
         `Der vierte Trupp saß ${plan.idle[3]} von ${plan.finish} Wochen herum. Mehr Leute helfen nur, wenn Arbeit auf sie wartet, und auf die nächste Arbeit der Kette wartet immer schon ein Trupp.`,
       );
+      card.show();
       ctx.done();
     }
   }
 
   return {
-    root: h('div', { class: 't14-game', 'data-testid': 't14-crews-game' }, site.root, h('div', { class: 't14-controls' }, go, fourth, hurry.el), scene.el, board.el),
+    root: h('div', { class: 't14-game', 'data-testid': 't14-crews-game' }, site.root, h('div', { class: 't14-controls' }, go, fourth, hurry.el), scene.el, card.el, board.el),
     showHelp(l) {
       if (l === 2 && !running && !won) board.flag('dachstuhl', 'glow', true);
       if (l === 3 && !running && !won) {
@@ -1056,61 +1082,87 @@ export function crewsGame(ctx: PlayContext): PlayWidget {
 
 // ------------------------------------------------------------------ Schritt 4: what holds everything up
 
+/**
+ * Irmgard's red chain as a strip of slots, one for every work on it, in the chain's order: empty dashed slots until a
+ * work is found, then its name and weeks; under it the weeks added up.
+ */
+const LINK_NAME: Partial<Record<Work, string>> = { fundament: 'Funda\u00adment', dachstuhl: 'Dach\u00adstuhl', gewoelbe: 'Ge\u00adwölbe' };
+
+function chainStrip(testId: string) {
+  const slots = CHAIN.map(() => h('span', { class: 't14-link' }, '?'));
+  const sum = h('span', { class: 't14-chain-sum' });
+  const el = h(
+    'div',
+    { class: 't14-chain', 'data-testid': testId, 'aria-live': 'polite' },
+    h('span', { class: 't14-chain-title' }, 'Irmgards rote Kette'),
+    h('div', { class: 't14-links' }, ...slots),
+    sum,
+  );
+  return {
+    el,
+    paint(found: ReadonlySet<Work>, changed: Weeks = {}) {
+      CHAIN.forEach((w, i) => {
+        const on = found.has(w);
+        const n = changed[w] ?? tablet(w).weeks;
+        slots[i]!.classList.toggle('t14-found', on);
+        slots[i]!.classList.toggle('t14-changed', on && changed[w] !== undefined);
+        slots[i]!.replaceChildren(...(on ? [h('b', {}, LINK_NAME[w] ?? short(w)), h('small', {}, `${n} Wo.`)] : ['?']));
+      });
+      const all = CHAIN.every((w) => found.has(w));
+      sum.hidden = !all;
+      sum.textContent = all ? `${CHAIN.map((w) => changed[w] ?? tablet(w).weeks).join(' + ')} = ${CHAIN.reduce((t, w) => t + (changed[w] ?? tablet(w).weeks), 0)} Wochen` : '';
+      el.dataset.found = String(CHAIN.filter((w) => found.has(w)).length);
+    },
+  };
+}
+
 export function chainGame(ctx: PlayContext): PlayWidget {
   const pace = pacer(ctx.reducedMotion);
   const site = createSite(pace, { label: 'Die fertige Kapelle auf dem Hügel, darüber das Kerbholz mit dem Fertigtag' });
   const row = goodRow();
   const base = schedule(row, 3);
   const endOf = (p: Plan, w: Work) => p.jobs.find((j) => j.work === w)!.end;
-  let tool: 'probe' | 'chalk' = 'probe';
   let probed: Work | undefined;
   const red = new Set<Work>();
+  const slack = new Set<Work>();
   let done = false;
   let ripple = 0;
 
-  const board = createBoard((w) => (tool === 'probe' ? void probe(w) : chalk(w)));
+  const board = createBoard((w) => void probe(w));
   board.order(row, true);
-  const tools = h('div', { class: 't14-tools', role: 'group', 'aria-label': 'Werkzeug' });
-  const probeBtn = h('button', { type: 'button', class: 't14-tool', 'data-testid': 't14-tool-probe', 'aria-pressed': 'true', onclick: () => setTool('probe') }, '☁ +1 Woche');
-  const chalkBtn = h('button', { type: 'button', class: 't14-tool', 'data-testid': 't14-tool-chalk', 'aria-pressed': 'false', onclick: () => setTool('chalk') }, 'Rote Kreide');
-  tools.append(probeBtn, chalkBtn);
-  const check = primary('Irmgard, das ist die Kette', 't14-check', () => void verify());
-  check.disabled = true;
+  const strip = chainStrip('t14-chain-strip');
   const scene = sceneBox('t14-chain-scene');
-
-  function setTool(t: 'probe' | 'chalk') {
-    tool = t;
-    probeBtn.setAttribute('aria-pressed', String(t === 'probe'));
-    chalkBtn.setAttribute('aria-pressed', String(t === 'chalk'));
-    board.el.dataset.tool = t;
-  }
-  setTool('probe');
+  const card = explainCard('chain');
 
   const paintBase = () => {
     for (const w of WORKS) {
       site.part(w, 1);
       board.state(w, 'row');
-      board.note(w, `fertig Woche ${endOf(base, w)}`);
+      board.note(w, slack.has(w) ? 'hat Luft' : '', slack.has(w) ? 'same' : '');
       board.weeks(w, tablet(w).weeks);
       board.flag(w, 'probe', false);
+      board.flag(w, 'red', red.has(w));
+      site.mark(w, 'red', red.has(w));
       site.mark(w, 'flash', false);
       site.mark(w, 'probe', false);
     }
     site.stick.length(CHRISTMETTE);
     site.stick.cut(base.finish);
     site.stick.finish(base.finish);
+    strip.paint(red);
   };
   paintBase();
   site.crews(0);
-  site.say('„Tipp ein Täfelchen an: Ich rechne nach, was passiert, wenn es eine Woche länger dauert.“', 'calm');
+  site.say('„Welche Arbeiten dürfen keine Woche länger dauern?“', 'calm');
 
   async function probe(w: Work) {
+    if (done) return;
     const run = ++ripple;
     paintBase();
     site.bubble('probe', undefined);
     if (probed === w) {
       probed = undefined;
-      site.say('„Wieder wie geplant: Woche 15.“', 'calm');
+      site.say(`„Wieder wie geplant: Woche ${base.finish}.“`, 'calm');
       return;
     }
     probed = w;
@@ -1119,70 +1171,59 @@ export function chainGame(ctx: PlayContext): PlayWidget {
     board.flag(w, 'probe', true);
     site.mark(w, 'probe', true);
     const moved = WORKS.filter((x) => x !== w && endOf(plan, x) > endOf(base, x)).sort((a, b) => endOf(base, a) - endOf(base, b));
-    board.note(w, `fertig Woche ${endOf(plan, w)}`, 'later');
     const late = plan.finish > base.finish;
+    // What was found counts at once, even if the next tablet is tapped before the chalk is drawn.
+    (late ? red : slack).add(w);
+    const all = CHAIN.every((x) => red.has(x));
+    if (all) done = true;
     site.say(
       late
         ? `„${short(w)} eine Woche länger: Dann sind wir erst in Woche ${plan.finish} fertig!“`
         : `„${short(w)} eine Woche länger: trotzdem in Woche ${plan.finish} fertig.${moved.length ? ` Nur ${list(moved)} ${moved.length === 1 ? 'rückt' : 'rücken'} nach.` : ''}“`,
       late ? 'worried' : 'calm',
     );
+    // One thing after the other: what moves, then the stick, then the chalk.
     for (const x of moved) {
       await pace.wait(160);
-      if (run !== ripple) return;
+      if (run !== ripple && !all) return;
       board.note(x, `Woche ${endOf(base, x)} → ${endOf(plan, x)}`, 'later');
       site.mark(x, 'flash', true);
     }
-    if (run !== ripple) return;
+    if (run !== ripple && !all) return;
     site.stick.length(plan.finish);
     site.stick.cut(plan.finish);
     site.stick.finish(plan.finish);
     if (late) site.bubble('probe', [300, 150], { text: 'Zu spät!', mood: 'bad' });
-  }
-
-  function chalk(w: Work) {
-    if (done) return;
-    if (red.has(w)) red.delete(w);
-    else red.add(w);
+    await pace.wait(late ? 500 : 0);
+    if (run !== ripple && !all) return;
     board.flag(w, 'red', red.has(w));
     site.mark(w, 'red', red.has(w));
-    check.disabled = red.size === 0;
+    if (!late) board.note(w, 'hat Luft', 'same');
+    strip.paint(red);
+    if (all) await finish();
   }
 
-  async function verify() {
-    const extra = [...red].filter((w) => !CHAIN.includes(w));
-    const lacking = CHAIN.filter((w) => !red.has(w));
-    if (extra.length) {
-      const w = extra[0]!;
-      board.flag(w, 'shake', true);
-      site.say(`„${short(w)}? Eine Woche länger, und die Kapelle ist trotzdem in Woche ${base.finish} fertig. Probier es aus.“`, 'worried');
-      return;
-    }
-    if (lacking.length) {
-      site.say(`„Die stimmen. Aber ${lacking.length === 1 ? 'eine fehlt' : `es fehlen noch ${lacking.length}`}: Woran wartet der Altar? Und woran das?“`, 'worried');
-      return;
-    }
+  async function finish() {
     done = true;
-    check.hidden = true;
     ripple++;
     probed = undefined;
     site.bubble('probe', undefined);
     board.lock(true);
+    await pace.wait(600);
     paintBase();
     for (const w of CHAIN) {
-      board.flag(w, 'red', true);
-      site.mark(w, 'red', true);
       board.flag(w, 'pulse', true);
       await pace.wait(220);
     }
     site.glow(true);
     site.say(`„${list(CHAIN)}: ${base.finish} Wochen ohne eine Woche Luft. Alles andere darf sich etwas verspäten.“`, 'happy');
     scene.show('Diese Kette hält alles auf. Jede Woche, die eine Arbeit auf ihr länger dauert, kommt die Kapelle eine Woche später. Turm, Glocke, Gerüst, Rahmen und Glas haben Luft.');
+    card.show();
     ctx.done();
   }
 
   return {
-    root: h('div', { class: 't14-game', 'data-testid': 't14-chain-game' }, site.root, tools, board.el, h('div', { class: 't14-controls' }, check), scene.el),
+    root: h('div', { class: 't14-game', 'data-testid': 't14-chain-game' }, site.root, strip.el, board.el, scene.el, card.el),
     showHelp(l) {
       if (done) return;
       if (l === 1) {
@@ -1196,9 +1237,9 @@ export function chainGame(ctx: PlayContext): PlayWidget {
       }
       if (l === 3) {
         board.flag('altar', 'glow', false);
-        setTool('chalk');
-        for (const w of WORKS) if (red.has(w) !== CHAIN.includes(w)) chalk(w);
-        void verify();
+        site.say('„Der Hofgelehrte streicht die Kette an.“', 'calm');
+        for (const w of CHAIN) red.add(w);
+        void finish();
       }
     },
     dispose: () => pace.dispose(),
@@ -1243,6 +1284,9 @@ export function rainGame(ctx: PlayContext): PlayWidget {
   const choices = h('div', { class: 'advent-choices t14-speedups' }, ...buttons);
   const go = primary('Mit diesem Geld bauen lassen', 't14-rain-run', () => void run());
   const scene = sceneBox('t14-rain-scene');
+  const card = explainCard('speedup');
+  const strip = chainStrip('t14-rain-chain');
+  strip.paint(new Set(CHAIN), RAIN);
 
   const paint = () => {
     SPEEDUPS.forEach((s, k) => {
@@ -1275,7 +1319,7 @@ export function rainGame(ctx: PlayContext): PlayWidget {
     site.bubble('rain', [180, 40], { text: 'Gewölbe: 5 statt 3 Wochen', mood: 'bad' });
   };
   start();
-  site.say(`„Drei Wochen Regen im November. Das Gewölbe braucht zwei Wochen länger, und wir werden erst in Woche ${rained.finish} fertig. Der Fürst gibt Geld für zwei Dinge.“`, 'worried');
+  site.say(`„Regen! Das Gewölbe dauert länger, wir sind erst in Woche ${rained.finish} fertig.“`, 'worried');
   paint();
 
   async function run() {
@@ -1296,6 +1340,7 @@ export function rainGame(ctx: PlayContext): PlayWidget {
     hurry.stop();
     for (let c = 0; c < crews; c++) site.crew(c, 'bench');
     const lines = SPEEDUPS.filter((s) => picked.includes(s.id)).map((s) => SPEEDUP_SCENE[s.id]);
+    strip.paint(new Set(CHAIN), changed);
     running = false;
     if (plan.finish > DEADLINE) {
       await metteTooEarly(site, pace, plan);
@@ -1312,6 +1357,7 @@ export function rainGame(ctx: PlayContext): PlayWidget {
     await metteInTime(site, pace, plan.finish);
     site.say(`„Woche ${plan.finish}, trotz des Regens! Eine Woche vor der Christmette.“`, 'happy');
     scene.show(...lines, 'Beides liegt auf der roten Kette: Jede Woche, die dort gespart wird, macht die ganze Kapelle eine Woche früher fertig.');
+    card.show();
     ctx.done();
   }
 
@@ -1320,10 +1366,12 @@ export function rainGame(ctx: PlayContext): PlayWidget {
       'div',
       { class: 't14-game', 'data-testid': 't14-rain-game' },
       site.root,
+      strip.el,
       money,
       choices,
       h('div', { class: 't14-controls' }, go, hurry.el),
       scene.el,
+      card.el,
     ),
     showHelp(l) {
       if (l === 3 && !running && !won) {

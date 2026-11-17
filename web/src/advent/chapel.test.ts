@@ -10,6 +10,7 @@ import {
   IRMGARD_ROW,
   JOST_ROW,
   longer,
+  RAIN,
   needsText,
   rainPlan,
   schedule,
@@ -142,5 +143,15 @@ describe('T14 Neue Lage: rain and two speedups', () => {
   it('the same for every row that makes week 15', () => {
     for (const row of ROWS.filter((r, i) => i % 7 === 0 && schedule(r, 3).finish === 15))
       for (const p of pairs) expect(rainPlan(p, row).finish).toBe(17 - p.filter((s) => s === 'dachstuhl' || s === 'dach').length);
+  });
+});
+
+describe('"Was steckt dahinter?"', () => {
+  // The numbers in the cards' Python (chapel-explain.ts): the longest chain, with the rain and the speedups.
+  it('fertig("Altar") is 15, 17 in the rain, still 17 with the faster tower, 15 with roof truss and roof', () => {
+    expect(earliest()).toBe(15);
+    expect(earliest(RAIN)).toBe(17);
+    expect(earliest({ ...RAIN, turm: 3 })).toBe(17);
+    expect(earliest({ ...RAIN, turm: 3, dachstuhl: 1, dach: 1 })).toBe(15);
   });
 });

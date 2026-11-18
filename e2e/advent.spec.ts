@@ -40,10 +40,9 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   await expect(door(page, 2)).toHaveAttribute('aria-current', 'date');
   await expect(door(page, 1)).not.toHaveClass(/today/);
   await expect(door(page, 3)).toHaveAttribute('data-status', 'locked');
-  // Day 1 is built; day 2 is open but not built yet and says so.
-  await expect(door(page, 1)).toHaveAttribute('data-status', 'open');
-  await expect(door(page, 2)).toHaveAttribute('data-status', 'building');
-  await door(page, 2).click();
+  // No door is built yet: an open day says so.
+  await expect(door(page, 1)).toHaveAttribute('data-status', 'building');
+  await door(page, 1).click();
   await expect(page.getByTestId('advent-notice')).toContainText('wird noch gebaut');
 });
 
@@ -198,11 +197,11 @@ test('Lichterkette: always there, even in November; the Küster’s rows, the fo
 
 test('Lichterkette: the doors keep their look and still answer', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openCalendar(page, '2026-12-02');
+  await openCalendar(page, '2026-12-01');
   await page.getByTestId('advent-lights').click();
   await lightWick(page);
-  await expect(door(page, 2)).toHaveAttribute('data-status', 'building');
-  await expect(door(page, 3)).toHaveAttribute('data-status', 'locked');
-  await door(page, 2).click();
+  await expect(door(page, 1)).toHaveAttribute('data-status', 'building');
+  await expect(door(page, 2)).toHaveAttribute('data-status', 'locked');
+  await door(page, 1).click();
   await expect(page.getByTestId('advent-notice')).toContainText('wird noch gebaut');
 });

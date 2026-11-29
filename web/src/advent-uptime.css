@@ -1,0 +1,303 @@
+/* Uptime (advent door UP): a calm list (see docs/advent-uptime.md, "Screen").
+   One row of numbers and one message line on top; the page scrolls: either the overview (the internet, „Draußen“,
+   the places with their servers as plain tiles, „Server mieten“, the last messages) or the page of one tile („Jetzt“,
+   the areas, the jobs). The dock at the bottom: lesson, trouble out of sight, „Du“ and „Danach“.
+   Plain lines left and right of the tiles connect them (traffic left; database, cache, backup, attacker right).
+   Colour means trouble: red is down or burning, amber a warning; the accent marks what to tap.
+   Text ≥ 13 px, targets ≥ 44 px, hover only with a mouse. */
+.advent-uptime{
+  --bg:#f4f4f1;--card:#ffffff;--line:#e1e0da;--fg:#1b1d1f;--muted:#5f656b;
+  --acc:#2a5fd3;--accInk:#ffffff;--accSoft:#e7eefc;
+  --ok:#1c7d45;--warn:#965a00;--warnInk:#ffffff;--bad:#c62f25;--badInk:#ffffff;--wire:#8f938e;
+}
+@media (prefers-color-scheme:dark){.advent-uptime:not([data-theme="light"]){
+  --bg:#131517;--card:#1d2023;--line:#2d3135;--fg:#e9eaeb;--muted:#9da3a9;
+  --acc:#86b0ff;--accInk:#0c1a35;--accSoft:#1b2741;
+  --ok:#62cc8f;--warn:#ecb24c;--warnInk:#2a1c03;--bad:#ff7064;--badInk:#2c0906;--wire:#737a81;
+}}
+.advent-uptime[data-theme="dark"]{
+  --bg:#131517;--card:#1d2023;--line:#2d3135;--fg:#e9eaeb;--muted:#9da3a9;
+  --acc:#86b0ff;--accInk:#0c1a35;--accSoft:#1b2741;
+  --ok:#62cc8f;--warn:#ecb24c;--warnInk:#2a1c03;--bad:#ff7064;--badInk:#2c0906;--wire:#737a81;
+}
+.advent-uptime,.advent-uptime *{box-sizing:border-box}
+.advent-uptime{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+/* a plain reset for the game's buttons (the stage's buttons keep their look) */
+.advent-uptime button:where(:not(.advent-stage-exit):not(.advent-stage-next)){font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;min-height:44px;border-radius:0;cursor:pointer;touch-action:manipulation;text-align:left}
+.advent-uptime button:disabled{cursor:default}
+.advent-uptime .hidden{display:none!important}
+.advent-uptime .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.advent-uptime .bad{color:var(--bad)}
+.advent-uptime .w{color:var(--warn)}
+.advent-uptime .up-app{display:flex;flex-direction:column;height:100%;max-width:640px;margin:0 auto;position:relative;overflow:hidden;background:var(--bg)}
+
+/* ---------- top: the numbers, the load line, the message line ---------- */
+.advent-uptime .up-top{flex:none;position:relative;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px 10px 16px;cursor:pointer;font-variant-numeric:tabular-nums}
+/* the numbers keep their width; when the row is too narrow (a high tempo adds „· 2×“) only the rate is cut */
+.advent-uptime .up-top .st{flex:0 0 auto;display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.advent-uptime .up-top .st:first-child{flex-shrink:1;min-width:84px}
+.advent-uptime .up-top .st b{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-uptime .up-top .st b small{font-size:16px;font-weight:600}
+.advent-uptime .up-top .st span:not(.up-cust){font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-uptime .up-money.neg,.advent-uptime .up-top .up-rate.neg,.advent-uptime .up-top .up-capL.bad{color:var(--bad)}
+.advent-uptime .up-load{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line)}
+.advent-uptime .up-load i{display:block;height:100%;width:0;background:var(--muted);transition:width .4s}
+.advent-uptime .up-load.w i{background:var(--warn)}
+.advent-uptime .up-load.bad i{background:var(--bad)}
+.advent-uptime .up-mrow{flex:none;display:flex;align-items:flex-start;gap:4px;border-bottom:1px solid var(--line)}
+/* leaving the game sits with the numbers, away from the message line (a ✕ there read as „close this message“) */
+.advent-uptime .up-top .advent-stage-exit{width:44px;height:44px;min-width:44px;margin:0;padding:0;border-radius:22px;font-size:17px}
+.advent-uptime .up-top .advent-stage-exit.ready{width:auto;padding:0 11px;font-size:15px}
+.advent-uptime .up-hint{flex:1;min-width:0;position:relative;height:56px;padding:8px 36px 8px 16px;font-size:15px;line-height:1.35;color:var(--fg);overflow:hidden}
+.advent-uptime .up-hint .tx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.advent-uptime .up-hint.g{color:var(--ok)}
+.advent-uptime .up-hint.more{cursor:pointer}
+.advent-uptime .up-hint .mo{position:absolute;right:10px;top:16px;color:var(--muted)}
+.advent-uptime .up-hint.open{height:auto}
+.advent-uptime .up-hint.open .tx{-webkit-line-clamp:unset;display:block}
+.advent-uptime .up-hint.open .mo{transform:rotate(180deg)}
+
+/* ---------- the page that scrolls ---------- */
+.advent-uptime .up-body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 28px}
+/* the dock follows a short page (no empty gap between the page and a lesson); the rest stays below it */
+.advent-uptime .up-dock{margin-bottom:auto}
+
+/* the connections: plain lines in the gutters left and right of the tiles (an SVG behind them) */
+.advent-uptime .up-map{position:relative;margin:0 -8px;padding:0 22px 0 26px}
+.advent-uptime .up-wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.advent-uptime .up-wires .ln,.advent-uptime .up-leg .ln{fill:none;stroke:var(--wire);stroke-width:2.5}
+.advent-uptime .up-wires .tip{fill:var(--wire)}
+.advent-uptime .ln.k-c{stroke-dasharray:6 3}
+.advent-uptime .ln.k-bak{stroke-dasharray:1.5 3}
+.advent-uptime .ln.s-off{stroke-dasharray:3 4}
+.advent-uptime .ln.s-w{stroke:var(--warn)}
+.advent-uptime .up-wires .tip.s-w{fill:var(--warn)}
+.advent-uptime .ln.s-bad{stroke:var(--bad);stroke-dasharray:4 3}
+.advent-uptime .ln.k-att{stroke-dasharray:2 3}
+.advent-uptime .up-wires .tip.s-bad,.advent-uptime .up-wires .att{fill:var(--bad)}
+.advent-uptime .up-wires .dim{opacity:.3}
+.advent-uptime .up-wires .fl{fill:none;stroke:var(--muted);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:.1 14;animation:up-flow 1.2s linear infinite}
+@keyframes up-flow{to{stroke-dashoffset:-14.1}}
+.advent-uptime .up-leg{display:flex;flex-wrap:wrap;gap:2px 14px;margin:10px 4px 0;font-size:13px;color:var(--muted)}
+.advent-uptime .up-leg:empty{display:none}
+.advent-uptime .up-leg span{display:inline-flex;align-items:center;gap:6px}
+.advent-uptime .up-leg svg{width:24px;height:8px}
+
+/* the overview: tiles */
+.advent-uptime .srv{background:var(--card);border-radius:14px;margin-bottom:8px;position:relative;overflow:hidden}
+.advent-uptime .srv .uh{display:flex;flex-direction:column;gap:2px;width:100%;padding:12px 16px;min-height:56px}
+.advent-uptime .srv .r1{display:flex;align-items:baseline;gap:8px;min-width:0}
+.advent-uptime .srv .hn{font-size:17px;font-weight:650;white-space:nowrap}
+.advent-uptime .srv .kd{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-uptime .srv .r3{display:flex;flex-wrap:wrap;column-gap:14px;font-size:15px;font-variant-numeric:tabular-nums}
+.advent-uptime .srv .r3:empty{display:none}
+.advent-uptime .srv .r3 .bad,.advent-uptime .srv .r3 .w{font-weight:600}
+.advent-uptime .srv .r2{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-height:48px;overflow:hidden}
+.advent-uptime .srv .chip{font-size:13px;line-height:1.35;padding:1px 7px;border:1px solid var(--line);border-radius:6px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.advent-uptime .srv .r3 .mv{display:inline-flex;flex-direction:column;gap:3px;padding-bottom:2px}
+.advent-uptime .srv .r3 .mv i{display:block;width:64px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.advent-uptime .srv .r3 .mv b{display:block;height:100%;background:var(--muted)}
+.advent-uptime .srv .r3 .mv.w b{background:var(--warn)}
+.advent-uptime .srv .r3 .mv.bad b{background:var(--bad)}
+.advent-uptime .srv .r3 .nv{font-size:14px;color:var(--muted)}
+.advent-uptime .srv .r4{font-size:14px;color:var(--muted);line-height:1.4}
+.advent-uptime .srv.net .r3{font-size:14px;color:var(--muted)}
+.advent-uptime .srv .r2:empty{display:none}
+.advent-uptime .srv.bad{box-shadow:inset 4px 0 0 var(--bad)}
+.advent-uptime .srv.warn{box-shadow:inset 4px 0 0 var(--warn)}
+.advent-uptime .srv.dead .hn{color:var(--bad)}
+.advent-uptime .srv.les,.advent-uptime .srv.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.advent-uptime .srv.add{background:none;border:1.5px dashed var(--line)}
+.advent-uptime .srv.add .hn{color:var(--acc)}
+.advent-uptime .plh{display:flex;justify-content:space-between;gap:8px;margin:20px 4px 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.advent-uptime .plh.bad{color:var(--bad)}
+.advent-uptime .plc.many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.advent-uptime .plc.many .srv{margin:0}
+.advent-uptime .plc.many .srv.wide{grid-column:1/-1}
+.advent-uptime .plc.many .srv:not(.wide) .r2{max-height:24px}
+.advent-uptime .plc.many .srv:not(.wide) .r3{font-size:14px}
+.advent-uptime .plc.many .srv:not(.wide) .kd{display:none}
+.advent-uptime .up-log{margin:24px 4px 0}
+.advent-uptime .up-log h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+.advent-uptime .up-log p{margin:0 0 8px;font-size:14px;color:var(--muted);line-height:1.4}
+
+/* a fix: the one button on a tile with trouble */
+.advent-uptime .fixes{display:flex;flex-direction:column;gap:6px;padding:0 10px 10px}
+.advent-uptime .fix{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px!important;padding:8px 14px!important;border-radius:10px!important;background:var(--bad)!important;color:var(--badInk)!important;font-weight:650!important}
+.advent-uptime .fix.w{background:var(--warn)!important;color:var(--warnInk)!important}
+.advent-uptime .fix .fl{min-width:0}
+.advent-uptime .fix .fs{flex:none;font-size:13px;font-weight:600;opacity:.9;font-variant-numeric:tabular-nums}
+.advent-uptime .fix:disabled{background:var(--line)!important;color:var(--muted)!important}
+.advent-uptime .fix.tut{outline:3px solid var(--acc);outline-offset:2px;animation:up-pulse 1.4s ease-in-out infinite}
+.advent-uptime .fix:active:not(:disabled){transform:scale(.98)}
+@keyframes up-pulse{50%{outline-offset:5px}}
+
+/* the page of a tile */
+.advent-uptime .up-page{max-width:640px}
+.advent-uptime .up-back{display:inline-flex;align-items:center;gap:2px;padding:0 12px 0 0!important;margin-left:-4px!important;color:var(--acc)!important;font-weight:600!important}
+.advent-uptime .up-pt{margin:4px 0 2px;font-size:22px;font-weight:700;line-height:1.25}
+.advent-uptime .up-ps{margin:0;font-size:14px;color:var(--muted)}
+.advent-uptime .up-ps.bad{color:var(--bad)}
+.advent-uptime .up-pc{margin:4px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+.advent-uptime .up-pc:empty{display:none}
+.advent-uptime .nowb{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.advent-uptime .nowh{margin:0 4px;font-size:15px;font-weight:700;color:var(--muted)}
+.advent-uptime .nowb.hot .nowh{color:var(--bad)}
+.advent-uptime .up-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 12px}
+.advent-uptime .up-tabs button{display:inline-flex;align-items:center;gap:6px;padding:0 16px!important;border-radius:22px!important;background:var(--card)!important;font-weight:550}
+.advent-uptime .up-tabs button.on{background:var(--fg)!important;color:var(--bg)!important}
+.advent-uptime .up-tabs .ct{font-size:13px;color:var(--muted)}
+.advent-uptime .up-tabs button.on .ct{color:inherit;opacity:.75}
+.advent-uptime .up-tabs .nw{font-size:13px;font-weight:700;color:var(--acc)}
+.advent-uptime .up-tabs button.on .nw{color:inherit}
+.advent-uptime .up-tabs.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.advent-uptime .up-tabs.grid button{flex-direction:column;justify-content:center;gap:0;padding:2px 4px!important;border-radius:12px!important;text-align:center;font-size:14px;line-height:1.2;min-height:48px;min-width:0;overflow:hidden}
+.advent-uptime .up-tabs.grid .ct,.advent-uptime .up-tabs.grid .nw{line-height:1.2}
+.advent-uptime .up-tabs.one .solo{font-size:15px;font-weight:700;color:var(--muted);padding:0 4px}
+.advent-uptime .area{display:flex;flex-direction:column;gap:8px}
+.advent-uptime .act{display:flex;align-items:center;gap:12px;width:100%;padding:12px 12px 12px 16px!important;background:var(--card)!important;border-radius:14px!important;min-height:60px!important}
+.advent-uptime .act .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.advent-uptime .act .h{font-size:16px;font-weight:600;line-height:1.3}
+.advent-uptime .act .h em{font-style:normal;font-weight:400;font-size:14px;color:var(--muted)}
+.advent-uptime .act .sub{font-size:14px;color:var(--muted);line-height:1.4}
+.advent-uptime .act .pm{list-style:none;margin:2px 0 0;padding:0;font-size:14px;line-height:1.4}
+.advent-uptime .act .pm li::before{display:inline-block;width:14px}
+.advent-uptime .act .pm .p::before{content:"+"}
+.advent-uptime .act .pm .m{color:var(--muted)}
+.advent-uptime .act .pm .m::before{content:"−"}
+.advent-uptime .act .go{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;min-height:48px;padding:4px 8px;border-radius:10px;background:var(--acc);color:var(--accInk);text-align:center;line-height:1.2}
+.advent-uptime .act .go b{font-size:15px}
+.advent-uptime .act .go small{font-size:13px;opacity:.9}
+.advent-uptime .act .go.st{background:none;color:var(--muted);font-size:13px;font-weight:600;flex-direction:row;gap:4px;max-width:96px}
+.advent-uptime .act .go.on{color:var(--ok)}
+.advent-uptime .act .go.on .ic{width:16px;height:16px}
+.advent-uptime .act.hot{box-shadow:inset 4px 0 0 var(--bad)}
+.advent-uptime .act.hot .go:not(.st){background:var(--bad);color:var(--badInk)}
+.advent-uptime .act.tut{outline:3px solid var(--acc);outline-offset:-3px}
+.advent-uptime .act.tut .go{animation:up-glow 1.4s ease-in-out infinite}
+.advent-uptime .act.named{outline:2px dashed var(--acc);outline-offset:-2px}
+.advent-uptime .act:active:not(:disabled){transform:scale(.99)}
+@keyframes up-glow{50%{opacity:.7}}
+.advent-uptime .grp > span{flex:1;min-width:0}
+.advent-uptime .grp{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 4px 0;font-size:13px;font-weight:600;color:var(--muted)}
+.advent-uptime .grp:first-child{margin-top:0}
+.advent-uptime .up-what{flex:none;white-space:nowrap;color:var(--acc)!important;font-size:14px;font-weight:600!important;padding:0 4px!important}
+.advent-uptime .up-whatbox{background:var(--accSoft);border-radius:14px;padding:12px 16px;font-size:14px;line-height:1.45}
+.advent-uptime .up-whatbox p{margin:0 0 8px}
+.advent-uptime .up-whatbox dl{margin:0;display:flex;flex-direction:column;gap:6px}
+.advent-uptime .up-whatbox dt{font-weight:700}
+.advent-uptime .up-whatbox dd{margin:0;color:var(--muted)}
+.advent-uptime .note{padding:12px 16px;border:1px dashed var(--line);border-radius:14px;font-size:14px;line-height:1.4;color:var(--muted)}
+.advent-uptime .note b{display:block;color:var(--fg);font-size:15px;font-weight:600}
+.advent-uptime .note span{display:block}
+.advent-uptime .nowb .note{border-color:var(--bad);color:var(--fg)}
+.advent-uptime .brk{background:var(--card);border-radius:14px;padding:12px 16px;font-size:14px;font-variant-numeric:tabular-nums}
+.advent-uptime .brk h4{margin:0 0 6px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.advent-uptime .brk .r{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--line)}
+.advent-uptime .brk .r span:first-child{color:var(--muted)}
+.advent-uptime .brk .r span:last-child{font-weight:600;white-space:nowrap}
+.advent-uptime .brk .r .t{text-align:right;display:block;white-space:normal}
+.advent-uptime .brk .r.sum{border-bottom:0;font-weight:700}
+.advent-uptime .brk .r.sum span:first-child{color:var(--fg)}
+.advent-uptime .brk p{margin:8px 0 0;color:var(--muted);line-height:1.4}
+.advent-uptime .brk p.bad{color:var(--bad)}.advent-uptime .brk p.w{color:var(--warn)}.advent-uptime .brk p.g{color:var(--ok)}
+.advent-uptime .htm{display:flex;flex-direction:column;gap:8px}
+
+/* ---------- the dock ---------- */
+.advent-uptime .up-dock{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 12px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.advent-uptime .up-tut{background:var(--accSoft);border-radius:14px;padding:12px 14px}
+.advent-uptime .up-tut .th{font-size:14px;color:var(--muted)}
+.advent-uptime .up-tut .th b{color:var(--fg)}
+.advent-uptime .up-tut .tx{margin:6px 0 0;font-size:15px;line-height:1.45}
+.advent-uptime .up-tut details{margin-top:4px}
+.advent-uptime .up-tut summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--acc);font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.advent-uptime .up-tut summary::-webkit-details-marker{display:none}
+.advent-uptime .up-tut details p{margin:0 0 4px;font-size:15px;line-height:1.45}
+.advent-uptime .up-tut .gr{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:10px}
+.advent-uptime .up-tut .go{min-height:48px!important;padding:0 24px!important;border-radius:10px!important;background:var(--acc)!important;color:var(--accInk)!important;font-size:16px;font-weight:700!important}
+.advent-uptime .frz{font-size:13px;font-weight:600;color:var(--muted)}
+.advent-uptime .up-inc{display:flex;align-items:center;gap:8px}
+.advent-uptime .up-inc .ig{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.advent-uptime .up-inc .ig .ic{color:var(--muted)}
+.advent-uptime .up-inc .iw{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.advent-uptime .up-inc .iw b{font-size:15px}
+.advent-uptime .up-inc .iw small{font-size:13px;font-weight:400;color:var(--muted)}
+.advent-uptime .up-inc .iw > span{font-size:13px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.advent-uptime .up-inc.bad .iw > span{color:var(--bad)}
+.advent-uptime .up-inc.w .iw > span{color:var(--warn)}
+.advent-uptime .up-inc .fix{flex:0 1 auto;width:auto;max-width:58%;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;line-height:1.25}
+.advent-uptime .up-du{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.advent-uptime .up-du.busy{color:var(--fg)}
+.advent-uptime .up-du .pg{position:absolute;left:0;top:0;height:3px;width:0;border-radius:2px;background:var(--acc);transition:width .25s linear}
+.advent-uptime .up-busyL{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-uptime .up-left{flex:none;font-size:13px;color:var(--muted)}
+.advent-uptime .up-du.shake{animation:up-shake .35s}
+@keyframes up-shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.advent-uptime .up-q{display:flex;flex-direction:column}
+.advent-uptime .up-q .qh{font-size:13px;font-weight:600;color:var(--muted);padding:0 4px}
+.advent-uptime .up-q .qj{display:flex;align-items:center;min-height:44px;padding-left:4px}
+.advent-uptime .up-q .qn{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-uptime .up-q .qj.hot .qn{color:var(--bad)}
+.advent-uptime .up-q button{width:44px;display:flex;align-items:center;justify-content:center;color:var(--muted)!important;border-radius:22px!important}
+
+/* ---------- start screen ---------- */
+.advent-uptime .up-pick{position:absolute;inset:0;background:var(--bg);z-index:6;padding:24px 16px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.advent-uptime .up-pick .hero{display:flex;flex-direction:column;gap:6px;padding:4px 52px 12px 2px}
+.advent-uptime .up-pick .hero small{font-size:13px;font-weight:600;color:var(--muted)}
+.advent-uptime .up-pick h2{margin:0;font-size:26px;line-height:1.2;font-weight:700}
+.advent-uptime .up-pick p{margin:0;color:var(--muted);font-size:16px}
+.advent-uptime .up-pick .sec{font-size:13px;font-weight:600;color:var(--muted);margin:12px 4px 0}
+.advent-uptime .up-pick button[data-p]{display:flex;gap:14px;align-items:center;flex:none;min-height:64px;padding:10px 16px!important;background:var(--card)!important;border-radius:14px!important;font-size:17px;font-weight:600}
+.advent-uptime .up-pick button small{display:block;color:var(--muted);font-size:14px;font-weight:400;margin-top:1px}
+.advent-uptime .up-pick button .ic0{flex:none;width:36px;font-size:26px;text-align:center}
+.advent-uptime .up-pick button.resume{background:var(--acc)!important;color:var(--accInk)!important}
+.advent-uptime .up-pick button.resume small{color:inherit;opacity:.85}
+.advent-uptime .up-pick .advent-stage-exit{position:absolute;top:18px;right:12px;width:44px;height:44px;border-radius:22px}
+
+/* ---------- end card ---------- */
+.advent-uptime .up-end{position:absolute;inset:0;z-index:7;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:#0009}
+.advent-uptime .up-end .card{width:100%;max-width:460px;background:var(--card);border-radius:18px;padding:22px 18px 18px;text-align:center}
+.advent-uptime .up-end h2{margin:0 0 6px;font-size:28px;line-height:1.2;font-weight:700}
+.advent-uptime .up-end.win h2{color:var(--ok)}
+.advent-uptime .up-end.lose h2{color:var(--bad)}
+.advent-uptime .up-end p{margin:4px 0;font-size:16px}
+.advent-uptime .up-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0 4px}
+.advent-uptime .up-stats div{background:var(--bg);border-radius:10px;padding:10px 6px;display:flex;flex-direction:column}
+.advent-uptime .up-stats b{font-size:19px;font-weight:700}
+.advent-uptime .up-stats small{font-size:13px;color:var(--muted)}
+.advent-uptime .up-endB{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.advent-uptime .up-endB button{flex:1;max-width:220px;min-height:48px;border-radius:10px;font-weight:700;font-size:17px;text-align:center}
+.advent-uptime .up-again{background:var(--acc)!important;color:var(--accInk)!important}
+
+/* ---------- hover (mouse only) ---------- */
+@media (hover:hover){
+  .advent-uptime .srv .uh:hover,.advent-uptime .act:hover:not(:disabled){background:color-mix(in srgb,var(--fg) 4%,var(--card))!important}
+  .advent-uptime .up-tabs button:hover:not(.on){background:color-mix(in srgb,var(--fg) 8%,var(--card))!important}
+  .advent-uptime .fix:hover:not(:disabled){filter:brightness(1.08)}
+  .advent-uptime .up-q button:hover{color:var(--fg)!important;background:var(--card)!important}
+  .advent-uptime .up-pick button[data-p]:hover{filter:brightness(.97)}
+}
+
+/* ---------- wide screens: the overview and the page side by side ---------- */
+@media (min-width:860px){
+  .advent-uptime .up-app{max-width:1120px}
+  .advent-uptime .up-top{display:grid;grid-template-columns:repeat(3,minmax(160px,max-content)) 1fr;column-gap:48px}
+  .advent-uptime .up-top .advent-stage-exit{justify-self:end}
+  .advent-uptime .up-body{display:grid;grid-template-columns:minmax(340px,420px) minmax(0,1fr);gap:24px;overflow:hidden;padding:0 16px}
+  .advent-uptime .up-map,.advent-uptime .up-page{overflow-y:auto;min-height:0;height:100%;padding:12px 4px 28px}
+  .advent-uptime .up-body{flex:1}
+  .advent-uptime .up-map{margin:0;padding:12px 22px 28px 26px}
+  .advent-uptime .up-back{display:none!important}
+  .advent-uptime .up-dock{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:16px}
+  .advent-uptime .up-dock .up-tut{flex:1 1 100%}
+  .advent-uptime .up-dock .up-inc{flex:1 1 420px;order:2}
+  .advent-uptime .up-dock .up-du{flex:0 1 380px}
+  .advent-uptime .up-dock .up-q{flex:1 1 100%;order:3;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px}
+  .advent-uptime .up-end{align-items:center}
+}
+@media (prefers-reduced-motion:reduce){
+  .advent-uptime .up-du.shake,.advent-uptime .fix.tut,.advent-uptime .act.tut .go{animation:none}
+  .advent-uptime .up-wires .fl{display:none}
+  .advent-uptime .up-load i,.advent-uptime .up-du .pg{transition:none}
+  .advent-uptime .fix:active,.advent-uptime .act:active{transform:none}
+}

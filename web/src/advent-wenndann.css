@@ -1,0 +1,84 @@
+/* Doors WD1–WD4 "Wenn – dann": the CSS of prototypes/wenndann/index.html, scoped under .advent-wenndann.
+   :root/html/body went onto the root class, #app onto .wd-app, ids carry the prefix wd-, the keyframes too.
+   The port's own rules are at the end. */
+.advent-wenndann{--bg:#f3f0e9;--fg:#1f2328;--mut:#5d6470;--card:#fff;--line:#d8d3c8;--acc:#2f6fd6;--accT:#fff;--ok:#1f8a4c;--bad:#c73a2e;--wall:#5a6577;--wallT:#8e9bb0;--wallD:#454e5d;--room:#e9eef5;--room2:#d5deea;--grid:#c8d2df;--haz:#f2c230;--haz2:#2a2a2a;--shaft:#1c2029;--shaftT:#3a4150;--wire:#ffc928;--bot:#2f6fd6;--botL:#6ea0f2;--botD:#1f4c99;--off:#7c8594;--offL:#a3abb8;--offD:#555d6b;--tire:#232a35;--hub:#9aa6b8;--face:#0f1c33;--eye:#7ff0c8;--exit:#1f8a4c;--exitD:#14663a;--exitL:#eafff2;--dim:rgba(0,0,0,.18);--rule:#fffdf8;--cond:#b06a00}
+@media (prefers-color-scheme:dark){.advent-wenndann{--bg:#12151b;--fg:#e8eaee;--mut:#9aa3b2;--card:#1d222b;--line:#343b47;--acc:#5b93f0;--accT:#0d1420;--ok:#4cc27e;--bad:#ff6b5e;--wall:#353d4b;--wallT:#5f6d84;--wallD:#262c37;--room:#1c2434;--room2:#121824;--grid:#253045;--haz:#e0b324;--haz2:#111;--shaft:#06080c;--shaftT:#121722;--wire:#ffd84a;--bot:#4f8bf0;--botL:#86b2ff;--botD:#2a5bb0;--off:#5b6472;--offL:#79828f;--offD:#3c434e;--tire:#0b0e13;--hub:#7d899c;--face:#0a1120;--eye:#7ff0c8;--exit:#3fb873;--exitD:#1d6e42;--exitL:#eafff2;--dim:rgba(0,0,0,.45);--rule:#181d25;--cond:#f0b44a}}
+.advent-wenndann *{box-sizing:border-box}
+.advent-wenndann{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.advent-wenndann .wd-app{max-width:440px;margin:0 auto;padding:10px 16px 16px}
+.advent-wenndann button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+.advent-wenndann header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.advent-wenndann h1{font-size:17px;margin:0}
+.advent-wenndann #wd-goal{font-size:13px;color:var(--mut);text-align:right}
+.advent-wenndann #wd-tally{display:flex;gap:4px;margin:6px 0 4px;flex-wrap:wrap}
+.advent-wenndann .dot{width:14px;height:14px;border-radius:50%;background:transparent;border:1.5px solid var(--line)}
+.advent-wenndann .dot.ok{background:var(--ok);border-color:var(--ok)}
+.advent-wenndann .dot.bad{background:var(--bad);border-color:var(--bad)}
+.advent-wenndann .dot.pl{background:var(--off);border-color:var(--off)}
+.advent-wenndann .dot.go{background:var(--bot);border-color:var(--bot)}
+.advent-wenndann .goal{width:2px;height:18px;margin:-2px 3px;border-radius:1px;background:var(--ok)}
+.advent-wenndann #wd-need{font-size:13px;color:var(--mut);margin-left:auto}
+.advent-wenndann #wd-msg{min-height:42px;font-size:14px;line-height:1.25;padding:2px 0;display:flex;align-items:center}
+.advent-wenndann #wd-msg.bad{color:var(--bad)}.advent-wenndann #wd-msg.ok{color:var(--ok)}
+.advent-wenndann #wd-cv{display:block;width:100%;border-radius:12px;background:var(--wall);box-shadow:0 0 0 3px var(--wallD),0 6px 18px -8px rgba(0,0,0,.45)}
+.advent-wenndann #wd-ctl{display:flex;gap:8px;margin:12px 0 12px}
+.advent-wenndann #wd-ctl button{flex:1;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;box-shadow:0 1px 0 var(--line)}
+.advent-wenndann #wd-ctl button.on{background:var(--acc);color:var(--accT);border-color:var(--acc)}
+.advent-wenndann #wd-ptitle{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
+.advent-wenndann #wd-ptitle b{color:var(--fg);font-size:14px}
+.advent-wenndann #wd-prog{display:flex;flex-direction:column;gap:6px}
+.advent-wenndann .rule{display:grid;grid-template-columns:22px 1fr 1fr 34px 34px;gap:4px;align-items:center;padding:4px;border-radius:14px;background:var(--rule);border:1px solid var(--line);box-shadow:0 1px 0 var(--line)}
+.advent-wenndann .rule .n{font-size:13px;font-weight:700;color:var(--acc);text-align:center;height:22px;line-height:20px;border-radius:7px;border:1.5px solid var(--acc)}
+.advent-wenndann .rule.fire{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 30%,transparent)}
+.advent-wenndann .rule.fire .n{background:var(--acc);color:var(--accT);font-weight:700}
+.advent-wenndann .chip{height:50px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);box-shadow:inset 0 -2px 0 var(--line);text-align:left;padding:3px 7px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.advent-wenndann .chip small{font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--cond);line-height:1.1}
+.advent-wenndann .chip+.chip small{color:var(--acc)}
+.advent-wenndann .chip span{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-wenndann .chip span.lg{font-size:13px;letter-spacing:-.02em}
+.advent-wenndann .chip.empty span{color:var(--acc)}
+.advent-wenndann .chip.empty{border-style:dashed;border-color:var(--acc)}
+.advent-wenndann .chip.pulse{animation:wd-pulse 1.1s ease-in-out infinite}
+@keyframes wd-pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}}
+.advent-wenndann .rule.fire .chip{border-color:var(--acc)}
+.advent-wenndann .mini{height:50px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:16px;padding:0}
+.advent-wenndann .mini:disabled{opacity:.3}
+.advent-wenndann #wd-add{width:100%;height:44px;border-radius:14px;border:1.5px dashed var(--line);background:transparent;color:var(--mut);font-size:14px}
+.advent-wenndann #wd-sheet{position:fixed;inset:0;display:none;background:var(--dim);z-index:5}
+.advent-wenndann #wd-sheet.on{display:block}
+.advent-wenndann #wd-sheet .in{position:absolute;left:0;right:0;bottom:0;max-width:440px;margin:0 auto;background:var(--card);border-radius:16px 16px 0 0;padding:12px 16px 16px;box-shadow:0 -4px 20px rgba(0,0,0,.2)}
+.advent-wenndann #wd-sheet h2{font-size:15px;margin:0 0 2px}
+.advent-wenndann #wd-sheet .slow{font-size:12px;color:var(--mut);margin-bottom:8px}
+.advent-wenndann .opt{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.advent-wenndann .opt b{display:block;font-size:15px}
+.advent-wenndann .opt i{font-style:normal;font-size:13px;color:var(--mut)}
+.advent-wenndann .opt.cur{border-color:var(--acc)}
+.advent-wenndann #wd-shx{width:100%;height:40px;border:none;background:transparent;color:var(--mut)}
+.advent-wenndann #wd-ov{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;background:var(--dim);z-index:6;padding:16px}
+.advent-wenndann #wd-ov.on{display:flex}
+.advent-wenndann #wd-ov .card{background:var(--card);border-radius:16px;padding:18px;max-width:380px;width:100%;box-shadow:0 6px 30px rgba(0,0,0,.25)}
+.advent-wenndann #wd-ov h2{margin:0 0 8px;font-size:19px}
+.advent-wenndann #wd-ov p{margin:0 0 10px;font-size:15px}
+.advent-wenndann #wd-ov p.l{color:var(--mut);font-size:14px}
+.advent-wenndann #wd-go{width:100%;height:48px;border-radius:12px;border:none;background:var(--acc);color:var(--accT);font-size:16px;font-weight:600;margin-top:4px}
+@media (hover:hover){.advent-wenndann .chip:hover,.advent-wenndann .mini:hover:not(:disabled),.advent-wenndann .opt:hover,.advent-wenndann #wd-ctl button:hover{border-color:var(--acc)}.advent-wenndann #wd-go:hover{filter:brightness(1.08)}}
+@media (prefers-reduced-motion:reduce){.advent-wenndann .chip.pulse{animation:none;border-width:2.5px}}
+
+/* ---------- port: the stage host scrolls like the prototype's page ---------- */
+.advent-wenndann{height:100%;overflow-y:auto;overscroll-behavior:contain}
+/* ---------- port: neutralise the app's global styles (style.css) so the game looks as in the prototype ---------- */
+.advent-wenndann :where(button:not(.advent-stage-exit)){all:revert}
+.advent-wenndann button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+.advent-wenndann h1,.advent-wenndann h2{line-height:inherit}
+/* ---------- port: the stage's exit button sits at the end of the header; the end card's Weiter ---------- */
+.advent-wenndann header{align-items:center}
+.advent-wenndann header h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-wenndann header .advent-stage-exit{height:24px;min-width:30px;padding:0 8px;font-size:13px}
+.advent-wenndann #wd-ovX:empty{display:none}
+.advent-wenndann #wd-ovX .advent-stage-next{width:100%;height:48px;border-radius:12px;border:none;background:var(--ok);color:#fff;font-size:16px;font-weight:600;margin-top:8px}
+@media (prefers-color-scheme:dark){.advent-wenndann #wd-ovX .advent-stage-next{color:#0d1420}}
+/* ---------- port: with five rules the prototype was 14 px taller than a 360×740 screen; a little less air around the
+   buttons and at the bottom makes it fit ---------- */
+.advent-wenndann .wd-app{padding-bottom:10px}
+.advent-wenndann #wd-ctl{margin:8px 0}
+.advent-wenndann #wd-msg{min-height:38px}

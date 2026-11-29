@@ -1,0 +1,228 @@
+/* Door RS "Router-Schalter": the CSS of prototypes/router/index.html, scoped under .advent-router.
+   Ids carry the prefix rs-, keyframes too; :root/html/body went onto the root class, #app onto .rs-app. */
+
+.advent-router{
+  --bg:#e9eef0; --desk:#d5dfe2; --ink:#1d2a30; --muted:#5d6f77; --card:#fffdf6; --cardline:#e3dccb;
+  --accent:#0f7c7a; --a:#2f7d4f; --b:#2f6fd6; --net:#7a52c7; --drop:#4b5559;
+  --bad:#b3261e; --badbg:#fde8e6; --good:#1f7a3a; --chip:#fff1b8; --chipink:#3a2f00;
+  --shadow:0 6px 18px rgba(20,40,50,.18);
+}
+@media (prefers-color-scheme: dark){
+  .advent-router{
+    --bg:#11181b; --desk:#1a2428; --ink:#e6eef0; --muted:#93a6ad; --card:#232f34; --cardline:#33434a;
+    --accent:#3cc0bc; --a:#6fd096; --b:#6c9dff; --net:#b393ff; --drop:#a3aeb2;
+    --bad:#ff8a80; --badbg:#3a1f1d; --good:#7ad395; --chip:#4a3f12; --chipink:#ffe9a0;
+    --shadow:0 6px 18px rgba(0,0,0,.5);
+  }
+}
+.advent-router *{box-sizing:border-box}
+.advent-router{margin:0;height:100%;font-size:16px;line-height:normal;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.advent-router .rs-app{position:relative;max-width:480px;margin:0 auto;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.advent-router .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+
+.advent-router .screen{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 20px;text-align:center;gap:16px;overflow:auto}
+.advent-router .screen h1{margin:0;font-size:28px}
+.advent-router .screen p{margin:0;font-size:17px;line-height:1.45;max-width:340px}
+.advent-router .big{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:16px 32px;font-size:19px;font-weight:700;cursor:pointer}
+@media (prefers-color-scheme: dark){.advent-router .big{color:#0b1a1a}}
+.advent-router .memo{background:var(--card);border:1px solid var(--cardline);border-radius:12px;padding:16px 18px;text-align:left;box-shadow:var(--shadow);max-width:350px;width:100%}
+.advent-router .memo h2{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.advent-router .memo ul{margin:0;padding-left:20px;font-size:17px;line-height:1.5}
+.advent-router .memo li+li{margin-top:6px}
+.advent-router .stats{display:grid;grid-template-columns:1fr auto;gap:6px 20px;font-size:18px;text-align:left;min-width:240px}
+.advent-router .stats b{text-align:right}
+.advent-router .fails{font-size:14.5px;text-align:left;max-width:340px;color:var(--muted);margin:0;padding-left:18px}
+
+.advent-router #rs-top{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;font-weight:600;font-size:15px}
+.advent-router #rs-clock{font-size:22px;font-variant-numeric:tabular-nums;font-weight:800}
+.advent-router #rs-clock.late{color:var(--net)}
+.advent-router #rs-score{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.advent-router #rs-rules{margin:0 10px;background:var(--card);border:1px solid var(--cardline);border-radius:12px;overflow:hidden}
+.advent-router #rs-rulesHead{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:6px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;text-transform:uppercase;letter-spacing:.05em}
+.advent-router #rs-rulesBody{padding:0 10px 8px;font-size:14px}
+.advent-router #rs-rules.closed #rs-rulesBody{display:none}
+.advent-router .dir{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.advent-router .dcol{border-radius:8px;padding:5px 7px;background:color-mix(in srgb, var(--c) 12%, transparent);border:1px solid color-mix(in srgb, var(--c) 40%, transparent)}
+.advent-router .dcol h3{margin:0 0 3px;font-size:14px;color:var(--c);display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap}
+.advent-router .dcol h3 .mono{font-weight:700;font-size:11.5px;background:var(--chip);color:var(--chipink);border-radius:4px;padding:0 3px}
+.advent-router .dev{display:flex;gap:5px;align-items:center;line-height:1.35;font-size:13.5px;white-space:nowrap}
+.advent-router .dev .mono{color:var(--muted);font-size:12px;margin-left:auto}
+.advent-router .else{margin-top:5px;font-size:13.5px}
+.advent-router .droprules{margin-top:6px;border-top:1px dashed var(--cardline);padding-top:5px;font-size:13.5px;line-height:1.4}
+.advent-router .droprules b{color:var(--ink)}
+.advent-router .door{display:inline-block;padding:0 7px;border-radius:6px;color:#fff;font-weight:700;font-size:13px}
+@media (prefers-color-scheme: dark){.advent-router .door{color:#111}}
+.advent-router .dA{background:var(--a)}.advent-router .dB{background:var(--b)}.advent-router .dN{background:var(--net)}.advent-router .dX{background:var(--drop)}
+
+.advent-router #rs-desk{flex:1;position:relative;margin:8px 10px;border-radius:16px;background:var(--desk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;min-height:250px;padding:8px 0 22px}
+.advent-router #rs-queue{position:absolute;bottom:6px;right:10px;font-size:12px;color:var(--muted);font-weight:600;display:flex;gap:3px;align-items:center}
+.advent-router .qdot{width:9px;height:13px;border-radius:2px;background:var(--muted);opacity:.55}
+.advent-router .qdot.full{background:var(--bad);opacity:1}
+.advent-router #rs-slot{width:100%;display:flex;justify-content:center}
+.advent-router #rs-card{width:92%;background:var(--card);border:1px solid var(--cardline);border-radius:12px;box-shadow:var(--shadow);padding:10px 12px 12px;position:relative}
+.advent-router #rs-card .no{font-size:11px;color:var(--muted);letter-spacing:.08em}
+.advent-router .row{display:grid;grid-template-columns:36px 1fr;gap:2px 8px;align-items:baseline;margin-top:6px}
+.advent-router .lab{font-size:13px;color:var(--muted);font-weight:600}
+.advent-router .ip{font-size:17px}
+.advent-router .ip.to{font-size:25px;font-weight:700}
+.advent-router .ip .net{background:var(--chip);color:var(--chipink);border-radius:5px;padding:0 3px;font-weight:800}
+.advent-router .ip .host{font-weight:700}
+.advent-router .who{grid-column:2;font-size:16px;font-weight:600;display:flex;gap:6px;align-items:center}
+.advent-router .who.to{font-size:18px}
+.advent-router .who .ic{font-size:20px}
+.advent-router .who.unk{color:var(--bad)}
+.advent-router .via{display:inline-flex;gap:5px;align-items:center;font-size:14px;font-weight:700;border-radius:999px;padding:1px 9px;border:2px solid var(--c);color:var(--c)}
+.advent-router .msg{margin-top:8px;padding-top:7px;border-top:1px dashed var(--cardline);font-size:15.5px;line-height:1.35;min-height:40px}
+.advent-router .stampMark{position:absolute;right:12px;bottom:10px;transform:rotate(-12deg);border:3px solid currentColor;border-radius:8px;padding:2px 10px;font-weight:800;font-size:20px;opacity:0;text-transform:uppercase;background:var(--card)}
+.advent-router .stampMark.on{opacity:.95}
+.advent-router #rs-card.in{animation:rs-slideIn .25s ease-out}
+@keyframes rs-slideIn{from{transform:translateY(-40px) rotate(-3deg);opacity:0}to{transform:none;opacity:1}}
+.advent-router #rs-card.out{transition:transform .28s ease-in,opacity .28s;opacity:0}
+.advent-router #rs-card.outA{transform:translateX(-120%) rotate(-10deg)}
+.advent-router #rs-card.outB{transform:translateX(120%) rotate(10deg)}
+.advent-router #rs-card.outNET{transform:translateY(-140%)}
+.advent-router #rs-card.outDROP{transform:translateY(120%) scale(.6)}
+.advent-router .empty{color:var(--muted);font-size:16px}
+
+.advent-router #rs-slip{display:none;width:94%;background:var(--badbg);color:var(--ink);border-left:5px solid var(--bad);border-radius:8px;padding:6px 10px;font-size:14px;line-height:1.3;box-shadow:var(--shadow)}
+.advent-router #rs-slip.on{display:block;animation:rs-slipIn .18s ease-out}
+@keyframes rs-slipIn{from{opacity:0;transform:translateY(-8px)}}
+.advent-router #rs-slip b{color:var(--bad)}
+.advent-router #rs-slip.info{border-left-color:var(--muted)}
+.advent-router #rs-slip.info b{color:var(--muted)}
+
+.advent-router #rs-stamps{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 10px 12px}
+.advent-router .st{border:0;border-radius:14px;padding:0;height:60px;font-size:19px;font-weight:800;color:#fff;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+@media (prefers-color-scheme: dark){.advent-router .st{color:#111}}
+.advent-router .st:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.advent-router .st.A{background:var(--a)}.advent-router .st.B{background:var(--b)}.advent-router .st.NET{background:var(--net)}.advent-router .st.DROP{background:var(--drop)}
+.advent-router .st.wide{grid-column:1 / span 2}
+.advent-router #rs-flash{position:absolute;inset:0;pointer-events:none;border-radius:16px;box-shadow:inset 0 0 0 4px var(--good);opacity:0;transition:opacity .25s}
+.advent-router #rs-flash.on{opacity:1;transition:none}
+
+@media (prefers-reduced-motion: reduce){
+  .advent-router #rs-card.in{animation:none}
+  .advent-router #rs-card.out{transition:none;transform:none}
+  .advent-router #rs-flash{transition:none} .advent-router #rs-slip.on{animation:none}
+}
+.advent-router /* ---------- Day 1: living houses ---------- */
+#rs-d1{flex:1;display:flex;flex-direction:column;min-height:0}
+.advent-router #rs-d1 #rs-top{padding:8px 14px 4px}
+.advent-router #rs-d1desk{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;padding:4px 12px 10px;min-height:0}
+.advent-router #rs-chat{width:100%;max-width:370px;display:flex;flex-direction:column;gap:4px;min-height:60px;justify-content:flex-start}
+.advent-router #rs-chat .hd{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.05em}
+.advent-router #rs-chat .ln{font-size:13.5px;line-height:1.25;background:color-mix(in srgb,#d9a400 14%,var(--card));border-radius:10px;padding:3px 9px;align-self:flex-start;max-width:95%;animation:rs-pop .25s ease-out}
+.advent-router #rs-chat .ln.re{align-self:flex-end}
+.advent-router #rs-chat .ln.old{opacity:.55}
+.advent-router #rs-chat .ln.sys{background:none;align-self:center;font-size:13px}
+.advent-router #rs-chat .hd span{font-weight:600;letter-spacing:0}
+.advent-router #rs-chat .ln.lost{background:var(--badbg);text-decoration:line-through;opacity:.7}
+.advent-router #rs-d1slot{width:100%;display:flex;justify-content:center;flex:1;align-items:center;padding-bottom:50px}
+.advent-router #rs-d1slip{position:absolute;top:48px;left:12px;right:12px;z-index:5;background:var(--badbg);border-left:5px solid var(--bad);border-radius:8px;padding:7px 10px;font-size:15px;line-height:1.3;box-shadow:var(--shadow);display:none}
+.advent-router #rs-d1slip.on{display:block;animation:rs-slipIn .18s ease-out}
+.advent-router #rs-d1slip b{color:var(--bad)}
+.advent-router .pc{width:100%;max-width:370px;transition:transform .3s cubic-bezier(.5,0,.8,.4),opacity .3s;background:var(--card);border:1px solid var(--cardline);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px 14px;position:relative;transition:transform .36s cubic-bezier(.5,0,.8,.4),opacity .36s}
+.advent-router .pc.story{border:2px solid #d9a400;box-shadow:0 0 0 3px color-mix(in srgb,#d9a400 20%,transparent),var(--shadow)}
+.advent-router .pc .hd{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);letter-spacing:.06em;font-weight:700}
+.advent-router .pc .hd .tag{color:#a07800;letter-spacing:0;font-size:13px}
+@media (prefers-color-scheme: dark){.advent-router .pc .hd .tag{color:#ffd24a}}
+.advent-router .pc .an{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.advent-router .pc .an .lab{font-size:14px}
+.advent-router .pc .ip.to{font-size:30px}
+.advent-router .pc .rcpt{margin:4px 0 0 40px;font-size:18px;font-weight:700;min-height:28px;display:flex;align-items:center;gap:6px}
+.advent-router .pc .rcpt.q{color:var(--muted);font-weight:600;font-size:15px}
+.advent-router .pc .rcpt.q span{border:2px dashed var(--cardline);border-radius:8px;padding:0 10px;font-size:18px}
+.advent-router .pc .rcpt.rev{animation:rs-pop .25s ease-out}
+@keyframes rs-pop{from{transform:scale(.6);opacity:0}}
+.advent-router .pc .txt{margin-top:10px;font-size:19px;line-height:1.3;font-weight:600}
+.advent-router .pc .from{margin-top:8px;font-size:14px;color:var(--muted)}
+.advent-router .pc .hint{margin-top:8px;font-size:14px;color:var(--accent);font-weight:700}
+.advent-router .pc.in{animation:rs-slideIn .25s ease-out}
+.advent-router #rs-world{padding:0 10px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.advent-router .bld{position:relative;border:0;border-radius:14px 14px 10px 10px;padding:7px 6px 7px;text-align:left;background:color-mix(in srgb,var(--c) 16%,var(--card));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 55%,transparent),0 3px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.advent-router .bld.net{cursor:pointer}
+.advent-router .bld.net:active{transform:translateY(2px)}
+.advent-router .bld .sign{display:flex;justify-content:space-between;align-items:center;gap:3px;font-weight:800;font-size:14px;color:var(--c);margin:0 2px 6px;white-space:nowrap}
+.advent-router .bld .sign .mono{font-size:12px;background:var(--chip);color:var(--chipink);border-radius:5px;padding:1px 4px}
+.advent-router .wins{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.advent-router .win{font:inherit;color:inherit;cursor:pointer;text-align:left;border-radius:8px;background:var(--card);border:1px solid var(--cardline);padding:4px 5px;display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:64px;min-width:0;transition:background .3s;box-shadow:0 2px 0 color-mix(in srgb,var(--c) 45%,transparent)}
+.advent-router .win:active{transform:translateY(2px);box-shadow:none}
+.advent-router .win .e{font-size:26px;display:flex;align-items:center;gap:4px;line-height:1.1}
+.advent-router .win .e b{font-size:20px;color:var(--ink);font-weight:800}
+.advent-router .win small{font-size:12px;letter-spacing:-.2px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.advent-router .win.lit{background:var(--chip);border-color:#d9a400}
+.advent-router .win.new{animation:rs-pop .5s ease-out}
+.advent-router .win.pulse{animation:rs-wpulse 1s ease-in-out infinite}
+.advent-router .win.right{animation:rs-wpulse .5s ease-in-out 3}
+@keyframes rs-wpulse{50%{box-shadow:0 0 0 4px var(--c)}}
+.advent-router .bld.net.right{animation:rs-pulse .5s ease-in-out 3}
+@keyframes rs-pulse{50%{box-shadow:inset 0 0 0 4px var(--c),0 0 0 4px color-mix(in srgb,var(--c) 35%,transparent)}}
+.advent-router .bld.net{grid-column:1 / span 2;display:flex;align-items:center;gap:10px;min-height:56px;border-radius:30px;padding:6px 16px;color:inherit;font:inherit}
+.advent-router .bld.net .else1{font-size:14px;color:var(--muted);font-weight:600;white-space:nowrap}
+.advent-router .bld.net .sign{margin:0}
+.advent-router .bld.net .far{font-size:18px;letter-spacing:2px;margin-left:auto;white-space:nowrap}
+.advent-router .bub{position:absolute;left:6px;right:6px;bottom:calc(100% + 6px);z-index:4;background:var(--card);color:var(--ink);border:2px solid var(--c);border-radius:12px;padding:5px 8px;font-size:14px;font-weight:600;line-height:1.25;box-shadow:var(--shadow);animation:rs-pop .2s ease-out;pointer-events:none}
+.advent-router .bld[data-s="A"] .bub{right:-110px}.advent-router .bld[data-s="B"] .bub{left:-110px}.advent-router .bld[data-s="B"] .bub:after{left:auto;right:40px}
+.advent-router .bub:after{content:"";position:absolute;left:24px;top:100%;border:7px solid transparent;border-top-color:var(--c)}
+.advent-router .bub.bad{border-color:var(--bad)}
+.advent-router .bub.bad:after{border-top-color:var(--bad)}
+.advent-router #rs-board{width:100%;max-width:370px;display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--cardline);border-radius:12px;padding:4px 8px}
+.advent-router #rs-board .lb{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+.advent-router #rs-board .it{position:relative;font-size:21px;line-height:1;filter:grayscale(1);opacity:.22}
+.advent-router #rs-board .it.got{filter:none;opacity:1;animation:rs-pop .45s ease-out}
+.advent-router #rs-board .it.lost{filter:none;opacity:1}
+.advent-router #rs-board .it.lost:after{content:"✗";position:absolute;inset:-2px;display:flex;align-items:center;justify-content:center;color:var(--bad);font-weight:900;font-size:28px;text-shadow:0 0 3px var(--card),0 0 3px var(--card)}
+.advent-router #rs-oma{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;white-space:nowrap}
+.advent-router #rs-oma .f{font-size:22px}
+.advent-router #rs-oma.s1,.advent-router #rs-oma.s2{color:#a07800}
+.advent-router #rs-oma.s3{color:var(--bad)}
+.advent-router #rs-oma.bump{animation:rs-pop .45s ease-out}
+@media (prefers-color-scheme: dark){.advent-router #rs-oma.s1,.advent-router #rs-oma.s2{color:#ffd24a}}
+.advent-router .win.free{cursor:default;border-style:dashed;background:transparent;box-shadow:none;color:var(--muted);font-size:12px;align-items:center}
+.advent-router .win.free:active{transform:none}
+.advent-router .party{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:15px}
+.advent-router .party span{background:var(--card);border:1px solid var(--cardline);border-radius:999px;padding:3px 10px}
+.advent-router .party span.no{opacity:.45;text-decoration:line-through}
+.advent-router /* address anatomy: Netz . Haus . Gerät */
+.addr{display:flex;align-items:flex-start;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.advent-router .addr .seg{display:flex;flex-direction:column;align-items:center;--c:var(--muted)}
+.advent-router .addr .seg b{font-size:29px;font-weight:800;line-height:1.15;padding:0 5px;border-radius:7px;border:2px solid transparent;transition:background .2s,border-color .2s,color .2s}
+.advent-router .addr .seg.h b,.advent-router .addr .seg.g b{border:2px dashed var(--muted);min-width:30px;text-align:center}
+.advent-router .addr .seg i{font-style:normal;font-family:system-ui,sans-serif;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;margin-top:1px}
+.advent-router .addr .dot{font-size:29px;font-weight:800;line-height:1.15;padding:0 1px}
+.advent-router .addr.dec .seg b{border-style:solid}
+.advent-router .addr.dec .seg.n.ok b{color:var(--good)} .advent-router .addr.dec .seg.n.ok i{color:var(--good)}
+.advent-router .addr.dec .seg.n.no b{color:var(--bad);border-color:var(--bad)} .advent-router .addr.dec .seg.n.no i{color:var(--bad)}
+.advent-router .addr.dec .seg.h b,.advent-router .addr.dec .seg.g b{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,var(--card))}
+.advent-router .addr.dec .seg.h i,.advent-router .addr.dec .seg.g i{color:var(--c)}
+.advent-router .addr.dec.netw .seg.h,.advent-router .addr.dec.netw .seg.g,.advent-router .addr.dec.netw .dot{opacity:.3}
+.advent-router .bld .sign .mono b{font-size:16px;background:var(--c);color:#fff;border-radius:4px;padding:0 4px;margin-left:1px}
+@media (prefers-color-scheme: dark){.advent-router .bld .sign .mono b{color:#111}}
+.advent-router .memo .addr{justify-content:center;margin:6px 0 2px}
+.advent-router .memo .addr .seg b{font-size:24px}.advent-router .memo .addr .dot{font-size:24px}
+@media (prefers-reduced-motion: reduce){
+  .advent-router .addr .seg b{transition:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .advent-router #rs-board .it.got,.advent-router #rs-oma.bump,.advent-router .pc,.advent-router .pc.in,.advent-router .pc .rcpt.rev,.advent-router .bub,.advent-router .win.pulse,.advent-router .win.right,.advent-router .win.new,.advent-router .bld.right,.advent-router #rs-d1slip.on,.advent-router #rs-chat .ln{animation:none;transition:none}
+  .advent-router .win.pulse,.advent-router .win.right{box-shadow:0 0 0 4px var(--c)}
+  .advent-router .bld.net.right{box-shadow:inset 0 0 0 4px var(--c)}
+}
+
+/* ---------- port: neutralise the app's global styles (style.css) so the game looks as in the prototype ---------- */
+.advent-router :where(button:not(.advent-stage-exit)){all:revert}
+.advent-router :where(button:not(.advent-stage-exit)){font:inherit;color:inherit} /* the prototype's button rule */
+.advent-router h1,.advent-router h2{line-height:normal}
+.advent-router .stats{color:inherit}
+.advent-router #rs-slip.info{position:static;z-index:auto;pointer-events:auto}
+/* ---------- port: the stage's exit button and the end card's Weiter ---------- */
+.advent-router .rs-right{display:flex;align-items:center;gap:8px}
+.advent-router #rs-top .advent-stage-exit{height:30px;min-width:30px;font-size:14px}
+.advent-router .rs-app > .advent-stage-exit{position:absolute;top:10px;right:10px;z-index:6}
+.advent-router .rs-btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+/* the app's button:hover colours the border; .win keeps its own */
+@media (hover: hover){
+  .advent-router .win:hover:not(:disabled){border-color:var(--cardline)}
+  .advent-router .win.lit:hover:not(:disabled){border-color:#d9a400}
+}

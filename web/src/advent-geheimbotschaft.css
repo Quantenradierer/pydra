@@ -1,0 +1,104 @@
+/* Geheimbotschaft knacken: the CSS of prototypes/geheimbotschaft/index.html, scoped to .advent-geheimbotschaft.
+ * Selectors carry `.advent-stage` in front so they beat the app's global button styles (incl. its hover rule). */
+.advent-geheimbotschaft{--bg:#f3f1ea;--fg:#1c1c1f;--muted:#7d7a72;--line:#cfcabe;--panel:#fff;--panel2:#e7e3d8;--acc:#2d5bd0;--accbg:#d9e3ff;--ok:#1f8a50;--okbg:#d5f2e1;--bad:#cc3328;--badbg:#fbdcd8;--ci:#a0522d;--de:#6f7889;--s0:#d23a6e;--s1:#1f8fb8;--s2:#b07800;--s3:#6b4fd0;--s4:#2f9a5a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .advent-geheimbotschaft{--bg:#131418;--fg:#ececf0;--muted:#8d8d97;--line:#3d404a;--panel:#22242b;--panel2:#2e3139;--acc:#7d9bff;--accbg:#28345a;--ok:#4cc27a;--okbg:#173a27;--bad:#ff6a5e;--badbg:#4a2120;--ci:#e0a070;--de:#7e889e;--s0:#ff6b9c;--s1:#4fc3ea;--s2:#f2b632;--s3:#a993ff;--s4:#5fd38c}}
+:root[data-theme=dark] .advent-geheimbotschaft{--bg:#131418;--fg:#ececf0;--muted:#8d8d97;--line:#3d404a;--panel:#22242b;--panel2:#2e3139;--acc:#7d9bff;--accbg:#28345a;--ok:#4cc27a;--okbg:#173a27;--bad:#ff6a5e;--badbg:#4a2120;--ci:#e0a070;--de:#7e889e;--s0:#ff6b9c;--s1:#4fc3ea;--s2:#f2b632;--s3:#a993ff;--s4:#5fd38c}
+.advent-geheimbotschaft,.advent-geheimbotschaft *{box-sizing:border-box}
+.advent-geheimbotschaft{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.advent-stage .advent-geheimbotschaft .gb-app{display:flex;flex-direction:column;height:100%;max-width:520px;margin:0 auto;position:relative;overflow:hidden;padding:0 16px}
+.advent-stage .advent-geheimbotschaft button:where(:not(.advent-stage-exit)){font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;min-height:0;border-radius:0}
+.advent-stage .advent-geheimbotschaft #gb-top{display:flex;align-items:center;gap:10px;padding:10px 0 0;min-height:32px}
+.advent-stage .advent-geheimbotschaft #gb-lvl{font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+.advent-stage .advent-geheimbotschaft #gb-prog{flex:1;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.advent-stage .advent-geheimbotschaft #gb-prog .track{flex:1;height:8px;border-radius:4px;background:var(--panel2);position:relative;overflow:visible}
+.advent-stage .advent-geheimbotschaft #gb-prog .fill{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ok);transition:width .4s}
+.advent-stage .advent-geheimbotschaft #gb-prog .goal{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg);opacity:.55}
+.advent-stage .advent-geheimbotschaft #gb-hint{min-height:58px;font-size:16px;font-weight:600;text-align:center;padding:4px 0;display:flex;align-items:center;justify-content:center}
+.advent-stage .advent-geheimbotschaft #gb-hint b{color:var(--acc)}
+.advent-stage .advent-geheimbotschaft .ok{color:var(--ok)}.advent-stage .advent-geheimbotschaft .bad{color:var(--bad)}
+.advent-stage .advent-geheimbotschaft .ci{color:var(--ci);font-family:ui-monospace,Menlo,monospace;text-transform:lowercase;font-weight:800;font-size:18px;background:var(--panel);padding:0 5px;border-radius:5px}
+.advent-stage .advent-geheimbotschaft .pat{font-family:ui-monospace,Menlo,monospace;letter-spacing:1.5px;background:var(--panel);padding:1px 6px;border-radius:6px}
+.advent-stage .advent-geheimbotschaft #gb-mine{font-size:13px;text-align:center;color:var(--muted)}
+.advent-stage .advent-geheimbotschaft #gb-mine b{color:var(--fg);letter-spacing:.3px}
+.advent-stage .advent-geheimbotschaft #gb-msg{flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:5px 7px;padding:2px 0 6px;min-height:0}
+.advent-stage .advent-geheimbotschaft .w{display:flex;gap:1px;border-radius:6px;padding:1px 2px;transition:background .25s;align-items:flex-start}
+.advent-stage .advent-geheimbotschaft .w.ok{background:var(--okbg)}
+.advent-stage .advent-geheimbotschaft .w.ok .p{color:var(--ok)}
+.advent-stage .advent-geheimbotschaft .w.bad{background:var(--badbg)}
+.advent-stage .advent-geheimbotschaft .w.near{outline:2px dashed var(--acc);outline-offset:1px}
+.advent-stage .advent-geheimbotschaft .w.foc{outline:2px solid var(--acc);outline-offset:1px}
+.advent-stage .advent-geheimbotschaft #gb-sugg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;min-height:0;font-size:13px;font-weight:700;color:var(--muted)}
+.advent-stage .advent-geheimbotschaft #gb-sugg:not(:empty){padding:2px 0 4px}
+.advent-stage .advent-geheimbotschaft #gb-sugg button{font:800 16px/1 ui-monospace,Menlo,monospace;letter-spacing:1px;padding:9px 11px;border-radius:10px;background:var(--accbg);color:var(--acc)}
+.advent-stage .advent-geheimbotschaft #gb-sugg .none{font-weight:600}
+.advent-stage .advent-geheimbotschaft .w.pop{animation:gb-pop .45s}
+@keyframes gb-pop{40%{transform:scale(1.12)}}
+.advent-stage .advent-geheimbotschaft .cell{width:16px;display:flex;flex-direction:column;align-items:center;border-radius:4px}
+.advent-stage .advent-geheimbotschaft .cell .p{height:21px;width:100%;font-size:18px;font-weight:800;text-align:center;line-height:20px;border-bottom:2px solid var(--line)}
+.advent-stage .advent-geheimbotschaft .cell .c{text-transform:lowercase;font-size:12px;font-weight:800;color:var(--ci);line-height:13px;font-family:ui-monospace,Menlo,monospace}
+.advent-stage .advent-geheimbotschaft .cell.f .p{border-bottom-color:transparent}
+.advent-stage .advent-geheimbotschaft .cell.sel{background:var(--accbg)}
+.advent-stage .advent-geheimbotschaft .cell.sel .p{border-bottom-color:var(--acc)}
+.advent-stage .advent-geheimbotschaft .cell.spy .p{color:var(--bad)}
+.advent-stage .advent-geheimbotschaft .cell.pen .p{color:var(--acc);font-style:italic;font-weight:600}
+.advent-stage .advent-geheimbotschaft .cell.flip .p{animation:gb-fl .35s both}
+@keyframes gb-fl{0%{transform:rotateX(90deg);opacity:0}100%{transform:none;opacity:1}}
+.advent-stage .advent-geheimbotschaft .cell.st0 .c{color:var(--s0)}.advent-stage .advent-geheimbotschaft .cell.st1 .c{color:var(--s1)}.advent-stage .advent-geheimbotschaft .cell.st2 .c{color:var(--s2)}.advent-stage .advent-geheimbotschaft .cell.st3 .c{color:var(--s3)}.advent-stage .advent-geheimbotschaft .cell.st4 .c{color:var(--s4)}
+.advent-stage .advent-geheimbotschaft .cell.st0 .p{border-bottom-color:var(--s0)}.advent-stage .advent-geheimbotschaft .cell.st1 .p{border-bottom-color:var(--s1)}.advent-stage .advent-geheimbotschaft .cell.st2 .p{border-bottom-color:var(--s2)}.advent-stage .advent-geheimbotschaft .cell.st3 .p{border-bottom-color:var(--s3)}.advent-stage .advent-geheimbotschaft .cell.st4 .p{border-bottom-color:var(--s4)}
+.advent-stage .advent-geheimbotschaft .punct{font-size:17px;font-weight:800;line-height:20px;margin-left:-1px}
+.advent-stage .advent-geheimbotschaft .sec{background:var(--panel);border-radius:14px;padding:6px;margin-bottom:8px}
+.advent-stage .advent-geheimbotschaft .sec h3{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--muted);text-align:center}
+.advent-stage .advent-geheimbotschaft #gb-per{display:flex;gap:6px;justify-content:center;align-items:center;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--muted)}
+.advent-stage .advent-geheimbotschaft #gb-per button{font-size:15px;font-weight:800;width:44px;height:34px;border-radius:10px;background:var(--panel2);border:2px solid transparent}
+.advent-stage .advent-geheimbotschaft #gb-per button.on{border-color:var(--acc);color:var(--acc)}
+.advent-stage .advent-geheimbotschaft #gb-per button.pulse{animation:gb-kp 1.2s infinite}
+@keyframes gb-kp{50%{border-color:var(--acc)}}
+.advent-stage .advent-geheimbotschaft #gb-charts{display:flex;gap:6px;justify-content:center}
+.advent-stage .advent-geheimbotschaft .chart{flex:1;display:flex;gap:1px;align-items:flex-end;justify-content:center;height:96px;border-radius:8px;min-width:0}
+.advent-stage .advent-geheimbotschaft .chart.col{border-bottom:3px solid}
+.advent-stage .advent-geheimbotschaft .chart.c0{border-color:var(--s0)}.advent-stage .advent-geheimbotschaft .chart.c1{border-color:var(--s1)}.advent-stage .advent-geheimbotschaft .chart.c2{border-color:var(--s2)}.advent-stage .advent-geheimbotschaft .chart.c3{border-color:var(--s3)}.advent-stage .advent-geheimbotschaft .chart.c4{border-color:var(--s4)}
+.advent-stage .advent-geheimbotschaft .chart.done{opacity:.45}
+.advent-stage .advent-geheimbotschaft .bar{flex:0 1 26px;min-width:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;border-radius:6px;padding:0 0 2px}
+.advent-stage .advent-geheimbotschaft .bar i{display:block;width:74%;background:var(--ci);border-radius:3px 3px 0 0;min-height:3px;transition:height .3s}
+.advent-stage .advent-geheimbotschaft .bar .n{font-size:9px;color:var(--muted);line-height:11px}
+.advent-stage .advent-geheimbotschaft .bar .l{text-transform:lowercase;font-size:14px;font-weight:800;color:var(--ci);font-family:ui-monospace,Menlo,monospace;line-height:15px}
+.advent-stage .advent-geheimbotschaft .bar .g{font-size:13px;font-weight:800;line-height:15px;height:15px}
+.advent-stage .advent-geheimbotschaft .bar .g.sure{color:var(--ok)}
+.advent-stage .advent-geheimbotschaft .bar.sure i{background:var(--line)}
+.advent-stage .advent-geheimbotschaft .bar.sure .l{color:var(--muted)}
+.advent-stage .advent-geheimbotschaft .bar.sel{background:var(--accbg)}
+.advent-stage .advent-geheimbotschaft .bar.sel i{background:var(--acc)}
+.advent-stage .advent-geheimbotschaft .bar.pulse{animation:gb-pu 1.2s infinite}
+@keyframes gb-pu{50%{background:var(--accbg)}}
+.advent-stage .advent-geheimbotschaft #gb-keys{display:flex;flex-direction:column;gap:4px}
+.advent-stage .advent-geheimbotschaft .row{display:flex;gap:4px;justify-content:center}
+.advent-stage .advent-geheimbotschaft .key{flex:0 1 36px;height:48px;border-radius:9px;background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:3px;position:relative;border:2px solid transparent}
+.advent-stage .advent-geheimbotschaft .key i{display:block;width:60%;background:var(--de);border-radius:2px 2px 0 0;margin-bottom:2px}
+.advent-stage .advent-geheimbotschaft .key b{font-size:17px;line-height:19px}
+.advent-stage .advent-geheimbotschaft .key.used{opacity:.35}
+.advent-stage .advent-geheimbotschaft .key.cur{border-color:var(--acc);opacity:1}
+.advent-stage .advent-geheimbotschaft .key.no b{color:var(--bad);text-decoration:line-through}
+.advent-stage .advent-geheimbotschaft .key:active{outline:2px solid var(--acc)}
+.advent-stage .advent-geheimbotschaft .locks{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.advent-stage .advent-geheimbotschaft .lock{border-radius:12px;background:var(--panel2);padding:9px 8px;text-align:left;min-height:66px;display:flex;flex-direction:column;gap:2px;border:2px solid transparent}
+.advent-stage .advent-geheimbotschaft .lock b{font-size:15px}
+.advent-stage .advent-geheimbotschaft .lock span{font-size:12px;color:var(--muted)}
+.advent-stage .advent-geheimbotschaft .lock.cr{border-color:var(--bad)}
+.advent-stage .advent-geheimbotschaft .lock.cr span{color:var(--bad);font-weight:700}
+.advent-stage .advent-geheimbotschaft .lock.on{border-color:var(--acc)}
+.advent-stage .advent-geheimbotschaft .lock:disabled{opacity:.6}
+.advent-stage .advent-geheimbotschaft #gb-card{position:absolute;left:12px;right:12px;bottom:14px;background:var(--panel);border-radius:18px;padding:16px 18px 18px;box-shadow:0 6px 30px #0005;text-align:center;z-index:5;max-height:92%;overflow:auto}
+.advent-stage .advent-geheimbotschaft #gb-card h2{margin:0 0 6px;font-size:21px}
+.advent-stage .advent-geheimbotschaft #gb-card p{margin:6px 0;font-size:15px}
+.advent-stage .advent-geheimbotschaft #gb-card .m{color:var(--muted);font-size:13px}
+.advent-stage .advent-geheimbotschaft #gb-card button{font-weight:800;font-size:18px;border-radius:14px;padding:13px 34px;margin-top:10px;background:var(--acc);color:#fff}
+.advent-stage .advent-geheimbotschaft .cmp{display:flex;gap:14px;justify-content:center;margin:10px 0 4px}
+.advent-stage .advent-geheimbotschaft .cmp figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--muted);font-weight:700}
+.advent-stage .advent-geheimbotschaft .cmp .mini{display:flex;gap:2px;align-items:flex-end;height:60px;border-bottom:2px solid var(--line);padding:0 2px}
+.advent-stage .advent-geheimbotschaft .cmp .mini i{display:block;width:9px;background:var(--ci);border-radius:2px 2px 0 0}
+.advent-stage .advent-geheimbotschaft .hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){.advent-stage .advent-geheimbotschaft *{animation:none!important;transition:none!important}.advent-stage .advent-geheimbotschaft .bar.pulse{background:var(--accbg)}.advent-stage .advent-geheimbotschaft #gb-per button.pulse{border-color:var(--acc)}}
+/* The stage's exit button in the top bar: 32px tall, negative margins keep #top at its 32px height. And the end card's "Weiter". */
+.advent-stage .advent-geheimbotschaft #gb-top .advent-stage-exit{height:32px;min-height:0;min-width:32px;margin:-5px 0 -5px auto}
+.advent-stage .advent-geheimbotschaft #gb-card .advent-stage-next,.advent-stage .advent-geheimbotschaft #gb-card:has(.advent-stage-next) #gb-cBtn{margin:10px 4px 0}
+

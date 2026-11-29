@@ -128,7 +128,7 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
   function showLights() {
     const days = cal.days();
     const notice = h('p', { class: 'advent-notice', 'data-testid': 'advent-notice', 'aria-live': 'polite' });
-    const game = lightsGame((day) => doorButton(days[day - 1]!, notice, undefined), { reducedMotion: reducedMotion() });
+    const game = lightsGame((day) => doorButton(days[day - 1]!, notice, undefined), { reducedMotion: reducedMotion(), onTree: () => showCalendar() });
     show(header('Lichterkette', () => showCalendar(), 'Zurück zum Kalender'), game.root, notice);
     cleanup = game.dispose;
   }
@@ -137,7 +137,7 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
 
   function showDoor(day: number, door: Door) {
     const chosen: (number | undefined)[] = [];
-    const phases = ['Geschichte', ...door.steps.map((s) => s.title), 'Heute'];
+    const phases = ['Geschichte', ...door.steps.map((s) => s.title), door.today ? 'Heute' : 'Auflösung'];
     const title = h('span', { class: 'advent-door-heading' }, h('small', {}, `Türchen ${day}`), door.title);
 
     const frame = (phase: number, ...body: (Node | null)[]) => {
@@ -230,6 +230,9 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
           // The way on must not hide below the help box or off-screen; bring it up once the scene has had a moment.
           setTimeout(() => next.isConnected && next.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }), reducedMotion() ? 0 : 600);
         },
+        next: () => {
+          if (!next.hidden && next.isConnected) goOn();
+        },
         chosen: (k) => chosen[k],
         reducedMotion: reducedMotion(),
       });
@@ -248,6 +251,13 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
         ...door.resolution.map((p) => para(p)),
         nextButton('Zurück zum Kalender', () => showCalendar(), 'advent-done'),
       );
+      if (!q) {
+        resolution.hidden = false;
+        cal.finish(door.id);
+        frame(phases.length - 1, resolution);
+        resolution.querySelector('h2')?.focus();
+        return;
+      }
       const answers = shuffled(q.answers, random);
       const buttons = answers.map((a, k) =>
         h(

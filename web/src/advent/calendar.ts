@@ -11,30 +11,30 @@ import { DOORS } from './doors/index.ts';
 
 /** Day → door code. PROVISIONAL: the final order and the doors themselves are still open. Only doors in `DOORS` are built. */
 export const DAY_TO_DOOR: readonly string[] = [
-  'T4', // 1  Das Gold des Drachen
-  'S13', // 2  Das Postbuch
-  'C2', // 3  Zwei Schreiber, ein Kassenbuch
-  'N12', // 4  Der Löwe der Herzogin
+  'NB', // 1  Netzbau
+  'PK', // 2  Die Postkarten (Geschichten)
+  'GB', // 3  Geheimbotschaft knacken
+  'RS', // 4  Der Router
   'S3', // 5  Das Schnappschloss
-  'T14', // 6  Die Kapelle bis zur Christmette
-  'N6', // 7  Die Kurzschrift des Mönchs
+  'FA', // 6  Die Fässer (Geschichten)
+  'WD1', // 7  Wenn – dann
   'C7', // 8  Die Sanduhr der Audienz
-  'T1', // 9  Das Klopfzeichen
+  'LT', // 9  Der Leuchtturm (Geschichten)
   'S5', // 10 Der Räuber an der Furt
-  'N10', // 11 Leuchtfeuer im Nebel
+  'LW', // 11 Das Losungswort (Geschichten)
   'C1', // 12 Tintenfass und Feder
-  'O5', // 13 Der Hafen von Lindau
+  'WD2', // 13 Wenn – dann, Teil 2
   'T9', // 14 Die Gänge unter St. Gallus
-  'S10', // 15 Die Hochzeitsbanner
+  'KA', // 15 Die Kleinanzeigen (Geschichten)
   'N5', // 16 Der Brief im Fluss
-  'T6', // 17 Der schnellste Weg zum Kloster
-  'C8', // 18 Das Regal des Herolds
+  'WD3', // 17 Wenn – dann, Teil 3
+  'GM', // 18 Die Goldmaske (Geschichten)
   'N11', // 19 Die Marktordnung
   'S12', // 20 Der Brief im Stiefel
-  'T5', // 21 Die Urkunden nach dem Hochwasser
-  'N7', // 22 Die Mühle läuft über
+  'UE', // 21 Die Übergabe (Geschichten, Teil 2 der Goldmaske)
+  'WD4', // 22 Wenn – dann, Teil 4
   'T13', // 23 Die Hochzeitstafel
-  'O3', // 24 Die Liste am Stadttor
+  'UP', // 24 Uptime
 ];
 
 export const DAYS = DAY_TO_DOOR.length;

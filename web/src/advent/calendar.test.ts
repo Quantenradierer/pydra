@@ -7,9 +7,9 @@ import { DOORS } from './doors/index.ts';
 
 const d = (text: string) => parseDate(text)!;
 
-/** A stand-in door, so the statuses can be checked while no real door is built. */
+/** A stand-in door on a day whose door is not built (C7, day 8), so the statuses can be checked on their own. */
 const TEST_DOOR: Door = {
-  id: 'T4',
+  id: 'C7',
   title: 'Probetür',
   story: ['Es war einmal.'],
   steps: [{ kind: 'choice', title: 'Wahl', prompt: ['Welche?'], choices: [{ text: 'Diese', scene: ['Gut.'], next: true }] }],
@@ -20,7 +20,7 @@ const TEST_DOOR: Door = {
 function setup(today: string) {
   const storage = new AppStorage(new MemoryKeyValue(), CONTENT);
   let now = d(today);
-  const cal = new AdventCalendar(storage, () => now, { T4: TEST_DOOR });
+  const cal = new AdventCalendar(storage, () => now, { C7: TEST_DOOR });
   return { storage, cal, set: (t: string) => (now = d(t)) };
 }
 
@@ -72,39 +72,61 @@ describe('the calendar', () => {
   it('shows locked, open, building and finished doors', () => {
     const { cal, set } = setup('2026-11-20');
     expect(cal.days().every((e) => e.status === 'locked')).toBe(true);
-    set('2026-12-02');
-    const t4 = DAY_TO_DOOR.indexOf('T4') + 1;
-    expect(cal.day(t4)?.status).toBe('open');
-    expect(cal.day(t4)?.door?.title).toBe('Probetür');
-    const unbuilt = cal.days().find((e) => e.day <= 2 && !e.door);
-    if (unbuilt) expect(unbuilt.status).toBe('building');
-    expect(cal.day(3)?.status).toBe('locked');
-    cal.finish('T4');
-    cal.finish('T4');
-    expect(cal.progress()).toEqual({ finished: ['T4'] });
-    expect(cal.day(t4)?.status).toBe('finished');
+    set('2026-12-08');
+    const s3 = DAY_TO_DOOR.indexOf('C7') + 1;
+    expect(s3).toBe(8);
+    expect(cal.day(s3)?.status).toBe('open');
+    expect(cal.day(s3)?.door?.title).toBe('Probetür');
+    expect(cal.day(1)?.status).toBe('building');
+    expect(cal.day(9)?.status).toBe('locked');
+    cal.finish('C7');
+    cal.finish('C7');
+    expect(cal.progress()).toEqual({ finished: ['C7'] });
+    expect(cal.day(s3)?.status).toBe('finished');
   });
 
   it('keeps finished doors under "advent", which a progress reset clears', () => {
     expect(GAME_DATA_KEYS).toContain('advent');
     const { cal, storage } = setup('2026-12-24');
-    cal.finish('T4');
-    expect(storage.gameData('advent')).toEqual({ finished: ['T4'] });
+    cal.finish('C7');
+    expect(storage.gameData('advent')).toEqual({ finished: ['C7'] });
     storage.resetProgress();
     expect(cal.progress()).toEqual({ finished: [] });
   });
 
   it('drops unknown or broken stored data', () => {
-    expect(parseProgress({ finished: ['T4', 'X9', 3, 'T4'] })).toEqual({ finished: ['T4'] });
+    expect(parseProgress({ finished: ['C7', 'X9', 3, 'C7'] })).toEqual({ finished: ['C7'] });
     expect(parseProgress('nonsense')).toEqual({ finished: [] });
   });
 });
 
 describe('the doors', () => {
-  it('none is built yet: every open day says "wird noch gebaut"', () => {
-    expect(Object.keys(DOORS)).toEqual([]);
+  const BUILT: Record<number, string> = { 1: 'NB', 2: 'PK', 3: 'GB', 4: 'RS', 6: 'FA', 7: 'WD1', 9: 'LT', 11: 'LW', 13: 'WD2', 15: 'KA', 17: 'WD3', 18: 'GM', 21: 'UE', 22: 'WD4', 24: 'UP' };
+
+  it('the built doors are on their days; every other open day says "wird noch gebaut"', () => {
     const storage = new AppStorage(new MemoryKeyValue(), CONTENT);
     const cal = new AdventCalendar(storage, () => d('2026-12-24'));
-    expect(cal.days().every((e) => e.status === 'building')).toBe(true);
+    for (const e of cal.days()) {
+      expect(e.doorId).toBe(BUILT[e.day] ?? e.doorId);
+      expect(e.status).toBe(BUILT[e.day] ? 'open' : 'building');
+    }
+    expect(Object.keys(DOORS).sort()).toEqual(Object.values(BUILT).sort());
+  });
+
+  it('every built door is complete: a story, a step, a today question (if any) with one right answer, an Auflösung', () => {
+    for (const [id, door] of Object.entries(DOORS)) {
+      expect(door.id).toBe(id);
+      expect(door.title.trim()).not.toBe('');
+      expect(door.story.length).toBeGreaterThan(0);
+      expect(door.steps.length).toBeGreaterThan(0);
+      // the today question is optional (without it the door goes straight to the Auflösung)
+      if (door.today) {
+        expect(door.today.question.trim()).not.toBe('');
+        expect(door.today.answers).toHaveLength(4);
+        expect(door.today.answers.filter((a) => a.correct)).toHaveLength(1);
+        for (const a of door.today.answers) if (!a.correct) expect(a.reply?.trim()).toBeTruthy();
+      }
+      expect(door.resolution.length).toBeGreaterThan(0);
+    }
   });
 });

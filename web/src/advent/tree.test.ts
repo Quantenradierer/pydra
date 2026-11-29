@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DAYS } from './calendar.ts';
+import { branch, children } from './lights.ts';
 import { TREE_ROWS, treeNodes } from './tree.ts';
 
 describe('the doors as a binary fir', () => {
   const nodes = treeNodes();
   const byDay = new Map(nodes.map((n) => [n.day, n]));
 
-  it('has every day once, door 24 alone on top', () => {
+  it('has every day once, door 11 alone on top', () => {
     expect(nodes.map((n) => n.day)).toEqual(Array.from({ length: DAYS }, (_, i) => i + 1));
-    expect(nodes.filter((n) => n.row === 0)).toEqual([{ day: 24, row: 0, x: 0 }]);
+    expect(nodes.filter((n) => n.row === 0)).toEqual([{ day: 11, row: 0, x: 0 }]);
     expect(nodes.filter((n) => n.parent === undefined)).toHaveLength(1);
   });
 
@@ -24,9 +25,16 @@ describe('the doors as a binary fir', () => {
     });
   });
 
-  it('grows upward: rows from the bottom hold 1 … 7, 8 … 13 and so on, left to right', () => {
+  it('the rows, left to right: 1 at the bottom left, 24 at the bottom right', () => {
     const rows = TREE_ROWS.map((_, r) => nodes.filter((n) => n.row === r).sort((a, b) => a.x - b.x).map((n) => n.day));
-    expect(rows).toEqual([[24], [22, 23], [19, 20, 21], [14, 15, 16, 17, 18], [8, 9, 10, 11, 12, 13], [1, 2, 3, 4, 5, 6, 7]]);
+    expect(rows).toEqual([[11], [10, 16], [6, 15, 20], [3, 7, 12, 17, 21], [2, 5, 9, 14, 19, 23], [1, 4, 8, 13, 18, 22, 24]]);
+  });
+
+  it('the door numbers form a search tree: left branch smaller, right branch bigger at every door', () => {
+    for (const [d, k] of children()) {
+      if (k.left) for (const x of branch(k.left)) expect(x).toBeLessThan(d);
+      if (k.right) for (const x of branch(k.right)) expect(x).toBeGreaterThan(d);
+    }
   });
 
   it('is binary: at most two children, each under its parent (at most one door to the side), one row up', () => {

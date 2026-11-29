@@ -1,7 +1,9 @@
 /**
- * The calendar's 24 doors as a binary tree shaped like a fir: door 24 is the top node under the star, days 1 to 23 fill
- * the rows from the bottom up (left to right), so opening the calendar grows the tree upward. Every door has at most two
- * children, and each child hangs under its parent, at most one door to the side.
+ * The calendar's 24 doors as a binary tree shaped like a fir. The door numbers form a search tree: at every door the
+ * doors on its left branch have smaller numbers and those on its right branch bigger ones, so reading "left branch,
+ * door, right branch" gives 1 … 24. The middle number (11) sits on top under the star, 1 at the bottom left and 24 at the
+ * bottom right. Every door has at most two children, and each child hangs under its parent, at most one door to the
+ * side.
  */
 
 /** Doors per row, from the top: narrow at the top, wider downward, every row at most twice the one above. */
@@ -21,7 +23,7 @@ const PARENTS: readonly (readonly number[])[] = [
 
 export interface TreeNode {
   day: number;
-  /** Row from the top (0: door 24). */
+  /** Row from the top (0: the top door, 11). */
   row: number;
   /** Across, in doors from the middle (-3 … 3; half doors on rows of even width). */
   x: number;
@@ -31,25 +33,32 @@ export interface TreeNode {
 
 /** The nodes in day order (1 … 24). */
 export function treeNodes(): TreeNode[] {
-  // Day numbers: the bottom row is 1 … 7, the top door is the last.
-  const dayAt: number[][] = [];
-  for (let r = 0; r < TREE_ROWS.length; r++) {
-    const width = TREE_ROWS[r]!;
-    // Days count bottom-up, left to right: a row starts after all the doors below it.
-    const below = TREE_ROWS.slice(r + 1).reduce((a, b) => a + b, 0);
-    dayAt.push(Array.from({ length: width }, (_, i) => below + i + 1));
-  }
-  const nodes: TreeNode[] = [];
+  // Positions row by row from the top, with the index of the parent position.
+  const pos: { row: number; x: number; parent?: number }[] = [];
+  let rowStart = 0;
   TREE_ROWS.forEach((width, row) => {
+    const above = rowStart - (TREE_ROWS[row - 1] ?? 0);
     for (let i = 0; i < width; i++) {
-      const parentIndex = row === 0 ? undefined : PARENTS[row - 1]![i]!;
-      nodes.push({
-        day: dayAt[row]![i]!,
-        row,
-        x: i - (width - 1) / 2,
-        ...(parentIndex === undefined ? {} : { parent: dayAt[row - 1]![parentIndex]! }),
-      });
+      const p = row === 0 ? undefined : above + PARENTS[row - 1]![i]!;
+      pos.push({ row, x: i - (width - 1) / 2, ...(p === undefined ? {} : { parent: p }) });
     }
+    rowStart += width;
   });
-  return nodes.sort((a, b) => a.day - b.day);
+  // Day numbers: in-order (left branch, door, right branch) counts 1 … 24. Of two children the one further left is the
+  // left one; a single child is left or right by where it hangs (straight below counts as left).
+  const dayAt: number[] = [];
+  let next = 1;
+  const visit = (i: number) => {
+    const p = pos[i]!;
+    const kids = pos.map((c, j) => ({ c, j })).filter(({ c }) => c.parent === i).sort((a, b) => a.c.x - b.c.x);
+    const left = kids.length === 2 || (kids.length === 1 && kids[0]!.c.x <= p.x) ? kids[0]!.j : undefined;
+    const right = kids.length === 2 ? kids[1]!.j : kids.length === 1 && left === undefined ? kids[0]!.j : undefined;
+    if (left !== undefined) visit(left);
+    dayAt[i] = next++;
+    if (right !== undefined) visit(right);
+  };
+  visit(0);
+  return pos
+    .map((p, i) => ({ day: dayAt[i]!, row: p.row, x: p.x, ...(p.parent === undefined ? {} : { parent: dayAt[p.parent]! }) }))
+    .sort((a, b) => a.day - b.day);
 }

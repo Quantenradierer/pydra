@@ -37,6 +37,8 @@ export interface ChoiceStep {
 export interface PlayContext {
   /** The player made it through: the frame shows the button to go on. */
   done(): void;
+  /** Go on in the door, as the frame's "Weiter" button does; only after `done()`. */
+  next(): void;
   /** Which choice (index) the player took last in an earlier step, by the step's index; undefined if none. */
   chosen(step: number): number | undefined;
   /** The user prefers reduced motion: skip animations and time-lapses. */
@@ -75,8 +77,8 @@ export interface Door {
   /** The story the player reads first. */
   story: readonly Text[];
   steps: readonly Step[];
-  /** "Wo gibt es das heute?": one question, four answers, one of them right. */
-  today: { question: Text; answers: readonly TodayAnswer[] };
+  /** "Wo gibt es das heute?": one question, four answers, one of them right. Without it the last step leads straight to the Auflösung. */
+  today?: { question: Text; answers: readonly TodayAnswer[] };
   /** The Auflösung: the technical term and where it comes from. */
   resolution: readonly Text[];
 }

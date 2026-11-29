@@ -23,6 +23,12 @@ import './robot-work.css';
 import './factory.css';
 import './elevator.css';
 import './advent.css';
+import './advent-netzbau.css';
+import './advent-geschichten.css';
+import './advent-geheimbotschaft.css';
+import './advent-router.css';
+import './advent-uptime.css';
+import './advent-wenndann.css';
 
 const storage = new AppStorage(localStorage, CONTENT);
 

@@ -101,7 +101,7 @@ describe('the calendar', () => {
 });
 
 describe('the doors', () => {
-  const BUILT: Record<number, string> = { 1: 'NB', 2: 'PK', 3: 'GB', 4: 'RS', 6: 'FA', 7: 'WD1', 9: 'LT', 11: 'LW', 13: 'WD2', 15: 'KA', 17: 'WD3', 18: 'GM', 21: 'UE', 22: 'WD4', 24: 'UP' };
+  const BUILT: Record<number, string> = { 1: 'NB', 2: 'PK', 3: 'GB', 4: 'RS', 5: 'CPU1', 6: 'FA', 7: 'WD1', 9: 'LT', 10: 'CPU2', 11: 'LW', 13: 'WD2', 15: 'KA', 17: 'WD3', 18: 'GM', 21: 'UE', 22: 'WD4', 24: 'UP' };
 
   it('the built doors are on their days; every other open day says "wird noch gebaut"', () => {
     const storage = new AppStorage(new MemoryKeyValue(), CONTENT);

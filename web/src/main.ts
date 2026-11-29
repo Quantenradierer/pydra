@@ -28,6 +28,7 @@ import './advent-geschichten.css';
 import './advent-geheimbotschaft.css';
 import './advent-router.css';
 import './advent-uptime.css';
+import './advent-cpu.css';
 import './advent-wenndann.css';
 
 const storage = new AppStorage(localStorage, CONTENT);

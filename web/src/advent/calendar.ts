@@ -15,12 +15,12 @@ export const DAY_TO_DOOR: readonly string[] = [
   'PK', // 2  Die Postkarten (Geschichten)
   'GB', // 3  Geheimbotschaft knacken
   'RS', // 4  Der Router
-  'S3', // 5  Das Schnappschloss
+  'CPU1', // 5  Du bist die CPU
   'FA', // 6  Die Fässer (Geschichten)
   'WD1', // 7  Wenn – dann
   'C7', // 8  Die Sanduhr der Audienz
   'LT', // 9  Der Leuchtturm (Geschichten)
-  'S5', // 10 Der Räuber an der Furt
+  'CPU2', // 10 Du bist die CPU, Teil 2
   'LW', // 11 Das Losungswort (Geschichten)
   'C1', // 12 Tintenfass und Feder
   'WD2', // 13 Wenn – dann, Teil 2

@@ -4,7 +4,7 @@ import { ENEMIES } from './content/index.ts';
 import { DEFAULT_BUILD, fightEnemy, judge, layoutOf } from './fight.ts';
 
 /**
- * Moving targets: a patrolling enemy (Chapter 2, again in Chapter 4), a shield with a rhythm of its own (Chapter 3) and both at once (Chapter 4). The rule "no shot may miss"
+ * Moving targets: a patrolling enemy (Chapter 2, again in Chapter 4), a shield raised in the enemy's code (Chapter 3) and both at once (Chapter 4). The rule "no shot may miss"
  * means that standing still and shooting, or shooting a fixed number of times, cannot win; the script has to look.
  */
 const enemy = (id: string) => ENEMIES.find((e) => e.id === id)!;
@@ -22,7 +22,7 @@ const swapBlock = (solution: string, block: string): string => {
   return solution.slice(0, start) + block + solution.slice(end);
 };
 
-/** The walker is the enemy that starts at (6, 9); the ids follow the map's reading order. */
+/** The walker is the enemy that starts at (6, 10); the ids follow the map's reading order. */
 const WALKER = 'enemy3';
 const eastOf = (challenge: string) => {
   const r = runBattle({ build: DEFAULT_BUILD, script: enemy(challenge).solution, layout: layoutOf(enemy(challenge)) });
@@ -31,10 +31,11 @@ const eastOf = (challenge: string) => {
 };
 
 describe('the patrolling enemy', () => {
-  it('has 2 HP, walks down column 6 between rows 9 and 11 and back, and has no shield', () => {
+  it('has 2 HP, drives column 6 between rows 10 and 11 with its own code (step, turn round, wait), and has no shield', () => {
     expect(PATROLLER.enemies[2]!.hp).toBe(2);
+    expect(PATROLLER.enemies[2]!.script).toBe('while True:\n    forward()\n    turn_right()\n    turn_right()\n    wait()');
     const path = eastOf('patroller');
-    expect(path.slice(0, 9).map((p) => p.pos.y)).toEqual([9, 10, 11, 10, 9, 10, 11, 10, 9]);
+    expect(path.slice(0, 9).map((p) => p.pos.y)).toEqual([10, 11, 11, 11, 11, 10, 10, 10, 10]);
     expect(new Set(path.map((p) => p.pos.x))).toEqual(new Set([6]));
     expect(path.some((p) => p.shield)).toBe(false);
   });
@@ -53,8 +54,11 @@ describe('the patrolling enemy', () => {
     expect(b.frames).toEqual(a.frames);
   });
 
-  it('a fixed number of shots in its row does not win (it is not there when they fly)', () => {
-    for (const block of ['fire()\nfire()\n', 'wait()\nfire()\nfire()\n', 'wait()\nwait()\nfire()\nfire()\n']) {
+  it('a fixed number of shots in its row wins only when timed to the round (it stands 3 rounds, then drives off before the shots fly)', () => {
+    // It is a robot like the player's: its move comes before the shots of the round, so it is not hit in the round it drives off.
+    // Two blind shots the moment the robot faces east happen to land; one round later they do not.
+    expect(win('patroller', swapBlock(PATROLLER.solution, 'fire()\nfire()\n')).won).toBe(true);
+    for (const block of ['wait()\nfire()\nfire()\n', 'wait()\nwait()\nfire()\nfire()\n']) {
       const r = win('patroller', swapBlock(PATROLLER.solution, block));
       expect(r.won, block).toBe(false);
     }
@@ -73,11 +77,11 @@ describe('the patrolling enemy', () => {
 
 describe('Chapter 2: the patrolling dummy', () => {
   const patrol = enemy('patrol-dummy');
-  it('has 2 HP and walks column 7 between rows 4 and 6 and back', () => {
-    expect(patrol.enemies[1]).toMatchObject({ hp: 2, patrol: { dir: 'S', steps: 2 } });
+  it('has 2 HP and drives column 7 between rows 4 and 5 with its own code (step, turn round)', () => {
+    expect(patrol.enemies[1]).toMatchObject({ hp: 2, script: 'while True:\n    forward()\n    turn_right()\n    turn_right()' });
     const r = runBattle({ build: DEFAULT_BUILD, script: patrol.solution, layout: layoutOf(patrol) });
     const ys = r.frames.slice(0, 9).map((f) => f.robots.find((x) => x.id === 'enemy2')!.pos.y);
-    expect(ys).toEqual([4, 5, 6, 5, 4, 5, 6, 5, 4]);
+    expect(ys).toEqual([4, 5, 5, 5, 4, 4, 4, 5, 5]);
   });
   it('as many shots as it has hit points do not win (it is not always in the row); a longer loop does', () => {
     const plain = enemy('tank-dummy').solution + '\nturn_right()\nfire()\nfire()';
@@ -86,11 +90,12 @@ describe('Chapter 2: the patrolling dummy', () => {
   });
 });
 
-describe('Chapter 3: the shield with a rhythm of its own', () => {
+describe('Chapter 3: a shield raised in code', () => {
   const bubble = enemy('bubble');
-  it('belongs to a 2 HP dummy that does not move, up 2 rounds and down 1', () => {
-    expect(bubble.enemies[0]).toMatchObject({ hp: 2, shieldCycle: { up: 2, down: 1 } });
-    expect(bubble.enemies[0]!.patrol).toBeUndefined();
+  it('belongs to a 2 HP robot that does not move: it carries the player\'s shield and raises it every other round', () => {
+    expect(bubble.enemies[0]).toMatchObject({ hp: 2, gear: ['blaster', 'shield'], script: 'while True:\n    shield.activate()\n    wait()' });
+    const r = runBattle({ build: DEFAULT_BUILD, script: 'wait()\n'.repeat(6), layout: layoutOf(bubble) });
+    expect(r.frames.slice(1, 7).map((f) => (f.robots.find((x) => x.id === 'enemy1')!.shieldUp ? 1 : 0))).toEqual([1, 0, 1, 0, 1, 0]);
   });
   it('shooting without looking wastes shots; looking and waiting wins', () => {
     expect(win('bubble', enemy('right-dummy').solution).won).toBe(false);
@@ -102,21 +107,18 @@ describe('Chapter 3: the shield with a rhythm of its own', () => {
 });
 
 describe('the flickering shield', () => {
-  it('belongs to the same walker, down 1 round and up 2, a rhythm (3) that is not the walk (4)', () => {
+  it('belongs to the same walker: the patroller\'s code with the shield raised twice in each stop', () => {
     const def = FLICKER.enemies[2]!;
     expect(def.hp).toBe(2);
-    expect(def.shieldCycle).toEqual({ up: 2, down: 1 });
-    expect(def.patrol).toEqual(PATROLLER.enemies[2]!.patrol);
-    const cycle = def.shieldCycle!.up + def.shieldCycle!.down;
-    expect(cycle).not.toBe(2 * def.patrol!.steps);
-    expect((2 * def.patrol!.steps) % cycle).not.toBe(0);
+    expect(def.gear).toContain('shield');
+    expect(def.script).toBe(PATROLLER.enemies[2]!.script!.replace('forward()\n', 'forward()\n    shield.activate()\n').replace('wait()', 'shield.activate()\n    wait()\n    wait()'));
   });
 
-  it('the shield is visible in the frames and follows its rhythm', () => {
+  it('the shield is visible in the frames: up for one round after each activation', () => {
     const path = eastOf('flicker');
-    expect(path.slice(0, 9).map((p) => (p.shield ? 1 : 0))).toEqual([0, 1, 1, 0, 1, 1, 0, 1, 1]);
-    // the walk repeats every 4 rounds, the shield every 3: the two only line up again after 12
-    expect(path.slice(0, 4).map((p) => p.pos.y)).toEqual([9, 10, 11, 10]);
+    expect(path.slice(0, 11).map((p) => (p.shield ? 1 : 0))).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0]);
+    // one tile, the shield, two turns, the shield, two waits: 7 rounds a row, the shield up in the second and the fifth
+    expect(path.slice(0, 11).map((p) => p.pos.y)).toEqual([10, 11, 11, 11, 11, 11, 11, 11, 10, 10, 10]);
   });
 
   it('is readable as a sensor: enemy_shielded() reports both states while it is looked at', () => {
@@ -155,7 +157,9 @@ describe('the "no shot may miss" rule', () => {
     expect(judge(air, undefined).won).toBe(true);
   });
   it('counts a shot into a raised shield as a miss', () => {
-    const shielded = runBattle({ build: DEFAULT_BUILD, script: 'while True:\n    fire()', layout: { map: ['>D'], enemies: [{ hp: 1, shieldCycle: { up: 1, down: 1 } }], seed: 1, maxTicks: 6 } });
-    expect(judge(shielded, { noMiss: true }).unmet === 'miss' || shielded.outcome === 'win').toBe(true);
+    const shielder = { hp: 2, gear: ['blaster', 'shield'], script: 'shield.activate()' };
+    const shielded = runBattle({ build: DEFAULT_BUILD, script: 'wait()\nfire()\nfire()\nfire()', layout: { map: ['>D'], enemies: [shielder], seed: 1, maxTicks: 6 } });
+    expect(shielded.frames[2]!.events).toContainEqual(expect.objectContaining({ type: 'shot', by: 'player', blocked: true }));
+    expect(judge(shielded, { noMiss: true })).toMatchObject({ won: false, unmet: 'miss' });
   });
 });

@@ -28,6 +28,10 @@ export interface EnemyReport {
   lines: number;
   /** HP lost in the fight. */
   damage: number;
+  /** Every start of the fight in order (one unless the challenge has `variants`); `fight` is `starts[shown]`. */
+  starts: FightReport[];
+  /** The start that decides: the first one lost, else the last one. */
+  shown: number;
 }
 
 /** The code without comments and string contents, for word and number checks. */
@@ -64,11 +68,13 @@ export function judge(battle: BattleResult, needs: Needs | undefined, script = '
 /** The fight of an enemy with the player's build and script, judged against the enemy's extra conditions. `trace` records the line-by-line trace for the viewer. */
 export function fightEnemy(enemy: EnemyData, build: Build, script: string, trace = false): EnemyReport {
   // Every start of the fight must be won; the report shows the first one that was lost, else the last one.
-  const reports = [undefined, ...(enemy.variants ?? [])].map((v) => judge(runBattle({ build, script, layout: layoutOf(enemy, v), ...(trace ? { trace } : {}) }), enemy.needs, script));
-  const fight = reports.find((r) => !r.won) ?? reports.at(-1)!;
+  const reports = [undefined, ...(enemy.variants ?? [])].map((v) => judge(runBattle({ build, script, layout: layoutOf(enemy, v), endWhenIdle: true, ...(trace ? { trace } : {}) }), enemy.needs, script));
+  const lost = reports.findIndex((r) => !r.won);
+  const shown = lost >= 0 ? lost : reports.length - 1;
+  const fight = reports[shown]!;
   const lines = codeLines(script);
   const tooLong = enemy.needs?.maxLines !== undefined && lines > enemy.needs.maxLines;
-  return { fight, won: fight.won && !tooLong, tooLong, lines, damage: fight.battle.damageTaken };
+  return { fight, won: fight.won && !tooLong, tooLong, lines, damage: Math.max(...reports.slice(0, shown + 1).map((r) => r.battle.damageTaken)), starts: reports, shown };
 }
 
 /** The robot every battle must be winnable with: the starting build (light chassis, wheels, blaster and eyes). */

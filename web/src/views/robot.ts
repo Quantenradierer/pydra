@@ -220,7 +220,7 @@ export function robotScreen(app: App): Screen {
     const words = (list: string[] | undefined) => (list ?? []).map((w) => `"${w}"`).join(', ');
     switch (unmet) {
       case 'damage':
-        return t('robot.outcome.damage', { max: enemy.needs?.maxDamage ?? 0 });
+        return enemy.needs?.maxDamage ? t('robot.outcome.damage', { max: enemy.needs.maxDamage }) : t('robot.outcome.hit');
       case 'waste':
         return t('robot.outcome.waste');
       case 'miss':
@@ -242,22 +242,67 @@ export function robotScreen(app: App): Screen {
     listing: HTMLElement;
   }
 
-  /** Plays the task's one fight on the arena, slowly, line by line. `onFinished` fires when it reached its end (playing or skipping). */
-  function playFight(enemy: EnemyData, build: Build, script: string, mount: Mount, onFinished: () => void): { toEnd: () => void; dispose: () => void; viewer: Viewer } {
-    const viewer: Viewer = createViewer(fightEnemy(enemy, build, script, true).fight.battle, script, { t, speed, onEnd: onFinished });
-    mount.arena.replaceChildren(viewer.el);
-    mount.explain.replaceChildren(viewer.explain);
-    mount.controls.replaceChildren(viewer.controls);
-    mount.listing.replaceChildren(viewer.listing);
-    viewer.play();
-    return { toEnd: () => viewer.toEnd(), dispose: () => viewer.dispose(), viewer };
+  /** The pause between two starts of one fight, so the player sees the arena change. */
+  const NEXT_START_MS = 1000;
+
+  /**
+   * Plays the task's one fight on the arena, slowly, line by line. A challenge with several starts plays them one after the
+   * other (the same script, the enemies placed anew) up to the first one lost; `onStart` tells which start is on the arena.
+   * `onFinished` fires when the deciding start reached its end (playing or skipping).
+   */
+  function playFight(enemy: EnemyData, build: Build, script: string, mount: Mount, onFinished: () => void, onStart: (k: number, report: EnemyReport) => void = () => {}): { toEnd: () => void; dispose: () => void; readonly viewer: Viewer; show: (k: number) => void } {
+    const report = fightEnemy(enemy, build, script, true);
+    const last = report.shown;
+    let current = 0;
+    let viewer: Viewer | undefined;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    let finished = false;
+    const ended = (k: number) => {
+      if (k < last && !finished) pending = setTimeout(() => show(k + 1, true), NEXT_START_MS);
+      else if (k === last) (finished = true), onFinished();
+    };
+    function show(k: number, autoplay: boolean) {
+      clearTimeout(pending);
+      const watched = viewer?.watching();
+      viewer?.dispose();
+      current = k;
+      viewer = createViewer(report.starts[k]!.battle, script, { t, speed, onEnd: () => ended(k) });
+      if (watched && watched !== 'player') viewer.watch(watched);
+      mount.arena.replaceChildren(viewer.el);
+      mount.explain.replaceChildren(viewer.explain);
+      mount.controls.replaceChildren(viewer.controls);
+      mount.listing.replaceChildren(viewer.listing);
+      onStart(k, report);
+      if (autoplay) viewer.play();
+    }
+    show(0, true);
+    return {
+      toEnd: () => {
+        if (current !== last) show(last, false);
+        viewer!.toEnd();
+      },
+      dispose: () => (clearTimeout(pending), viewer!.dispose()),
+      get viewer() {
+        return viewer!;
+      },
+      // After the verdict a played start can be watched again.
+      show: (k: number) => show(k, false),
+    };
   }
 
   // ---------------------------------------------------------------- a battle step
 
   function outcomeFor(run: RunReport, report: EnemyReport, enemy: EnemyData): { text: string; ok: boolean; extra: Node[]; rule?: Node } {
     const extra: Node[] = [];
-    if (run.won) return { text: t(run.firstWin ? 'robot.outcome.firstWin' : 'robot.outcome.win'), ok: true, extra, ...(run.stars < 3 ? { rule: h('p', { class: 'robot-note' }, t('robot.stars.rule', { par: enemy.par })) } : {}) };
+    if (run.won) {
+      // A missed star says what exactly to aim for next time: fewer lines, or not getting hit.
+      const missed = [
+        ...(report.lines > enemy.par ? [t('robot.stars.missLines', { lines: report.lines, par: enemy.par })] : []),
+        ...(report.damage > 0 ? [t('robot.stars.missDamage', { n: report.damage })] : []),
+      ];
+      const rule = missed.length > 0 ? h('ul', { class: 'robot-note rb-missed', 'data-testid': 'robot-missed' }, ...missed.map((m) => h('li', {}, m))) : undefined;
+      return { text: t(run.firstWin ? 'robot.outcome.firstWin' : 'robot.outcome.win'), ok: true, extra, ...(rule ? { rule } : {}) };
+    }
     if (report.tooLong) return { text: t('robot.outcome.tooLong', { lines: report.lines, max: enemy.needs?.maxLines ?? 0 }), ok: false, extra };
     const { fight } = report;
     const b = fight.battle;
@@ -267,7 +312,7 @@ export function robotScreen(app: App): Screen {
       return { text: t('robot.outcome.stop', { line: b.error.line, message: errorText(b.error) }), ok: false, extra };
     }
     if (b.budgetLine !== undefined) return { text: t('robot.outcome.budget', { line: b.budgetLine, message: t('robot.err.loop-budget') }), ok: false, extra };
-    return { text: t(b.reason === 'dead' ? 'robot.outcome.dead' : 'robot.outcome.timeout'), ok: false, extra };
+    return { text: t(b.reason === 'dead' ? 'robot.outcome.dead' : b.reason === 'ended' ? 'robot.outcome.ended' : 'robot.outcome.timeout'), ok: false, extra };
   }
 
   /** How a battle screen runs its fight and where it leads: the task map. */
@@ -301,9 +346,38 @@ export function robotScreen(app: App): Screen {
     const partsBtn = h('button', { type: 'button', class: 'run-control rb-equip', 'data-testid': 'robot-build-open', 'aria-haspopup': 'dialog', onclick: partsSheet.open }, h('span', { class: 'rb-equip-label' }, t('work.parts')), equipIcons);
     /** The enemy's code: the listing (and the steps) follow one enemy's script instead of the player's, which the editor keeps. */
     const enemyBtn = h('button', { type: 'button', class: 'run-control rb-enemy-code', 'data-testid': 'robot-enemy-code', 'aria-pressed': 'false', onclick: () => cycleEnemy() }, t('work.enemyCode'));
-    const equipRow = h('div', { class: 'rb-equip-row', 'data-testid': 'robot-equipment' }, partsBtn, enemyBtn);
+    /** A dummy has no code: the button is there only when an enemy of this challenge (or of one of its starts) has a script. */
+    const enemyHasCode = [enemy.enemies, ...(enemy.variants ?? []).map((v) => v.enemies)].some((list) => list.some((d) => d.script !== undefined));
+    const equipRow = h('div', { class: 'rb-equip-row', 'data-testid': 'robot-equipment' }, partsBtn, ...(enemyHasCode ? [enemyBtn] : []));
     /** The goal in plain words, and what is special about this task: two short sentences at most. */
     const task = h('p', { class: 'rb-task-text', 'data-testid': 'robot-catch' }, goalText(enemy), ' ', h('span', { class: 'rb-task-hint' }, enemy.catchLine[lang]));
+    /**
+     * Several starts (`variants`): the same fight with the enemies placed anew; a numbered pill per start. Before the fight a tap
+     * shows where they stand in that start; the fight plays them in order and marks each won (✓) or lost (✗); afterwards a tap
+     * shows a played start again.
+     */
+    const startCount = 1 + (enemy.variants?.length ?? 0);
+    let previewStart = 0;
+    let marks: ('won' | 'lost' | undefined)[] = [];
+    let decided = 0;
+    const startBtns = Array.from({ length: startCount }, (_, k) => h('button', { type: 'button', class: 'rb-start', 'data-testid': `robot-start-${k + 1}`, 'aria-label': t('robot.starts.pill', { n: k + 1 }), onclick: () => pickStart(k) }) as HTMLButtonElement);
+    const startsStrip = startCount > 1 ? h('div', { class: 'rb-starts', 'data-testid': 'robot-starts' }, h('span', { class: 'rb-starts-label' }, t('robot.starts.label')), ...startBtns) : null;
+    function paintStarts(current: number) {
+      startBtns.forEach((b, k) => {
+        b.setAttribute('aria-pressed', String(k === current));
+        b.dataset.mark = marks[k] ?? '';
+        b.textContent = `${k + 1}${marks[k] === 'won' ? ' ✓' : marks[k] === 'lost' ? ' ✗' : ''}`;
+        b.disabled = state === 'playing' || (state !== 'idle' && k > decided);
+      });
+    }
+    function pickStart(k: number) {
+      if (state === 'idle') {
+        previewStart = k;
+        ownCode();
+        drawPreview();
+      } else if (state !== 'playing' && fighting && k <= decided) fighting.show(k);
+      paintStarts(k);
+    }
 
     function drawRobot() {
       const focused = (document.activeElement as HTMLElement | null)?.dataset?.testid;
@@ -378,7 +452,7 @@ export function robotScreen(app: App): Screen {
       if (!v) {
         // Nothing has been fought yet: a fight with the player's script (or with none when it does not run) is made to look at the enemy.
         const code = precheck(game.build(), area.value) ? '' : area.value;
-        debugView = createViewer(fightEnemy(enemy, game.build(), code, true).fight.battle, code, { t, speed });
+        debugView = createViewer(fightEnemy(enemy, game.build(), code, true).starts[previewStart]!.battle, code, { t, speed });
         arenaHolder.replaceChildren(debugView.el);
         explainHolder.replaceChildren(debugView.explain);
         controlsHolder.replaceChildren(debugView.controls);
@@ -402,14 +476,17 @@ export function robotScreen(app: App): Screen {
       state = 'idle';
       result.hidden = true;
       paintPrimary();
+      marks = [];
       drawPreview();
+      paintStarts(previewStart);
     }
     paintPrimary();
+    paintStarts(previewStart);
 
     /** The arena before the first fight: both robots on the field, the controls waiting. */
     function drawPreview() {
       try {
-        const viewer = createViewer(fightEnemy(enemy, game.build(), '', true).fight.battle, '', { t, speed, preview: true });
+        const viewer = createViewer(fightEnemy(enemy, game.build(), '', true).starts[previewStart]!.battle, '', { t, speed, preview: true });
         arenaHolder.replaceChildren(viewer.el);
         explainHolder.replaceChildren();
         controlsHolder.replaceChildren(viewer.controls);
@@ -434,7 +511,10 @@ export function robotScreen(app: App): Screen {
         return;
       }
       const report = run.report!;
-      const { text, ok, extra, rule } = outcomeFor(run, report, enemy);
+      const outcome = outcomeFor(run, report, enemy);
+      const { ok, extra, rule } = outcome;
+      // With several starts the verdict names the start that decided it, or that all of them were won.
+      const text = startCount === 1 || report.tooLong ? outcome.text : ok ? `${outcome.text} ${t('robot.starts.all', { n: startCount })}` : `${t('robot.starts.which', { n: report.shown + 1, total: startCount })} ${outcome.text}`;
       stop();
       // The fight plays first; the verdict (and the points) only come when it has been watched or skipped.
       state = 'playing';
@@ -446,25 +526,33 @@ export function robotScreen(app: App): Screen {
         run.award?.();
         state = ok ? 'won' : 'lost';
         nextAction = ok ? opts.next() : undefined;
+        marks[report.shown] = report.fight.won ? 'won' : 'lost';
+        paintStarts(report.shown);
         result.hidden = false;
         result.replaceChildren(
-          h('p', { class: `verdict ${ok ? 'correct' : 'wrong'}`, 'data-testid': 'robot-outcome', 'data-state': ok ? 'won' : 'lost', 'aria-live': 'polite' }, text, run.won ? h('span', { class: 'rb-stars', 'data-testid': 'robot-stars', title: t('robot.stars', { n: run.stars }) }, ` ${'★'.repeat(run.stars)}${'☆'.repeat(3 - run.stars)}`) : null),
+          h('p', { class: `verdict ${ok ? 'correct' : 'wrong'}`, 'data-testid': 'robot-outcome', 'data-state': ok ? 'won' : 'lost', 'aria-live': 'polite' }, text, run.won ? h('span', { class: 'rb-stars', 'data-testid': 'robot-stars', title: t('robot.stars', { n: run.stars }) }, ` ${'★'.repeat(run.stars)}`, h('span', { class: 'rb-star-off' }, '☆'.repeat(3 - run.stars))) : null),
           ...(report.tooLong ? [h('p', { class: 'robot-loss' }, t('robot.outcome.tooLong', { lines: report.lines, max: enemy.needs?.maxLines ?? 0 }))] : []),
           ...extra,
           ...(rule ? [rule] : []),
+          ...(!ok && report.shown > 0 && !report.tooLong ? [h('p', { class: 'robot-note', 'data-testid': 'robot-starts-note' }, t('robot.starts.elsewhere'))] : []),
         );
         paintPrimary();
         // On a phone the verdict and the button sit below the arena: bring them into view (nothing moves when they are already visible).
         requestAnimationFrame(() => primary.scrollIntoView({ block: 'nearest' }));
       };
-      fighting = playFight(enemy, game.build(), game.script(), { arena: arenaHolder, explain: explainHolder, controls: controlsHolder, listing: listingMount }, reveal);
+      decided = report.shown;
+      marks = [];
+      fighting = playFight(enemy, game.build(), game.script(), { arena: arenaHolder, explain: explainHolder, controls: controlsHolder, listing: listingMount }, reveal, (k) => {
+        marks = report.starts.map((_r, j) => (j < k ? 'won' : marks[j]));
+        paintStarts(k);
+      });
       cleanup = fighting.dispose;
       paintPrimary();
       showEditor(false);
       requestAnimationFrame(() => arenaHolder.scrollIntoView({ block: 'start' }));
     }
 
-    const left = h('div', { class: 'rb-main' }, task, arenaHolder, controlRow, explainHolder);
+    const left = h('div', { class: 'rb-main' }, task, startsStrip, arenaHolder, controlRow, explainHolder);
     const right = h('div', { class: 'rb-code' }, errorHolder, ed.el, listingHolder, result, primary);
     const page = h('div', { class: 'rb-page', 'data-testid': 'robot-work' }, left, right, partsSheet.dialog);
     drawRobot();
@@ -524,7 +612,10 @@ export function robotScreen(app: App): Screen {
     root.querySelector<HTMLElement>('[data-testid="robot-step-title"]')?.focus();
   }
 
-  showMap();
+  // A brand-new player starts in the first fight, not on the list of chapters (the back arrow leads there).
+  const fresh = game.progress();
+  if (fresh.solved.length === 0 && fresh.runs === 0 && game.steps[0]) showStep(game.steps[0].id);
+  else showMap();
   return { root, dispose: stop };
 }
 

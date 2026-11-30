@@ -75,7 +75,7 @@ const constructs = (script: string): Set<string> => {
   return out;
 };
 const wallCount = (e: EnemyData): number => e.map.join('').split('#').length - 1;
-const specials = (e: EnemyData): string[] => e.enemies.flatMap((d) => ['patrol', 'shieldCycle', 'regen', 'script'].filter((k) => k in d));
+const specials = (e: EnemyData): string[] => e.enemies.flatMap((d) => ['gear', 'script'].filter((k) => k in d));
 
 describe('few enemies, and every challenge brings an idea (not just one more dummy)', () => {
   for (const e of ENEMIES) {

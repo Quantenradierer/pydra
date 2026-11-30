@@ -36,21 +36,10 @@ export type Intent =
   /** A hit on the tile in front. */
   | { type: 'melee'; damage: number }
   | { type: 'shield' }
-  /** A step in an absolute direction that is taken after the attacks of the round (enemy scripts: `walk("east")`): the robot turns to face it, and stays put when the tile is not free. No bump. */
-  | { type: 'stride'; dir: Dir }
   /** A step forward that shoves a robot standing there one tile further (when that tile is free). */
   | { type: 'push' }
   /** A lost tick: an action that was not charged. The replay shows "Shield still charging (1 tick left)". */
   | { type: 'fizzle'; part: string; reason: 'charging' | 'overheated'; ticks: number };
-
-/** A shield that comes and goes on its own: down for `down` rounds, then up for `up` rounds, and again. Blocks every shot while up. */
-export interface ShieldCycle {
-  up: number;
-  down: number;
-}
-
-/** Whether a shield cycle is up during round `tick` (0-based). */
-export const cycleUp = (c: ShieldCycle, tick: number): boolean => tick % (c.up + c.down) >= c.down;
 
 export interface Robot {
   id: string;
@@ -72,10 +61,6 @@ export interface Robot {
   lastHit: Dir | null;
   /** Armor plates: 100 = fresh, each absorbed hit costs 20; absent = no plates. */
   plates?: number;
-  /** Heals `amount` hit points every `every` ticks (up to the maximum). */
-  regen?: { every: number; amount: number };
-  /** A shield with its own rhythm; not used up by a block. */
-  cycle?: ShieldCycle;
 }
 
 export type GameEvent =
@@ -86,7 +71,6 @@ export type GameEvent =
   | { type: 'bump'; robot: string; reason: 'wall' | 'rubble' | 'pit' | 'robot' | 'edge' }
   | { type: 'shield'; robot: string }
   | { type: 'fizzle'; robot: string; part: string; reason: 'charging' | 'overheated'; ticks: number }
-  | { type: 'heal'; robot: string; amount: number }
   | { type: 'death'; robot: string };
 
 export type Outcome = 'win' | 'loss';
@@ -99,9 +83,7 @@ export interface RobotSetup {
   hp: number;
   armor?: number;
   canCross?: { rubble?: boolean; pit?: boolean };
-  regen?: { every: number; amount: number };
   plates?: boolean;
-  shieldCycle?: ShieldCycle;
 }
 
 export interface WorldSetup {
@@ -141,9 +123,7 @@ export class World {
       hitsTaken: 0,
       armor: r.armor ?? 0,
       lastHit: null,
-      ...(r.regen ? { regen: r.regen } : {}),
       ...(r.plates ? { plates: 100 } : {}),
-      ...(r.shieldCycle ? { cycle: r.shieldCycle, shieldUp: cycleUp(r.shieldCycle, 0) } : {}),
     }));
   }
 
@@ -279,7 +259,7 @@ export class World {
     const damage = new Map<Robot, { amount: number; from: Dir }>();
     const hit = (target: Robot, amount: number, from: Dir): boolean => {
       if (target.shieldUp) {
-        if (!target.cycle) target.shieldUp = false;
+        target.shieldUp = false;
         return false;
       }
       let dealt = Math.max(0, amount - target.armor);
@@ -319,29 +299,9 @@ export class World {
       if (target.hp === 0) events.push({ type: 'death', robot: target.id });
     }
 
-    // Regeneration: every `every` ticks a standing robot heals.
-    for (const r of live) {
-      if (r.regen && r.hp > 0 && (this.tick + 1) % r.regen.every === 0) {
-        const healed = Math.min(r.maxHp, r.hp + r.regen.amount);
-        if (healed > r.hp) {
-          events.push({ type: 'heal', robot: r.id, amount: healed - r.hp });
-          r.hp = healed;
-        }
-      }
-    }
-
-    // Strides come last, so what a sensor saw at the start of the round is where a shot landed.
-    for (const r of live) {
-      const i = intentOf(r);
-      if (i.type !== 'stride' || r.hp <= 0) continue;
-      const to = step(r.pos, i.dir);
-      r.facing = i.dir;
-      if (this.passable(r, to) === true && !this.robotAt(to)) r.pos = to;
-    }
-
-    // Shields: a raised one lasts through this tick only; a pending one rises for the next. A cycle shield follows its rhythm.
+    // Shields: a raised one lasts through this tick only; a pending one rises for the next.
     for (const r of this.robots) {
-      r.shieldUp = r.cycle ? cycleUp(r.cycle, this.tick + 1) : r.shieldPending;
+      r.shieldUp = r.shieldPending;
       r.shieldPending = false;
     }
     this.tick++;

@@ -37,14 +37,17 @@ export interface DrawExtras {
   quiet?: boolean;
   /** A canvas above the robot layer for bubbles and calls (without it they go on the board canvas). */
   over?: HTMLCanvasElement;
+  /** Whose calls and move ghost are drawn: the robot whose code is shown (default the player's). */
+  watched?: string;
 }
 
 const CALLOUT_COLORS = { action: '#4fc3f7', sensor: '#7bd88f', print: '#ffffff' } as const;
 
-/** Calls as pills above the player's robot, move ghost + arrow, and floating damage numbers. */
+/** Calls as pills above the watched robot (the player's unless an enemy's code is shown), move ghost + arrow, and floating damage numbers. */
 function drawOverlay(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, frame: Frame, extras: DrawExtras) {
-  const me = frame.robots.find((r) => r.id === 'player');
-  const before = extras.prev?.robots.find((r) => r.id === 'player');
+  const who = extras.watched ?? 'player';
+  const me = frame.robots.find((r) => r.id === who);
+  const before = extras.prev?.robots.find((r) => r.id === who);
   if (me && before && (before.pos.x !== me.pos.x || before.pos.y !== me.pos.y)) {
     const a = center(before.pos);
     const b = center(me.pos);
@@ -63,14 +66,6 @@ function drawOverlay(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, f
   }
   ctx.font = 'bold 12px sans-serif';
   ctx.textBaseline = 'middle';
-  for (const e of frame.events) {
-    if (e.type !== 'damage') continue;
-    const r = frame.robots.find((x) => x.id === e.robot);
-    if (!r) continue;
-    const c = center(r.pos);
-    ctx.fillStyle = '#ff6b6b';
-    ctx.fillText(`-${e.amount}`, c.x + CELL * 0.1, c.y - CELL * 0.45);
-  }
   if (me && extras.callouts?.length) {
     const c = center(me.pos);
     const below = me.pos.y <= 1;
@@ -86,6 +81,20 @@ function drawOverlay(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, f
       ctx.fillStyle = '#14202e';
       ctx.fillText(text, x + 7, Math.min(Math.max(y, 2), canvas.height - 20) + 10);
     });
+  }
+  // Damage numbers last, beside the robot (not under its call pill), outlined so a hit on the player cannot be missed.
+  ctx.font = 'bold 22px sans-serif';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#14202e';
+  for (const e of frame.events) {
+    if (e.type !== 'damage') continue;
+    const r = frame.robots.find((x) => x.id === e.robot);
+    if (!r) continue;
+    const c = center(r.pos);
+    const x = Math.min(c.x + CELL * 0.4, canvas.width - 30);
+    ctx.strokeText(`-${e.amount}`, x, c.y);
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillText(`-${e.amount}`, x, c.y);
   }
 }
 

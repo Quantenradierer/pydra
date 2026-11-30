@@ -2,13 +2,14 @@ import { chapter, mk, T } from './helpers.ts';
 
 const P: ['^', number, number] = ['^', 3, 9];
 const NORTH: [string, number, number] = ['D', 3, 2];
-/** Where the patroller starts: it walks down column 7, rows 4 to 6, and back, so it is in the robot's row only part of the time. */
+/** Where the patroller starts: it drives between rows 4 and 5 of column 7, so it is in the robot's row (5) only part of the time. */
 const EAST: [string, number, number] = ['2', 7, 4];
 /** In the far corner, off every line of the robot: it has to walk there. */
 const WEST: [string, number, number] = ['3', 0, 3];
 const arena = (...items: [string, number, number][]) => mk(8, 10, P, ...items);
 
-const PATROLLER = { hp: 2, face: 'W' as const, patrol: { dir: 'S' as const, steps: 2 } };
+/** A robot like the player's: one tile down column 7 into the robot's row, turn round (two right turns), one tile back, turn round (6 rounds a round trip). */
+const PATROLLER = { hp: 2, face: 'S' as const, script: 'while True:\n    forward()\n    turn_right()\n    turn_right()' };
 
 /** Each solution is the one before plus new lines (a loop around old lines adds only the `for` line). */
 const L = (n: number) => `for i in range(${n}):\n    fire()`;

@@ -5,8 +5,8 @@ import { parseMap } from './layout.ts';
 
 /** About two lines on a 360 px phone. */
 const MAX_CHARS = 96;
-/** The two challenges that explain `if` and `else` need more room for that hint. */
-const HINTS: Record<string, number> = { 'ring-search': 220, 'ring-shooter': 240 };
+/** Challenges that need more room for a hint (none at the moment). */
+const HINTS: Record<string, number> = {};
 
 describe('the goal line of a task', () => {
   for (const [lang, messages] of [['de', MESSAGES.de], ['en', MESSAGES.en]] as const) {

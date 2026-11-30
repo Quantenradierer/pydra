@@ -5,8 +5,9 @@ import { codeBox, fillCode, runFight, openGame } from './helpers.ts';
 
 async function openFirstFight(page: Page) {
   await page.goto('/');
+  // A new player lands in the first fight directly.
   await openGame(page, 'robot');
-  await page.getByTestId('robot-step-first-contact').click();
+  await page.getByTestId('robot-catch').waitFor();
 }
 
 const strip = (page: Page) => page.getByTestId('robot-code-strip');
@@ -31,15 +32,15 @@ for (const [device, viewport] of [
     await fillCode(page, 'forward()\nfire()\nwait()');
     await expect(page.getByTestId('robot-code-lines')).toContainText('3');
 
-    // Nothing is typed: the strip shows the next templates of the gear (moving, weapon, eyes, Python).
+    // Nothing is typed: the strip shows the next templates of the gear (weapon, moving, eyes, Python).
     await fillCode(page, '');
-    await expect(chips(page).first()).toHaveText('forward(1)');
+    await expect(chips(page).first()).toHaveText('fire()');
     await expect(chips(page).filter({ hasText: /^see\(\)$/ })).toHaveCount(1);
     await expect(chips(page).filter({ hasText: /^for$/ })).toHaveCount(1);
     await chips(page).filter({ hasText: /^for$/ }).click();
     await expect(box).toHaveValue('for i in range(3):\n    ');
     await chips(page).first().click();
-    await expect(box).toHaveValue('for i in range(3):\n    forward()');
+    await expect(box).toHaveValue('for i in range(3):\n    fire()');
     await expect(box).toBeFocused();
     await expect(page.getByTestId('robot-code-lines')).toContainText('2');
     // The text reaches the saved script and runs.

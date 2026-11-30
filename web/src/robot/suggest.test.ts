@@ -149,9 +149,9 @@ describe('snippets', () => {
 });
 
 describe('nextSnippets (the strip while nothing is typed)', () => {
-  it('starts with moving, then the weapon and the eyes, then Python shapes; no duplicates', () => {
+  it('starts with the weapon, then moving and the eyes, then Python shapes; no duplicates', () => {
     const labels = nextSnippets(START_BUILD).map((s) => s.label);
-    expect(labels.slice(0, 2)).toEqual(['forward(1)', 'backward(1)']);
+    expect(labels.slice(0, 3)).toEqual(['fire()', 'forward(1)', 'backward(1)']);
     expect(labels).toContain('fire()');
     expect(labels).toContain('see()');
     expect(labels).toEqual(expect.arrayContaining(['if', 'while', 'for']));

@@ -21,21 +21,6 @@ describe('code rules', () => {
   });
 });
 
-describe('regeneration', () => {
-  it('heals every few ticks up to the maximum', () => {
-    const { tiles } = parseMap(['^...', '....']);
-    const w = new World({ tiles, seed: 1, robots: [{ id: 'player', team: 'player', pos: { x: 0, y: 0 }, facing: 'E', hp: 5 }, { id: 'enemy1', team: 'enemy', pos: { x: 3, y: 1 }, facing: 'W', hp: 3, regen: { every: 2, amount: 1 } }] });
-    w.robot('enemy1').hp = 1;
-    w.step(new Map());
-    expect(w.robot('enemy1').hp).toBe(1);
-    const ev = w.step(new Map());
-    expect(w.robot('enemy1').hp).toBe(2);
-    expect(ev).toContainEqual({ type: 'heal', robot: 'enemy1', amount: 1 });
-    for (let i = 0; i < 10; i++) w.step(new Map());
-    expect(w.robot('enemy1').hp).toBe(3);
-  });
-});
-
 describe('judge: damage and waste', () => {
   const map = ['.....', '.D...', '.....', '.....', '..^..'];
   const fight = (script: string) => runBattle({ build: { ...START_BUILD, chassis: 'medium' }, script, layout: { map: ['..D..', '.....', '.....', '..^..'], enemies: [{ hp: 1, script: 'while True:\n    wait()' }], seed: 1 } });

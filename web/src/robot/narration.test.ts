@@ -25,4 +25,12 @@ describe('describeAction: one short sentence about what the action just did', ()
     expect(ev({ type: 'shot', by: 'enemy', from: { x: 3, y: 2 }, to: { x: 3, y: 7 } })).toBeNull();
     expect(narrate(start, frame(robot(3, 7, 'N')))).toBeNull();
   });
+  it('a hit on the player is told, after its own action or alone', () => {
+    const start = frame(robot(3, 7, 'N'));
+    const hit: GameEvent = { type: 'damage', robot: 'player', amount: 1 };
+    const shot: GameEvent = { type: 'shot', by: 'player', from: { x: 3, y: 7 }, to: { x: 3, y: 2 }, hit: 'enemy' };
+    expect(narrate(start, frame(robot(3, 7, 'N'), [shot, hit]))).toBe('Du schießt: Treffer! Du wirst getroffen (−1).');
+    expect(narrate(start, frame(robot(3, 7, 'N'), [hit]))).toBe('Du wirst getroffen (−1).');
+    expect(narrate(start, frame(robot(3, 7, 'N'), [{ type: 'damage', robot: 'enemy-1', amount: 1 }]))).toBeNull();
+  });
 });

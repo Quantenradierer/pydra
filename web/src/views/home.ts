@@ -11,6 +11,21 @@ import { daysUntilStart, openDays } from '../advent/calendar.ts';
 /** Games not listed on the home screen for now (the route itself still works). */
 const HIDDEN_GAMES: readonly GameRoute[] = ['robot', 'factory'];
 
+/** A small fir with lit doors and a star, in the advent calendar's colours (advent.css). */
+const SMALL_TREE = `<svg class="advent-card-tree" viewBox="0 0 64 84" aria-hidden="true" focusable="false">
+  <ellipse class="at-snow" cx="32" cy="80" rx="24" ry="3"/>
+  <rect class="at-trunk" x="28.5" y="62" width="7" height="10"/>
+  <path class="at-tub" d="M21 70h22l-2 9H23z"/>
+  <path class="at-fir" d="M32 10 L45 28 H40 L52 45 H46 L58 64 H6 L18 45 H12 L24 28 H19 Z"/>
+  <rect class="act-door" x="28" y="22" width="8" height="8" rx="1.5"/>
+  <rect class="act-door open" x="21" y="37" width="8" height="8" rx="1.5"/>
+  <rect class="act-door" x="35" y="37" width="8" height="8" rx="1.5"/>
+  <rect class="act-door" x="14" y="52" width="8" height="8" rx="1.5"/>
+  <rect class="act-door" x="28" y="52" width="8" height="8" rx="1.5"/>
+  <rect class="act-door" x="42" y="52" width="8" height="8" rx="1.5"/>
+  <polygon class="act-star" points="32,1 34.1,6.1 39.6,6.5 35.4,10 36.7,15.4 32,12.5 27.3,15.4 28.6,10 24.4,6.5 29.9,6.1"/>
+</svg>`;
+
 export function homeScreen(app: App): Screen {
   const { t } = app;
   const { storage, trainer } = app.services;
@@ -120,7 +135,7 @@ export function homeScreen(app: App): Screen {
     );
   };
 
-  /** The advent calendar: first in the games, with what is open today. No points: only which door is open. */
+  /** The advent calendar: the first and largest card on the page, with a small tree and what is open today. No points. */
   const adventCard = () => {
     const today = app.services.advent.today();
     const open = openDays(today);
@@ -137,12 +152,17 @@ export function homeScreen(app: App): Screen {
       'li',
       { class: 'lesson advent-card' },
       h(
-        'button',
-        { class: 'start', 'data-testid': 'start-advent', 'aria-describedby': 'stats-advent', onclick: () => app.navigate('advent') },
-        h('span', { class: 'lesson-title' }, t('lesson.advent.title')),
-        h('span', { class: 'lesson-description' }, t('lesson.advent.description')),
+        'div',
+        { class: 'advent-card-text' },
+        h(
+          'button',
+          { class: 'start', 'data-testid': 'start-advent', 'aria-describedby': 'stats-advent', onclick: () => app.navigate('advent') },
+          h('span', { class: 'lesson-title' }, t('lesson.advent.title')),
+          h('span', { class: 'lesson-description' }, t('lesson.advent.description')),
+        ),
+        h('p', { class: 'stats', id: 'stats-advent', 'data-testid': 'stats-advent' }, text),
       ),
-      h('p', { class: 'stats', id: 'stats-advent', 'data-testid': 'stats-advent' }, text),
+      svg(SMALL_TREE),
     );
   };
 
@@ -183,6 +203,7 @@ export function homeScreen(app: App): Screen {
     logoArt(),
     h('h1', { tabindex: -1 }, 'Pydra'),
     h('p', { class: 'tagline' }, t('app.tagline')),
+    h('section', { class: 'lesson-group', 'aria-label': t('lesson.advent.title') }, h('ul', { class: 'lessons' }, adventCard())),
     h(
       'section',
       { class: 'lesson-group', 'aria-label': t('lesson.daily.title') },
@@ -198,7 +219,7 @@ export function homeScreen(app: App): Screen {
       'section',
       { class: 'lesson-group' },
       h('h2', { id: 'home-games' }, t('home.games')),
-      h('ul', { class: 'lessons', 'aria-labelledby': 'home-games' }, adventCard(), ...GAME_ROUTES.filter((route) => !HIDDEN_GAMES.includes(route)).map(gameCard)),
+      h('ul', { class: 'lessons', 'aria-labelledby': 'home-games' }, ...GAME_ROUTES.filter((route) => !HIDDEN_GAMES.includes(route)).map(gameCard)),
     ),
   );
   return { root };

@@ -12,13 +12,22 @@ for (const [device, viewport] of [
     // Robot Battler is not listed on Home for now; its route still works.
     await expect(page.getByTestId('start-robot')).toHaveCount(0);
     await openGame(page, 'robot');
-    await expect(page.getByTestId('robot-map')).toBeVisible();
-    // Only the first battle is open.
-    await expect(page.getByTestId('robot-step-side-dummy')).toBeDisabled();
-
-    // First Contact: the code is already there, just press the button (a win in under a minute).
-    await page.getByTestId('robot-step-first-contact').click();
-    await expect(page.getByTestId('robot-code')).toHaveValue('forward()\nfire()');
+    // A new player lands in the first fight, not on the list of chapters: a dummy without code, and a script without the shot.
+    await expect(page.getByTestId('robot-map')).toHaveCount(0);
+    await expect(page.getByTestId('robot-catch')).toContainText('Füg fire() an');
+    // A dummy has no code: there is no "Gegner-Code" button.
+    await expect(page.getByTestId('robot-enemy-code')).toHaveCount(0);
+    await expect(page.getByTestId('robot-code')).toHaveValue('forward()');
+    // Running it as it is: the code ends, the fight is cut and says why.
+    await runFight(page);
+    await expect(page.getByTestId('robot-outcome')).toContainText('Dein Code ist zu Ende');
+    // The player adds the shot with the first chip of the strip and wins.
+    await page.getByTestId('robot-improve').click();
+    const box = page.getByTestId('robot-code');
+    await box.press('Control+End');
+    await expect(page.getByTestId('strip-chip').first()).toHaveText('fire()');
+    await page.getByTestId('strip-chip').first().click();
+    await expect(box).toHaveValue('forward()\nfire()');
     await runFight(page);
     await expect(page.getByTestId('robot-outcome')).toContainText('Gewonnen!');
     await expect(page.getByTestId('robot-stars')).toContainText('★★★');
@@ -35,10 +44,17 @@ for (const [device, viewport] of [
     await expect(page.getByTestId('robot-code')).toHaveValue('forward()\nfire()');
     await runFight(page);
     await expect(page.getByTestId('robot-outcome')).toContainText('Verloren');
-    // ... a loss sends the player back to the same script; a turn and a shot win.
+    // ... a loss sends the player back to the same script; a turn and a shot win, but the old shot hits nothing: one star less.
     await fillCode(page, 'forward()\nfire()\nturn_right()\nfire()');
     await runFight(page);
     await expect(page.getByTestId('robot-outcome')).toContainText('Gewonnen!');
+    await expect(page.getByTestId('robot-stars')).toHaveText(' ★★☆');
+    await expect(page.getByTestId('robot-missed')).toHaveText('4 Zeilen: es geht mit 3. Welche Zeile tut nichts?');
+    // Without the useless shot: all stars.
+    await fillCode(page, 'forward()\nturn_right()\nfire()');
+    await runFight(page);
+    await expect(page.getByTestId('robot-stars')).toHaveText(' ★★★');
+    await expect(page.getByTestId('robot-missed')).toHaveCount(0);
 
     // A typo gets a friendly message with the line.
     await fillCode(page, 'forward()\nfoward()');
@@ -60,6 +76,8 @@ test('the script is ONE script: challenges, the next challenge and fights never 
   await page.evaluate(() => localStorage.setItem('pydra.v1.language', JSON.stringify('en')));
   await page.reload();
   await openGame(page, 'robot');
+  // A new player starts in the first fight; the back arrow leads to the chapters.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Chapter 0: Commands in a row');
   // Challenge 1: my own script (a comment and a print line the task does not need).
   const mine = 'forward()\nfire()  # my script\nturn_left()';
@@ -151,7 +169,7 @@ test('the builder: every part can be equipped at any time; new parts are only ma
   await page.evaluate(({ CH, RING, SCRIPT }) => {
     const solved = [...CH, ...RING, 'two-steps'];
     localStorage.setItem('pydra.v1.robot', JSON.stringify({ solved, script: SCRIPT }));
-  }, { CH: CH0, RING: CH1.slice(0, 4), SCRIPT: solution('far-dummy') });
+  }, { CH: CH0, RING: CH1.slice(0, 3), SCRIPT: solution('far-dummy') });
   await page.goto('/#/');
   await page.reload();
   await openGame(page, 'robot');
@@ -322,7 +340,7 @@ test('one fight per task: it plays at once, the verdict comes when it ends, a lo
   await expect(page.getByText(/Automatisch weiter/)).toHaveCount(0);
   await fillCode(page, 'forward()\nfire()');
   await runFight(page);
-  await expect(page.getByTestId('robot-outcome')).toContainText('Zeit abgelaufen');
+  await expect(page.getByTestId('robot-outcome')).toContainText('Dein Code ist zu Ende');
 });
 
 test('English texts in the stepping view', async ({ page }) => {
@@ -339,11 +357,13 @@ test('English texts in the stepping view', async ({ page }) => {
 test('the task map: a Continue button leads to the next task and finished chapters fold away', async ({ page }) => {
   await page.goto('/');
   await openGame(page, 'robot');
+  await page.getByRole('button', { name: 'Zurück', exact: true }).click();
   await expect(page.getByTestId('robot-continue')).toContainText('Los geht’s');
   await expect(page.getByTestId('robot-continue')).toContainText('Aufgabe 1');
   await expect(page.getByTestId('robot-chapter-1')).not.toHaveAttribute('open', '');
   await page.getByTestId('robot-continue').click();
   await expect(page.getByTestId('robot-catch')).toContainText('Zerstöre den Gegner.');
+  await fillCode(page, 'forward()\nfire()');
   await runFight(page);
   await expect(page.getByTestId('robot-outcome')).toContainText('Gewonnen!');
   await page.getByRole('button', { name: 'Zurück', exact: true }).click();
@@ -353,7 +373,7 @@ test('the task map: a Continue button leads to the next task and finished chapte
 
 test('the build screen draws the robot from its parts: tap sockets to plug parts in and out, swap the drive', async ({ page }) => {
   await page.goto('/');
-  const solved = [...CH0, ...CH1.slice(0, 5)];
+  const solved = [...CH0, ...CH1.slice(0, 4)];
   await page.evaluate((s) => localStorage.setItem('pydra.v1.robot', JSON.stringify({ solved: s, script: 'forward()' })), solved);
   await page.reload();
   await openGame(page, 'robot');
@@ -483,7 +503,7 @@ test('the same screens in English', async ({ page }) => {
 test('there are no hints anywhere in the work screen', async ({ page }) => {
   await page.goto('/');
   await openGame(page, 'robot');
-  await page.getByTestId('robot-step-first-contact').click();
+  await page.getByTestId('robot-catch').waitFor();
   await expect(page.getByTestId('robot-hint')).toHaveCount(0);
   await expect(page.getByTestId('robot-hint-code')).toHaveCount(0);
   await expect(page.getByTestId('robot-hints')).toHaveCount(0);

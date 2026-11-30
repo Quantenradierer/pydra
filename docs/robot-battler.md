@@ -12,7 +12,7 @@ of scope; `try / except` stays outside the subset (friendly "not available" mess
 
 | Done | Where |
 | --- | --- |
-| Deterministic grid/tick engine: HP, armor, walls, rubble, pits, simultaneous resolution, shields, regeneration, **patrol, shield cycle** (rb25), push, armor plates, seeded RNG, tick limit | `engine.ts`, `rng.ts`, `layout.ts` (ASCII maps, seeded mirroring) |
+| Deterministic grid/tick engine: HP, armor, walls, rubble, pits, simultaneous resolution, shields (regeneration and the shield cycle are gone since rb29; walking and shielding enemies are scripts since rb28/rb29), push, armor plates, seeded RNG, tick limit | `engine.ts`, `rng.ts`, `layout.ts` (ASCII maps, seeded mirroring) |
 | Python interpreter for the teaching subset, **resumable** (generators pause at action calls, per-tick step budget), friendly errors (de/en) with did-you-mean, pre-battle checker, CPython golden tests (200 snippets) | `py/` (`lexer`, `parser`, `interp`, `builtins`, `values`, `check`, `errors`), `friendly.ts`, `messages-errors.ts` |
 | Parts as host objects: wheels, spider legs, **treads** (+3 armor, 2-tick turns, `push()`), blaster (+ burst Mk II), cannon (power 1-2, recharge power + 1), eyes (+ wide-angle, shield scanner), hammer, shield, GPS, **armor plates** (free like all gear), `clock`; "not equipped" messages; uncharged actions lose the tick | `parts.ts`, `build.ts` |
 | Battle runner recording frames (positions, events, script line, sensor reads, print() bubbles) | `battle.ts` |
@@ -20,7 +20,7 @@ of scope; `try / except` stays outside the subset (friendly "not available" mess
 | Canvas replay viewer: scrub/step/play, code line highlight, sensors, text log of every tick | `replay.ts`, `views/robot.ts` |
 | **Line-by-line fights**: the interpreter emits a deterministic **trace** (`py/trace.ts`: line, call with args/result, set, branch/loop pass, enter/leave) that `runBattle({trace: true})` stores per tick in `Frame.trace` (`Frame.after` = lines after the winning action; capped at `TRACE_CAP`, off for fast checks). `stepper.ts` cuts frames into *beats* (one per executed line, one `resolve` per tick) and computes variables, call stack and per-line hints at any beat; `narration.ts` words them. The viewer (`views/robot-viewer.ts`): highlighted line with inline hints (`distance() → 3`, ✓ wahr, `x = 3`), call pills and move ghost on the arena, variable strip, call stack, "what happens now", sensors/print, play/pause, one step (line or round), restart, to the end, speed button (default 800 ms per step, `SPEED_MS`), "Tick N" + "Zeile L · Schritt n von m". Plays at once when the fight starts; the listing replaces the editor in the same box, the arena sits under the task sentence | `py/trace.ts`, `stepper.ts`, `narration.ts`, `views/robot-viewer.ts`, `replay.ts` |
 | **One fight per challenge** (rb21): every challenge is exactly one fight on one map; there is no fight list, no `Kampf k von n`, no earlier-enemy re-test. The level pills of the game bar are the only list | `fight.ts` (`fightEnemy`, `layoutOf`), `views/robot.ts` (`playFight`) |
-| **44 challenges** in one linear chain, no side branches: Chapter 0 (7), 1 (7), 2 (5), Practice Field I (5), Chapter 3 (5), Chapter 4 (7), Exams (7 + boss Final Exam); one map each (`map`). See *rb23: one script, one chain* | `content/chapter0.ts` ... `chapter4.ts`, `proving1.ts`, `proving2.ts`, test `chain.test.ts` |
+| **Challenges** in one linear chain, no side branches: Chapter 0 (5), 1 (6), 2 (4), 3 (5), 4 (5) (rb30; the review chapters are gone, see rb26); one map each (`map`; `far-dummy` and `sign-dummy` are played from three starts, see rb31). See *rb23: one script, one chain* | `content/chapter0.ts` ... `chapter4.ts`, `proving1.ts`, `proving2.ts`, test `chain.test.ts` |
 | Build/code/battle/improve loop; "never a blank file" persistence; stars; script history with restore; points/XP via the existing points system (`game: 'robot'`); **Basics Certificate** banner after the Final Exam | `game.ts`, `fight.ts` |
 | **No other kinds of task** (rb23): there are no bug hunts (Glitch), special rules (Constraint) or side missions (`side`). Every task is a fight against an enemy on the normal battle screen; rules inside a fight stay as `needs` | `content/*.ts` |
 | Tests: 500+ robot unit tests (incl. `trace.test.ts`, `stepper.test.ts`) (every enemy is won by its solution and not won by the previous solution; chapter-specific rule tests in `chapters.test.ts`), Playwright `e2e/robot-order.spec.ts` (page order, one list, no fight list, bug-hunt text), `e2e/robot.spec.ts` (one-page layout, loop, builder, bug-hunt fight, Chapter 3, Chapter 4 to the certificate, stepping view on phone and desktop, call stack) | |
@@ -164,7 +164,7 @@ An enemy is a plain object (`content/types.ts` → `EnemyData`) appended to `ENE
 ```ts
 {
   id: 'peekaboo', title: T('Guck-guck', 'Peekaboo'), catchLine: T('…', '…'), // catchLine = the task card
-  enemies: [{ hp: 2, armor: 0, face: 'W', gear: ['blaster','eyes'], script: 'fire()', regen: { every: 2, amount: 1 } }],   // 'D' = enemies[0], '1'-'9' = n-th
+  enemies: [{ hp: 2, armor: 0, face: 'W', gear: ['blaster','eyes'], script: 'fire()' }],   // 'D' = enemies[0], '1'-'9' = n-th
   map: mk(8, 8, ['^', 3, 7], ['D', 3, 4]),            // the ASCII map (. # ~ rubble o pit, ^ > v < player, D/1-9 enemies)
   maxTicks: 30,                                       // optional, loses at this tick
   needs: { maxLines: 6,
@@ -193,7 +193,7 @@ They are tools, not answers: they list commands and Python shapes, never what a 
 - **Line numbers** (`robot-code-lines`), scrolled with the text; no wrapping.
 - **Suggestion strip** (`robot-code-strip`, chips `strip-chip`): a single 44 px row directly under the text, horizontally
   scrollable, never wraps, never grows. While a word is typed (or after `part.`) it shows the completions (`completionAt`; `data-mode="complete"`);
-  otherwise the most useful next templates for the gear (`nextSnippets`: moving, weapon, eyes, if/while/for/else, `data-mode="next"`).
+  otherwise the most useful next templates for the gear (`nextSnippets`: weapon first (`fire()` is visible without scrolling on a phone), then moving, eyes, if/while/for/else, `data-mode="next"`).
   No floating popup; focusing opens only the keyboard and the strip. Tap inserts (pointerdown keeps the focus). Keys: **Tab / Enter**
   accept the active chip, **ArrowUp/Down** move through the chips, **Esc** clears the completions, **Ctrl+Space** asks for all;
   without completions Tab indents.
@@ -280,6 +280,23 @@ Runde zurück", "Von vorn" at the start and "Zum Ende" / forward at the end did 
    add golden snippets to `py/golden-snippets.ts` and run `npm run golden -w web` for every new Python feature. Rules that are
    the point of a catch deserve an explicit case in `chapters.test.ts` (see Bubble: blind shooting; Gatekeeper: waiting).
 
+## rb27: the first minute (opening)
+
+Played as a new player before this pass: the game opened on a list of chapters; First Contact was finished code and one button (no own
+move, a silent dummy, 3 seconds); a script that ended without winning idled to "Runde 200 von 200 · Zeit abgelaufen"; dummies never fought
+back, so order and wasted lines cost nothing and every fight gave ★★★ (and `☆` looked like `★` in the UI font).
+
+* **A new player lands in the first fight** (no solved task, no run yet; `robotScreen` calls `showStep`); the back arrow leads to the chapters.
+* **The first three challenges are dummies without code** (rb28; an earlier version of this pass had charging turrets there, removed).
+* **The starter script is `forward()`**: First Contact asks the player to add `fire()` (their first own line).
+* **From the Side**: appending `turn_right()` + `fire()` to the old script wins, but the leftover `fire()` hits nothing: ★★☆ with the line
+  "4 Zeilen: es geht mit 3. Welche Zeile tut nichts?"; the clean solution drops that line (`forward() turn_right() fire()`, par 3).
+* **A fight is cut when the player's code ran out** (`BattleInput.endWhenIdle`, set by `fightEnemy`): `ENDED_GRACE` (3) rounds after the first idle
+  round a lost fight ends with reason `ended` ("Dein Code ist zu Ende, aber der Gegner steht noch."); raw `runBattle` calls (tests) still play to the end.
+* **Feedback**: missed stars are dimmed (`.rb-star-off`) and each missed star gets one line (`robot.stars.missLines|missDamage`, list `robot-missed`)
+  instead of the generic star rule; a hit on the player is narrated (`narr.hurt`) and its damage number is drawn big beside the robot.
+* Tests: `opening.test.ts`, `game.test.ts`, `narration.test.ts`; e2e `robot.spec.ts` (fresh start lands in the fight).
+
 ## rb22: no filler text
 
 * **Fight narration** is ONE short line under the controls (keys `narr.*`, `narration.ts` `describeAction`, unit-tested in
@@ -299,7 +316,7 @@ Runde zurück", "Von vorn" at the start and "Zum Ende" / forward at the end did 
 
 The player has **one script** (`RobotProgress.script`, saved on every edit). Nothing but the player's own editing changes it: opening a challenge, the
 pills, `Weiter`, a fight (win or loss), a reload and the map never rewrite it. There is no starter per challenge, no `solution` preload, no bug that is put
-into it. (A blank script becomes `STARTER_SCRIPT` = the First Contact solution, only because a blank file is never handed out; `restore()` is the player's own action.)
+into it. (A blank script becomes `STARTER_SCRIPT` = `forward()`, the First Contact script without its shot, only because a blank file is never handed out; `restore()` is the player's own action.)
 Training fights read the script and never write it. e2e `the script is ONE script ...` (robot.spec.ts) and `game.test.ts` pin this down.
 
 **Removed**: all 15 `side: true` battles (Backstep Dummy, Square Patrol, Spiral Hallway, Staircase, Growing Shots, Wall or Not, Rhythm Dummy, Order Matters,
@@ -328,7 +345,7 @@ Runner / Hide & Seek / Sentry / Patroller (walls turn the open hall into a corri
 Twin Armor and Obstacle Course as they were (they moved dummies). Gear is still optional: every solution wins with the default build (`gear.test.ts`, which also runs them with the
 medium chassis and each other part). Ids that changed meaning keep their name where the position in the chain is the same (`move-and-turn` is now the second dummy).
 
-**Balance (rb24):** weapon, chassis and enemy numbers and the rules behind them are in `docs/robot-balance.md`; `balance.test.ts` fails when ranged out-damages melee, a part dominates another, a fight leaves the round window or enemy HP jumps. Cannon: power 1-2, recharge power + 1; medium chassis: 10 HP, turns slowly; Chapter 2 dummies 3 HP (loops of 3), big dummy 6; shield dummy 2, sniper 4, regenerator 4.
+**Balance (rb24):** weapon, chassis and enemy numbers and the rules behind them are in `docs/robot-balance.md`; `balance.test.ts` fails when ranged out-damages melee, a part dominates another, a fight leaves the round window or enemy HP jumps. Cannon: power 1-2, recharge power + 1; medium chassis: 10 HP, turns slowly; Chapter 2 dummies 3 HP (loops of 3), big dummy 6; shield dummy 2, sniper 4, armored 3 (+ plates; was the regenerator 4).
 
 ## rb25: moving targets
 
@@ -336,8 +353,8 @@ More enemies is not a new idea, so the chain got mechanics where the script has 
 
 **Engine** (`engine.ts`, tick-based, deterministic, no RNG; `EnemyDef` fields in `layout.ts`):
 
-* `patrol: { dir, steps, every? }` - the enemy walks `steps` tiles in `dir`, turns around, walks back, and so on (one step every `every` rounds, default 1). It turns around at once in front of a wall or a robot. The step happens **after the attacks of the round**, so what a sensor saw at the start of a round (`see()`, `distance()`) is exactly where a shot of that round lands: a script that looks and then fires never misses. A dead patroller stands still.
-* `shieldCycle: { up, down }` - a shield that is down for `down` rounds, then up for `up` rounds, forever, with a rhythm of its own (independent of the patrol; choose periods that are not multiples of each other, or the two stay in step and the window never opens). While up it blocks every shot and is **not used up** (the part shield is). It shows in the arena as the normal shield bubble (`Frame.robots[].shieldUp`) and the script reads it with `enemy_shielded()` (already there since Chapter 3).
+* (rb28: replaced) `patrol` is gone; a walker is an enemy `script` like `while True: forward() turn_right() turn_right()`. Its step comes **before** the attacks of the round, like the player's, so a script that looks and then fires misses in the round the walker drives off; walkers that are to be hit stand still for a few rounds (turns, `wait()`).
+* (until rb29) `shieldCycle: { up, down }` - a shield that is down for `down` rounds, then up for `up` rounds, forever, with a rhythm of its own (independent of the patrol; choose periods that are not multiples of each other, or the two stay in step and the window never opens). While up it blocks every shot and is **not used up** (the part shield is). It shows in the arena as the normal shield bubble (`Frame.robots[].shieldUp`) and the script reads it with `enemy_shielded()` (already there since Chapter 3).
 * `needs.noMiss` (`fight.ts`, verdict `robot.outcome.miss`) - every shot of the player must hit; a shot into the air or into a raised shield is a miss. This is what makes "stand still and shoot" and fixed counts lose: the blaster has no recharge, so without the rule spamming `fire()` would win by luck.
 
 **Challenges** (end of Chapter 4, the hall of Break Out plus one more thing each; `content/chapter4.ts`):
@@ -345,19 +362,19 @@ More enemies is not a new idea, so the chain got mechanics where the script has 
 | Id | New thing | Enemy | Script |
 | --- | --- | --- | --- |
 | `patroller` | walks down column 6 between rows 9 and 11 and back (4 rounds) | 2 HP | face east, `while shots < 2:` fire when `see() == "enemy"`, else `wait()` |
-| `flicker` | the same walker, shield down 2 / up 1 (3 rounds, not 4) | 2 HP | `if not enemy_shielded():` around the shot, else `wait()` |
+| `flicker` | the same walker with the player's shield, raised twice per stop (rb29, see Enemy code) | 2 HP | `if not enemy_shielded():` around the shot, else `wait()` |
 
-The loop needs an `else: wait()`: a pass without an action is the "loop that never acts" error. An exactly tuned run of `fire()`/`wait()` can still win by luck of the phase (the game is deterministic); `moving-targets.test.ts` shows that one round more or less before it makes it miss. Tests: engine tests for the patrol path / `every` / blocked / dead / determinism and the shield cycle (rhythm, blocking, not used up, independent of the patrol) in `engine.test.ts`, the two challenges (path, shield visible in frames, sensor values, naive scripts fail, `noMiss`) in `moving-targets.test.ts`, chain and "previous solution loses" in `chain.test.ts` / `enemies.test.ts`.
+The loop needs an `else: wait()`: a pass without an action is the "loop that never acts" error. An exactly tuned run of `fire()`/`wait()` can still win by luck of the phase (the game is deterministic); `moving-targets.test.ts` shows that one round more or less before it makes it miss. Tests: engine tests for the patrol path / `every` / blocked / dead / determinism in `engine.test.ts` (the shield cycle tests went with the cycle in rb29), the two challenges (path, shield visible in frames, sensor values, naive scripts fail, `noMiss`) in `moving-targets.test.ts`, chain and "previous solution loses" in `chain.test.ts` / `enemies.test.ts`.
 
-**Hit points** (balance): Chapter 0 dummies are 2 / 1 / 3 / 1 / 2 (first lesson 1, second 2), Chapter 1 2 / 2+1 / 2+1+3, Chapter 4 1 / 4 (regenerator) / 3 / 2 (patroller); Chapter 2 stays at 3 (the loops are `range(3)`) and Chapter 3 at 1 / 2 / 4. `balance.test.ts` checks that the last challenge of Chapters 0, 1, 3, 4 has at most half of its enemies at exactly 2 HP and that every moving or shielded enemy has 2 HP.
+**Hit points** (balance): Chapter 0 dummies are 2 / 1 / 3 / 1 / 2 (first lesson 1, second 2), Chapter 1 2 / 2+2 / 2+2+3 (rb31: the runner is a moving robot, 2 HP), Chapter 4 1 / 3 + plates (armored) / 3 / 2 (patroller); Chapter 2 stays at 3 (the loops are `range(3)`) and Chapter 3 at 1 / 2 / 4. `balance.test.ts` checks that the last challenge of Chapters 0, 1, 3, 4 has at most half of its enemies at exactly 2 HP and that every moving or shielded enemy has 2 HP.
 
 Not built (ideas, same pattern): a gate that opens on a rhythm (needs a tile state in the frames and the canvas), an enemy that retreats when approached or turns to face you.
 
 ## rb26: few enemies, real situations, no padding
 
 * **At most 3 enemies per challenge**, never "the last one plus one more dummy": a challenge that adds an enemy must also add a construct, a wall or an enemy behaviour (`chain.test.ts`). The chain may swap an enemy for another (`patroller`, `sniper`).
-* **Mechanics early:** the wall in Chapter 0 (`tough-walker`: shots bounce, drive around), the patrol in Chapter 2 (`patrol-dummy`), a periodic shield in Chapter 3 (`bubble`, up 2 / down 1) and a shooting enemy (`sniper`), patrol + shield together in Chapter 4 (`flicker`).
-* **No required output, and no speech function (rb27):** the old speech/log function is removed completely (engine, host API, help, editor suggestions, the matching `needs` flags, the narration key prefix is now `narr.*`). Old saved scripts that call it fail with the ordinary unknown-name error (tested in `battle.test.ts`). `print()` still works and shows a bubble. Chapter 1 has three challenges without output (`two-steps`: `forward(2)`; `far-dummy`: `d = distance()`, `forward(d - 1)`; `sign-dummy`: turn and measure again). The Chapter 4 countdown and the Chapter 1 counter are removed; `break-out` became the wait loop of `patroller`.
+* **Mechanics early:** the wall in Chapter 0 (`tough-walker`: shots bounce, drive around), the patrol in Chapter 2 (`patrol-dummy`), a shield in Chapter 3 (`bubble`, raised every other round in its code) and a shooting enemy (`sniper`), patrol + shield together in Chapter 4 (`flicker`).
+* **No required output, and no speech function (rb27):** the old speech/log function is removed completely (engine, host API, help, editor suggestions, the matching `needs` flags, the narration key prefix is now `narr.*`). Old saved scripts that call it fail with the ordinary unknown-name error (tested in `battle.test.ts`). `print()` still works and shows a bubble. Chapter 1 has three challenges without output (`two-steps`: `forward(2)`; `far-dummy` and `sign-dummy`: `d = distance()`, see *rb31*). The Chapter 4 countdown and the Chapter 1 counter are removed; `break-out` became the wait loop of `patroller`.
 * **Review chapters removed** (Practice Field I, Exams, `final-exam`, the certificate): 13 challenges with 2 scripts. Old saves keep working (unknown ids are dropped). The Training Grounds were removed later.
 * **HP bar:** the arena draws one segment per hit point (`art/arena.ts`, `hpSegments`), so a 1 HP and a 3 HP enemy look different (unit test in `art/arena.test.ts`, e2e in `robot-fight.spec.ts`).
 
@@ -365,29 +382,90 @@ Not built (ideas, same pattern): a gate that opens on a rhythm (needs a tile sta
 
 The Training Grounds (random and daily fights, `training.ts`, the map button, the stats in the save) are gone. Old saves keep working: the `training` field is ignored.
 
-## The ring challenges (start of Chapter 1)
+## The duels (start of Chapter 1, rb30)
 
-Chapter 1 now starts with four challenges in a 9x9 arena (robot in the middle at (4, 4), a dummy walking a big square of side 6 around it); then the three number challenges (`two-steps`, `far-dummy`, `sign-dummy`) follow, with `fresh: true` on `two-steps` (the script chain restarts there; `chain.test.ts` skips pairs whose second challenge is `fresh`).
+Played before this pass (save with Chapter 0 solved, phone 360x740): task 6 (`roamer`) was a counting puzzle whose 13-line enemy code
+showed only 5 lines in the phone box (its stop-aim-fire part was below the fold) and was not needed to win; task 7 (`ring-search`) asked
+for `if`, `see()`, `==` and a loop at once (none taught; Chapter 2 teaches `for`, Chapter 3 `if`); task 8 (`ring-shooter`) was already won
+by the task 7 script; task 9 (`four-spots`) was won with ★★★ by the task 8 script (no new decision); and the loop script even won
+`two-steps`, the first number task. **Removed:** `ring-search`, `ring-shooter`, `four-spots` (old saves drop the ids). The `variants`
+field (several starts of one fight) stays in the engine; since rb31 `far-dummy` and `sign-dummy` use it.
 
-| Challenge | Enemy | Idea |
-|---|---|---|
-| `roamer` | walks the ring from a corner, 1 HP, shoots rarely (cooldown 8) | wait until it is in front, then `fire()` |
-| `ring-search` | starts at one of four places on the ring (`variants`), 1 HP, cooldown 8 | `see()` and `if`: turn, look, fire |
-| `ring-shooter` | same, 2 HP, cooldown 3 (shoots more); the hint explains `else` | stay while you see it |
-| `four-spots` | stands still at one of four places around the robot, 2 HP | turn and find it |
+Chapter 1 now opens with three duels in a 9x9 arena (robot at (4, 4) looking north). Every enemy shoots back, its code is at most 6 lines
+and reading it tells the player *when* and *where* it fires. Then the number challenges follow as before (`two-steps` is `fresh`).
 
-Engine and data (all tested in `engine.test.ts` and `chapters.test.ts`):
+| Challenge | Enemy (code) | Rule | What the player decides |
+|---|---|---|---|
+| `roamer` "Schnell ziehen" / Quick Draw | 1 HP, from (1, 1): 3× `forward()`, `turn_right()`, `while True: fire()` | `noMiss` | fire in round 3 or 4 (`wait()` ×2-3); earlier misses, later it fires first (a hit, ★★); the Chapter 0 script drives into its line and is destroyed |
+| `dodge` "Aus der Schusslinie" / Out of the Line | 3 HP guard at (4, 1), wall at (3, 1): `wait()` `wait()` `while True: fire()` | `maxDamage: 0` | a shoot-out costs a hit; leave its line (the step comes before its first shot), go up column 5, fire from the side (`fresh`: new idea) |
+| `turner` "Dreher" / Turner | the same guard plus `turn_right()` in its loop: fires S in round 3, W 5, N 7, E 9, S 11 ... | `maxDamage: 0` | the old way is hit by the shot to the east in round 9: wait below its row (4× `wait()`), or step out and back into its line while it looks away (9 lines) |
 
-* **Patrols turn to face the way they walk**, so a wheeled enemy no longer slides sideways. `patrol.circle` walks a square (right turn after `steps` tiles), `patrol.start` is how far into the first leg it begins.
-* **`aim: { every }`**: an enemy shoots at the player when they are in line (same row or column, nothing between), turning to face it and standing still for that round, then waits `every` rounds. It only ever hits from the middle of a side of the ring.
-* **`variants`** on a challenge: more starts of the same fight (another map and enemy definitions). The fight counts as won only if it is won from every start, so the script has to work for all of them; the report shows the first lost start, else the last.
+* `maxDamage: 0` has its own verdict (`robot.outcome.hit`); the `noMiss` verdict no longer starts with "Gewonnen, aber".
+* Timed scripts count rounds: with the slow-turning medium chassis `turner` needs 2 waits instead of 4 (`gear.test.ts` / `balance.test.ts`
+  use `timedFor`); the guard waits two rounds so that `dodge` works with every build.
+* Tests: `chapters.test.ts` (*Chapter 1: the duels*), e2e `the duels after Chapter 0` (`robot-fight.spec.ts`).
 
-## Enemy code
+## rb31: distance() pays off (several starts)
 
-Every enemy is a robot with a Python script, run by the same interpreter as the player's, one action per round (`web/src/robot/enemy-script.ts`).
-Challenge files describe a walker or shooter in a few words (`patrol`, `aim`); `enemyScript()` turns them into the script that really runs
-(a dummy runs `while True: wait()`; an explicit `script` is used as it is). Besides the player's functions an enemy can call
-`walk("east")` (one step, taken after the round's attacks), `player_in_line()` and `shoot_player()`. The world has no patrol or aim logic of its own.
+Played before this pass (phone 360x740, save up to `two-steps`): in `far-dummy` the hard-coded `forward(4)` won with ★★★ like
+`forward(d - 1)`, and so did firing without driving at all (the far dummy was in blaster range, 5); in `sign-dummy` the hard-coded
+`forward(4)` ... `forward(3)` script won ★★★ with *fewer* lines than the `distance()` solution, and its second `forward(d - 1)` was
+not needed either (the right dummy was in range). Nothing in the fight ever changed, so a counted number was always as good as a measured one.
+
+**Mechanic change: several starts.** A challenge with `variants` is one fight played from several starts (same script, same enemies,
+the enemies placed anew). `fightEnemy` returns every start (`starts`) and the deciding one (`shown`: the first lost, else the last);
+the star damage is the worst of the played starts. On the task page a pill row **Start 1 2 3** sits under the task line: before the
+fight a tap shows that start on the arena (and Gegner-Code uses it); the fight plays the starts one after the other (1 s between) up to the
+first lost one, marks each ✓ / ✗ and outlines the one on the arena; skipping jumps to the deciding start; after the verdict a played start
+can be watched again. The verdict names the start (`Start 2 von 3: ...` / `Alle 3 Starts geschafft.`), and a loss after a won start adds
+"Davor hat es gepasst. Hier stehen die Gegner anders: eine feste Zahl passt nur zu einem Start." (`robot.starts.*`). Only Chapter 1 uses it.
+
+**Runaway** (`far-dummy`, was "Fernattrappe"): behind the near dummy stands a robot (2 HP, looking away) whose row differs per start
+(rows 3, 2, 4). Its code: `wait()` ×3, `turn_right()`, `forward()` ×2: it turns in the round the near dummy falls and drives off to the
+right, out of the robot's column. So the row is known only by measuring right then (`d = distance()`), and `d` still holds it after the
+runner has gone: `forward(d)`, `turn_right()`, `fire()` ×2. `noMiss` makes blind shots at every row lose. **Far Right** (`sign-dummy`):
+a 3 HP dummy on the right of row 7 (where the near dummy fell); the same `d` brings the robot back (`turn_right()`, `forward(d)`,
+`turn_left()`, `fire()` ×3). A fixed number wins exactly one start (`chapters.test.ts`, *Chapter 1: distance() pays off*; e2e in
+`robot-fight.spec.ts`). Known loophole: on the way back, `forward(9)` to the bottom edge plus `backward(2)` also works, but costs a line (★★).
+
+## Enemy code (rb28: enemies are robots like the player)
+
+Every enemy is a robot like the player's (`web/src/robot/enemy-script.ts`):
+
+* **Same parts, same functions.** `enemyBuild()` gives it the player's start robot (light chassis, wheels, blaster, eyes; more gear = medium
+  chassis). Its script gets exactly the functions those parts give the player. There are no enemy-only functions any more (`walk()`,
+  `player_in_line()`, `shoot_player()` and the `stride` intent that took a step after the round's attacks are gone), and no `patrol` / `aim`
+  shorthand: a challenge writes the enemy's `script` itself. A blaster enemy hits only what is straight ahead, like the player's.
+* **Code does not repeat on its own.** An enemy's script runs once from top to bottom; one that keeps acting says `while True:`.
+* **No code = a dummy.** An enemy without `script` has no brain, stands still, and the **Gegner-Code** button is not shown when no enemy of the
+  challenge (or of its starts) has code (`views/robot.ts`, `enemyHasCode`).
+* **Readable.** An enemy's script uses only what the player has written in a solution by that challenge. Exceptions (rb29): `while True:`,
+  `turn_left()` (obvious next to `turn_right()`) and `shield.activate()` (Bubble and Flicker: shield use is new to the player there, the
+  task text names the shield). Tested in `enemy-script.test.ts`. On a mirrored map `turn_/see_left` and `_right` swap.
+* **No enemy-only properties (rb29).** `regen` and `shieldCycle` are gone from engine, layout and content. A shield enemy carries the
+  player's shield part (`gear: ['blaster', 'shield']`, light chassis) and raises it in its script with the part's real 2-round recharge;
+  an enemy whose `gear` has `plates` gets armor plates like the player (`layout.ts`). The Regenerator became **Armored** (`armored`):
+  a 3 HP dummy with plates (the first 5 hits only dent them, 8 shots in all), so `while alive(): fire()` still beats counting.
+
+| Challenge | Enemy code |
+|---|---|
+| `first-contact`, `side-dummy`, `move-and-turn` | none (dummies) |
+| `circle-dummy` (first enemy with code) | `while True:` `forward()` `turn_right()` |
+| `tough-walker` | `while True:` `forward()` `turn_right()` `turn_right()` |
+| `roamer` | 3× `forward()`, `turn_right()`, `while True:` `fire()` (rb30: was a 13-line quarter of the ring) |
+| `dodge` | `wait()` `wait()` `while True:` `fire()` |
+| `turner` | the same with `turn_right()` after the shot |
+| `far-dummy`, `sign-dummy` (runner) | `wait()` `wait()` `wait()` `turn_right()` `forward()` `forward()` (rb31; runs once, then stands) |
+| `patrol-dummy` .. `dummy-army` | `while True:` `forward()` `turn_right()` `turn_right()` (rows 4-5) |
+| `bubble`, `sniper` (shield robot) | `while True:` `shield.activate()` `wait()` (shield up every other round) |
+| `sniper` | `while True:` `fire()` |
+| `patroller` | `while True:` `forward()` `turn_right()` `turn_right()` `wait()` (rows 10-11, stands 3 rounds in the robot's row) |
+| `flicker` | `while True:` `forward()` `shield.activate()` `turn_right()` `turn_right()` `shield.activate()` `wait()` `wait()` (stands 7 rounds, shield up in the 2nd and 5th) |
+| `armored` .. `flicker` (plated robot) | none (dummy with `gear: ['blaster', 'plates']`) |
+
+**Feel changes**: a walker now moves *before* the round's shots (like the player), so a shot in the round it drives off misses; walkers that must
+be hit pause (turning takes a round, `wait()`). (The rb29 ring enemies are replaced by the rb30 duels, see above.) The flicker stands 7
+rounds instead of 3 (its fight is a few rounds longer, 23); in `patroller` two blind shots timed to the round can win. Turning enemies take a round per turn, so circles and patrols are slower (circle 8 rounds instead of 4).
 
 On the task page the **Gegner-Code** button swaps the listing (and the line-by-line steps) from the player's code to one enemy's code, enemy by enemy,
-and back. The enemy shown is outlined in the arena. Before the first fight a fight with the current script is made only for looking; nothing counts.
+and back. The enemy shown is outlined in the arena, and its calls and move ghost are drawn over it (`DrawExtras.watched`; before rb28 they always sat over the player). Before the first fight a fight with the current script is made only for looking; nothing counts.

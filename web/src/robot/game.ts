@@ -13,8 +13,8 @@ import type { EnemyData } from './content/types.ts';
 import { fightEnemy, type EnemyReport } from './fight.ts';
 import type { RbError } from './py/errors.ts';
 
-/** The code every new robot starts with: the finished First Contact solution, "just press Run". */
-export const STARTER_SCRIPT = 'forward()\nfire()';
+/** The script a new player finds: one command; the first challenge asks for the shot. */
+export const STARTER_SCRIPT = 'forward()';
 export const MAX_HISTORY = 30;
 
 /** One challenge: an enemy on one map. The player's script is not part of it: it is one script for the whole game. */

@@ -46,28 +46,84 @@ describe('Chapter 3', () => {
   });
 });
 
-describe('Chapter 1: the ring', () => {
-  it('Roamer: the dummy walks past the robot; waiting three rounds and then firing wins, one round too early or too late does not', () => {
-    expect(run('roamer', 'wait()\nwait()\nwait()\nfire()').won).toBe(true);
-    expect(run('roamer', 'wait()\nwait()\nfire()').won).toBe(false);
+describe('Chapter 1: the duels', () => {
+  const R = 'turn_right()\nforward()\nturn_left()\nforward()\nforward()\nforward()\nturn_left()\nfire()\nfire()\nfire()';
+  it('Quick Draw: fire in round 3 or 4 wins clean; a round later it fires first; firing early misses', () => {
+    expect(run('roamer', 'wait()\nwait()\nfire()').won).toBe(true);
+    expect(run('roamer', 'wait()\nwait()\nwait()\nfire()').damage).toBe(0);
+    const late = run('roamer', 'wait()\nwait()\nwait()\nwait()\nfire()');
+    expect([late.won, late.damage]).toEqual([true, 1]);
+    expect(run('roamer', 'fire()\nfire()\nfire()\nfire()').fight.unmet).toBe('miss');
   });
-  it('Circle Search: it starts at another place on the circle; timing alone is not enough, looking is', () => {
-    expect(run('ring-search', 'wait()\nwait()\nwait()\nfire()').won).toBe(false);
-    expect(run('ring-search', enemy('ring-search').solution).won).toBe(true);
+  it('Quick Draw: the last script of Chapter 0 loses (it drives into the line of fire)', () => {
+    expect(run('roamer', enemy('tough-walker').solution).won).toBe(false);
   });
-  it('Circle Search: a fight is won only if it is won from every start (a script that finds just one of the four does not win)', () => {
-    const turnsOnce = 'for i in range(40):\n    if see() == "enemy":\n        fire()';
-    expect(run('ring-search', turnsOnce).won).toBe(false);
+  it('Out of the Line: a shoot-out from the start costs a hit and loses; the wall closes the left side', () => {
+    expect(run('dodge', 'fire()\nfire()\nfire()').fight.unmet).toBe('damage');
+    expect(run('dodge', R).won).toBe(true);
+    const left = R.replace(/turn_right/g, 'x').replace(/turn_left/g, 'turn_right').replace(/x/g, 'turn_left');
+    expect(run('dodge', left).won).toBe(false);
   });
-  it('Four Spots: staying put loses, turning and looking wins from all four places', () => {
-    expect(run('four-spots', 'fire()\nfire()').won).toBe(false);
-    expect(run('four-spots', enemy('four-spots').solution).won).toBe(true);
+  it('Turner: the old way runs into its shot to the east; waiting below its row, or stepping out and back into its line, wins', () => {
+    expect(run('turner', R).fight.unmet).toBe('damage');
+    expect(run('turner', enemy('turner').solution).won).toBe(true);
+    expect(run('turner', 'turn_right()\nforward()\nturn_right()\nturn_right()\nforward()\nturn_right()\nfire()\nfire()\nfire()').won).toBe(true);
+    expect(run('turner', 'fire()\nfire()\nfire()').won).toBe(false);
+  });
+});
+
+describe('Chapter 1: distance() pays off (several starts)', () => {
+  const runner = (id: string) => enemy(id).enemies.find((d) => d.script !== undefined)!;
+  /** Where each start puts the runner (its row): the fight is the same, only that number changes. */
+  const rows = (id: string) => [enemy(id).map, ...(enemy(id).variants ?? []).map((v) => v.map)].map((m) => m.findIndex((r) => r.includes('2')));
+  it('Runaway and Far Right are fought from three starts, the runner in a different row in each', () => {
+    for (const id of ['far-dummy', 'sign-dummy']) {
+      expect(new Set(rows(id)).size, id).toBe(3);
+      expect(run(id, enemy(id).solution).starts.map((r) => r.won), id).toEqual([true, true, true]);
+    }
+  });
+  it('the runner is a robot like the player: it waits, turns and drives off, out of the robot\'s column', () => {
+    expect(runner('far-dummy').script).toBe('wait()\nwait()\nwait()\nturn_right()\nforward()\nforward()');
+  });
+  it('Runaway: a hard-coded distance wins one start and loses the others; distance() wins all three', () => {
+    const solution = enemy('far-dummy').solution;
+    expect(solution).toContain('d = distance()');
+    for (const n of [3, 4, 5]) {
+      const fixed = solution.replace('d = distance()\n', '').replace('forward(d)', `forward(${n})`);
+      const r = run('far-dummy', fixed);
+      expect(r.won, `forward(${n})`).toBe(false);
+      expect(r.starts.filter((s) => s.won).length, `forward(${n})`).toBe(1);
+    }
+    expect(run('far-dummy', solution).won).toBe(true);
+  });
+  it('Runaway: without driving there is nothing to hit (the runner leaves the line), and blind shots break "every shot must hit"', () => {
+    expect(run('far-dummy', 'forward(2)\nfire()\nfire()\nfire()\nfire()').won).toBe(false);
+    expect(run('far-dummy', 'forward(2)\nfire()\nfire()\nforward(9)\nturn_right()\nfire()\nfire()').won).toBe(false);
+  });
+  it('Runaway: measured too late, the runner has gone; measured too early, the near dummy is in the way', () => {
+    const solution = enemy('far-dummy').solution;
+    expect(run('far-dummy', solution.replace('d = distance()\n', '').replace('forward(2)', 'forward(2)\nd = distance()')).won).toBe(false);
+    expect(run('far-dummy', solution.replace('d = distance()', 'wait()\nd = distance()')).won).toBe(false);
+  });
+  it('Far Right: the same d brings the robot back; a fixed number for the way back loses two starts', () => {
+    const solution = enemy('sign-dummy').solution;
+    expect(solution.match(/forward\(d\)/g)).toHaveLength(2);
+    const fixed = solution.replace(/forward\(d\)(?![\s\S]*forward\(d\))/, 'forward(4)');
+    const r = run('sign-dummy', fixed);
+    expect(r.won).toBe(false);
+    expect(r.starts.filter((s) => s.won).length).toBe(1);
+    expect(run('sign-dummy', solution).won).toBe(true);
+  });
+  it('the deciding start is the first one lost: its fight, its number', () => {
+    const r = run('far-dummy', enemy('far-dummy').solution.replace('d = distance()\n', '').replace('forward(d)', 'forward(4)'));
+    expect(r.shown).toBe(1);
+    expect(r.fight).toBe(r.starts[1]);
   });
 });
 
 describe('Chapter 4', () => {
-  it('Regenerator: the old script stops after one shot and loses', () => {
-    expect(run('regenerator', enemy('far-far-dummy').solution).won).toBe(false);
+  it('Armored: the old script stops after one shot and loses', () => {
+    expect(run('armored', enemy('far-far-dummy').solution).won).toBe(false);
   });
   it('Patrol: no shot may miss', () => {
     expect(run('patroller', enemy('side-guard').solution).won).toBe(false);

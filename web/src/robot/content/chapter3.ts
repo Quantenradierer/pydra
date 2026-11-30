@@ -6,8 +6,12 @@ const AHEAD: [string, number, number] = ['D', 4, 3];
 const RIGHT: [string, number, number] = ['2', 7, 6];
 const LEFT: [string, number, number] = ['3', 1, 6];
 
-/** Its shield is up for 2 rounds, then down for 1 (a rhythm of its own: shots at a raised shield are wasted). */
-const SHIELDED = { hp: 2, shieldCycle: { up: 2, down: 1 } };
+/**
+ * It carries the player's shield instead of eyes and raises it every other round (the shield needs 2 rounds to charge): a shot in
+ * the round after `shield.activate()` is blocked and wasted. Shield use is new to the player here, the one exception to
+ * "only what the player has written" besides `while True:` and `turn_left()`.
+ */
+const SHIELDED = { hp: 2, gear: ['blaster', 'shield'], script: 'while True:\n    shield.activate()\n    wait()' };
 /** Shoots every round along its row. */
 const SNIPER = { hp: 2, script: 'while True:\n    fire()' };
 

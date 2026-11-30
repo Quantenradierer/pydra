@@ -196,83 +196,10 @@ describe('buildLayout', () => {
   });
 });
 
-describe('stride: a step that is taken after the attacks of the round (enemy scripts, walk())', () => {
-  const east: Intent = { type: 'stride', dir: 'E' };
-  it('moves one tile and turns to face it (a wheeled robot does not slide sideways)', () => {
-    const w = world(['^....', '.....', 'D....'], {}, 2);
-    w.step(intents({ enemy1: east }));
-    expect(w.robot('enemy1').pos).toEqual({ x: 1, y: 2 });
-    expect(w.robot('enemy1').facing).toBe('E');
-  });
-
-  it('turns but stays put in front of a wall, the edge or a robot (no bump)', () => {
-    const w = world(['^....', '.....', 'D#...'], {}, 2);
-    const ev = w.step(intents({ enemy1: east }));
-    expect(w.robot('enemy1').pos).toEqual({ x: 0, y: 2 });
-    expect(w.robot('enemy1').facing).toBe('E');
-    expect(ev.some((e) => e.type === 'bump')).toBe(false);
-  });
-
-  it('is not taken when the robot is dead', () => {
-    const w = world(['>.D..'], {}, 2);
-    w.robot('enemy1').hp = 0;
-    w.step(intents({ enemy1: east }));
-    expect(w.robot('enemy1').pos).toEqual({ x: 2, y: 0 });
-  });
-
-  it('comes after the attacks of the round: a shot at the tile it stands on hits it', () => {
-    const w = world(['>.D..'], {}, 2);
-    const ev = w.step(intents({ player: { type: 'shoot', damage: 1, range: 5 }, enemy1: east }));
-    expect(ev.some((e) => e.type === 'shot' && e.hit === 'enemy1')).toBe(true);
-    expect(w.robot('enemy1').hp).toBe(1);
-    expect(w.robot('enemy1').pos).toEqual({ x: 3, y: 0 });
-  });
-});
-
-describe('shield cycle: an enemy shield that comes and goes on its own', () => {
-  const cycleWorld = (up: number, down: number) => {
-    const w = world(['>D'], {}, 3);
-    w.robot('enemy1').cycle = { up, down };
-    w.robot('enemy1').shieldUp = false;
-    return w;
-  };
-  const states = (w: World, n: number) => Array.from({ length: n }, () => ((w.step(intents({})), w.robot('enemy1').shieldUp)));
-
-  it('is down for `down` rounds, then up for `up` rounds, and repeats', () => {
-    // state after round t is the state during round t+1
-    expect(states(cycleWorld(3, 2), 10)).toEqual([false, true, true, true, false, false, true, true, true, false]);
-  });
-
-  it('starts as the setup defines (down first)', () => {
-    const m = parseMap(['>D']);
-    const w = new World({ tiles: m.tiles, seed: 1, robots: [{ id: 'player', team: 'player', pos: m.player.pos, facing: 'E', hp: 5 }, { id: 'enemy1', team: 'enemy', pos: m.enemies[0]!.pos, facing: 'W', hp: 2, shieldCycle: { up: 2, down: 3 } }] });
-    expect(w.robot('enemy1').shieldUp).toBe(false);
-  });
-
-  it('blocks every shot while it is up (it is not used up) and takes shots while it is down', () => {
-    const w = cycleWorld(3, 2);
-    const shoot = { player: { type: 'shoot', damage: 1, range: 5 } as Intent };
-    w.step(intents(shoot)); // rounds 1 and 2: down -> hits
-    w.step(intents(shoot));
-    expect(w.robot('enemy1').hp).toBe(1);
-    const blocked: boolean[] = [];
-    for (let i = 0; i < 3; i++) {
-      const ev = w.step(intents(shoot));
-      blocked.push(ev.some((e) => e.type === 'shot' && e.blocked === true));
-      if (i < 2) expect(w.robot('enemy1').shieldUp).toBe(true); // a block does not use it up
-    }
-    expect(blocked).toEqual([true, true, true]);
-    expect(w.robot('enemy1').hp).toBe(1);
-  });
-
-  it('is deterministic and independent of what the enemy does', () => {
-    const run = () => {
-      const w = world(['>D...'], {}, 2);
-      w.robot('enemy1').cycle = { up: 3, down: 2 };
-      return Array.from({ length: 20 }, (_, i) => (w.step(intents({ enemy1: { type: 'stride', dir: i % 8 < 4 ? 'E' : 'W' } })), `${w.robot('enemy1').pos.x}${w.robot('enemy1').shieldUp ? 'S' : '-'}`)).join(' ');
-    };
-    expect(run()).toBe(run());
-    // walking period 8, shield period 5: the pattern only repeats after 40 rounds
-    expect(run().split(' ').slice(0, 8).join()).not.toBe(run().split(' ').slice(8, 16).join());
+describe('enemy parts: an enemy uses the player\'s parts, there are no enemy-only properties', () => {
+  it('an enemy that carries armor plates gets them like the player', () => {
+    const l = buildLayout({ map: ['>D'], enemies: [{ hp: 2, gear: ['blaster', 'plates'] }], seed: 1 }, 8, { canCross: { rubble: false, pit: false } });
+    expect(l.setup.robots[1]).toMatchObject({ id: 'enemy1', plates: true });
+    expect(buildLayout({ map: ['>D'], enemies: [{ hp: 2 }], seed: 1 }, 8, { canCross: { rubble: false, pit: false } }).setup.robots[1]!.plates).toBeUndefined();
   });
 });

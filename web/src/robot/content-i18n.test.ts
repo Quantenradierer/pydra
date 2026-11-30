@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMIES } from './content/index.ts';
 
 /** The same word in both languages (a name, not a missing translation). */
-const NAMES = new Set(['Regenerator', 'Countdown']);
+const NAMES = new Set(['Countdown']);
 
 describe('every task text exists in German and in English', () => {
   it('enemies: title and catch line differ between the languages', () => {

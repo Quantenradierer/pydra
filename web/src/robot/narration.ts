@@ -9,6 +9,15 @@ type T = (key: MessageKey, params?: Params) => string;
  * "Du schießt: Treffer!"), or null when nothing worth mentioning happened. Never coordinates, never generic.
  */
 export function describeAction(prev: Frame | undefined, frame: Frame, t: T): string | null {
+  const own = ownAction(prev, frame, t);
+  // A hit on the player is always told, also in a round where the robot itself did nothing.
+  const hurt = frame.events.reduce((n, e) => n + (e.type === 'damage' && e.robot === 'player' ? e.amount : 0), 0);
+  if (hurt === 0) return own;
+  const ouch = t('narr.hurt', { n: hurt });
+  return own ? `${own} ${ouch}` : ouch;
+}
+
+function ownAction(prev: Frame | undefined, frame: Frame, t: T): string | null {
   for (const e of frame.events) {
     switch (e.type) {
       case 'fizzle':

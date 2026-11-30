@@ -3,16 +3,27 @@ import { chapter, lineCount, mk, T } from './helpers.ts';
 /** The Chapter 4 frame: an open hall 8 wide and 14 tall, the robot at (3, 12) looking north. At most three enemies at a time. */
 const hall = (...items: [string, number, number][]) => mk(8, 14, ['^', 3, 12], ...items);
 const FAR: [string, number, number] = ['D', 3, 5];
-const HEALER: [string, number, number] = ['2', 3, 2];
+const ARMOR: [string, number, number] = ['2', 3, 2];
 const THIRD: [string, number, number] = ['3', 0, 10];
-/** Where the patroller starts: it walks down column 6, rows 9 to 11, and back. */
-const PATROL: [string, number, number] = ['3', 6, 9];
+/** Where the patroller starts: it drives between rows 10 and 11 of column 6 and turns round and waits in the robot's row (10), so it stands there for 3 rounds. */
+const PATROL: [string, number, number] = ['3', 6, 10];
 
-const REGEN = { hp: 4, regen: { every: 2, amount: 1 } };
-/** Walks 2 tiles down column 6 and 2 back (a round trip of 4 rounds). */
-const PATROLLER = { hp: 2, face: 'W' as const, patrol: { dir: 'S' as const, steps: 2 } };
-/** The same walker with a shield of its own: 1 round down, 2 up (a rhythm of 3 rounds, not the 4 of the walk). */
-const FLICKER = { ...PATROLLER, shieldCycle: { up: 2, down: 1 } };
+/**
+ * Armor plates (the player's part): each of the first 5 hits only dents them, so the shots it takes are not its hit points
+ * (3 hit points, 8 shots). A dummy without code; it replaced the Regenerator, which healed by a rule no player robot has.
+ */
+const ARMORED = { hp: 3, gear: ['blaster', 'plates'] };
+/**
+ * One tile, turn round (two right turns), wait; again and again: a round trip of 8 rounds. It moves before the shots of a round
+ * fly, so a shot in the round it drives off misses; the rhythm (8) keeps the flicker shield (3) from lining up the same way twice.
+ */
+const PATROLLER = { hp: 2, face: 'S' as const, script: 'while True:\n    forward()\n    turn_right()\n    turn_right()\n    wait()' };
+/**
+ * The same walker with the player's shield (2 rounds to charge): when it arrives it raises it, turns round, raises it again and
+ * waits. It stands 7 rounds in each row, the shield up in the second and the fifth (each the round after an activation), so a
+ * script that only times its shots does not get through: it has to look with enemy_shielded().
+ */
+const FLICKER = { ...PATROLLER, gear: ['blaster', 'shield'], script: 'while True:\n    forward()\n    shield.activate()\n    turn_right()\n    turn_right()\n    shield.activate()\n    wait()\n    wait()' };
 
 /** Each solution is the one before plus new lines. */
 const S1 = 'while see() != "enemy":\n    forward()\nfire()';
@@ -34,11 +45,11 @@ export const CHAPTER_4 = chapter(4, [
     par: lineCount(S1),
   },
   {
-    id: 'regenerator',
-    title: T('Regenerator', 'Regenerator'),
-    catchLine: T('Dahinter heilt sich ein Gegner alle zwei Runden um 1 Leben.', 'Behind it, an enemy heals 1 HP every two rounds.'),
-    enemies: [{ hp: 1 }, REGEN],
-    map: hall(FAR, HEALER),
+    id: 'armored',
+    title: T('Gepanzert', 'Armored'),
+    catchLine: T('Der hintere trägt Panzerplatten. Zähl nicht, schieß, solange du lebst.', 'The one behind wears armor plates. Don\'t count, fire while you\'re alive.'),
+    enemies: [{ hp: 1 }, ARMORED],
+    map: hall(FAR, ARMOR),
     solution: S2,
     par: lineCount(S2),
   },
@@ -46,8 +57,8 @@ export const CHAPTER_4 = chapter(4, [
     id: 'side-guard',
     title: T('Seitenwache', 'Side Guard'),
     catchLine: T('Links, weit weg, steht noch einer. Schieß, solange du ihn siehst.', 'Far to the left stands one more enemy. Shoot while you see it.'),
-    enemies: [{ hp: 1 }, REGEN, { hp: 3 }],
-    map: hall(FAR, HEALER, THIRD),
+    enemies: [{ hp: 1 }, ARMORED, { hp: 3 }],
+    map: hall(FAR, ARMOR, THIRD),
     solution: S3,
     par: lineCount(S3),
   },
@@ -55,8 +66,8 @@ export const CHAPTER_4 = chapter(4, [
     id: 'patroller',
     title: T('Patrouille', 'Patrol'),
     catchLine: T('Rechts patrouilliert einer. Kein Schuss darf danebengehen.', 'One patrols on the right. No shot may miss.'),
-    enemies: [{ hp: 1 }, REGEN, PATROLLER],
-    map: hall(FAR, HEALER, PATROL),
+    enemies: [{ hp: 1 }, ARMORED, PATROLLER],
+    map: hall(FAR, ARMOR, PATROL),
     needs: { noMiss: true },
     solution: S4,
     par: lineCount(S4),
@@ -65,8 +76,8 @@ export const CHAPTER_4 = chapter(4, [
     id: 'flicker',
     title: T('Flackerschild', 'Flicker Shield'),
     catchLine: T('Sein Schild flackert im eigenen Takt. Kein Schuss daneben.', 'Its shield flickers at its own pace. No shot may miss.'),
-    enemies: [{ hp: 1 }, REGEN, FLICKER],
-    map: hall(FAR, HEALER, PATROL),
+    enemies: [{ hp: 1 }, ARMORED, FLICKER],
+    map: hall(FAR, ARMOR, PATROL),
     needs: { noMiss: true },
     solution: S5,
     par: lineCount(S5),

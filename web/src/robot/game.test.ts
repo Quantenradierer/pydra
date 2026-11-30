@@ -38,8 +38,16 @@ describe('RobotGame', () => {
     expect(game.script()).toBe('fire()');
   });
 
-  it('wins First Contact with the starter script: points once, stars, history', () => {
+  it('does not win First Contact with the starter script alone: the player adds the shot', () => {
+    const { game } = setup();
+    const r = game.run('first-contact')!;
+    expect(r.won).toBe(false);
+    expect(r.report?.fight.battle.reason).toBe('ended');
+  });
+
+  it('wins First Contact once the shot is added: points once, stars, history', () => {
     const { game, events } = setup();
+    game.setScript(`${STARTER_SCRIPT}\nfire()`);
     const r = game.run('first-contact')!;
     expect(r.won).toBe(true);
     expect(r.firstWin).toBe(true);
@@ -53,6 +61,7 @@ describe('RobotGame', () => {
 
   it('can hold the points back until the screen shows the verdict (after the fight was played)', () => {
     const { game, events } = setup();
+    game.setScript('forward()\nfire()');
     const r = game.run('first-contact', true)!;
     expect(r.won).toBe(true);
     expect(events).toEqual([]);
@@ -63,6 +72,7 @@ describe('RobotGame', () => {
 
   it('keeps the script after a win and after a loss, and a loss sends the player back to it', () => {
     const { game } = setup();
+    game.setScript('forward()\nfire()');
     game.run('first-contact');
     game.setScript('turn_left()');
     expect(game.run('side-dummy')!.won).toBe(false);
@@ -85,10 +95,11 @@ describe('RobotGame', () => {
 
   it('restores an old version', () => {
     const { game } = setup();
+    game.setScript('forward()\nfire()');
     game.run('first-contact');
     game.setScript('x = 1');
     expect(game.restore(0)).toBe(true);
-    expect(game.script()).toBe(STARTER_SCRIPT);
+    expect(game.script()).toBe('forward()\nfire()');
   });
 
   it('lets the player equip any part at any time, only slots and duplicates are refused', () => {

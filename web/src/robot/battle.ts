@@ -49,7 +49,11 @@ export interface Frame {
   after?: TraceEvent[];
 }
 
-export type EndReason = 'win' | 'dead' | 'timeout' | 'error' | 'budget';
+/** `ended`: the player's script ran out of commands while an enemy still stood (the fight is cut a few rounds later instead of idling to the tick limit). */
+export type EndReason = 'win' | 'dead' | 'timeout' | 'ended' | 'error' | 'budget';
+
+/** Rounds shown after the player's script ended before a lost fight is cut (so a charging enemy can still be seen firing). */
+export const ENDED_GRACE = 3;
 
 export interface BattleResult {
   outcome: Outcome;
@@ -66,7 +70,7 @@ export interface BattleResult {
   tiles: Tile[][];
   /** What each robot was built from (for the pictures: the replay draws every robot from its parts). */
   builds?: Record<string, Build>;
-  /** The code each enemy ran (by robot id): the viewer can show it and step through it. */
+  /** The code each enemy with code ran (by robot id; dummies have none): the viewer can show it and step through it. */
   scripts?: Record<string, string>;
 }
 
@@ -125,12 +129,14 @@ export interface BattleInput {
   layout: LayoutSpec;
   /** Record `Frame.trace` for the player's script (the line-by-line viewer needs it; fast checks do not). */
   trace?: boolean;
+  /** Cut a lost fight `ENDED_GRACE` rounds after the player's script ran out (reason `ended`) instead of playing the idle rounds to the end. */
+  endWhenIdle?: boolean;
 }
 
-/** The build an enemy fights with (same parts as the player could get). */
+/** The build an enemy fights with: the player's parts, by default the player's own start robot (light chassis, wheels, blaster, eyes). */
 export function enemyBuild(def: EnemyDef): Build {
   const gear = (def.gear ?? ['blaster', 'eyes']) as Build['gear'];
-  return { chassis: 'medium', locomotion: def.locomotion ?? 'wheels', gear, addons: addonsFor(gear), blasterMark: 1 };
+  return { chassis: gear.length > CHASSIS.light.slots ? 'medium' : 'light', locomotion: def.locomotion ?? 'wheels', gear, addons: addonsFor(gear), blasterMark: 1 };
 }
 
 /** Errors found before the battle starts: syntax, unknown names, parts that are not equipped. */
@@ -207,8 +213,11 @@ export function runBattle(input: BattleInput): BattleResult {
   }
   for (const r of world.robots.filter((x) => x.team === 'enemy')) {
     const def = built.defOf[r.id]!;
-    scripts[r.id] = enemyScript(def, built.mirrored);
-    addBrain(r.id, enemyBuild(def), scripts[r.id], false);
+    // A dummy has no code: no brain, it waits every round, and "Gegner-Code" does not list it.
+    const source = enemyScript(def, built.mirrored);
+    if (source === undefined) continue;
+    scripts[r.id] = source;
+    addBrain(r.id, enemyBuild(def), source, false);
   }
 
   /** The trace of the script run since the last frame (taken, so each tick gets its own). */
@@ -239,6 +248,8 @@ export function runBattle(input: BattleInput): BattleResult {
   let error: RbError | undefined;
   let budgetLine: number | undefined;
   let reason: EndReason = 'timeout';
+  /** The first tick in which the player's script had nothing left to do. */
+  let idleFrom: number | undefined;
 
   while (world.tick < world.maxTicks) {
     bubbles.length = 0;
@@ -255,6 +266,7 @@ export function runBattle(input: BattleInput): BattleResult {
       const { intent, line } = brain.next();
       intents.set(r.id, intent);
       lines[r.id] = line;
+      if (r.id === 'player' && line === null && brain.ended && idleFrom === undefined) idleFrom = world.tick + 1;
       if (r.id === 'player' && brain.stopped) {
         error = brain.error;
         budgetLine = brain.budgetLine;
@@ -276,6 +288,11 @@ export function runBattle(input: BattleInput): BattleResult {
       break;
     }
   }
+  if (input.endWhenIdle && (reason === 'timeout' || reason === 'dead') && idleFrom !== undefined && idleFrom + ENDED_GRACE < frames.length - 1) {
+    // Nothing the player's robot does can change the fight any more: cut the idle rounds and say why it was lost.
+    frames.length = idleFrom + ENDED_GRACE + 1;
+    reason = 'ended';
+  }
   if (reason === 'win') {
     // The script may still print something after its last action ("done" after a loop).
     bubbles.length = 0;
@@ -291,7 +308,8 @@ export function runBattle(input: BattleInput): BattleResult {
     frames,
     ...(error ? { error } : {}),
     ...(budgetLine !== undefined ? { budgetLine } : {}),
-    damageTaken: world.player.maxHp - world.player.hp,
+    // From the last frame shown (a cut fight ends before the world did).
+    damageTaken: world.player.maxHp - (frames.at(-1)!.robots.find((r) => r.id === 'player')?.hp ?? world.player.hp),
     mapRows: built.mapRows,
     tiles: world.tiles.map((row) => [...row]),
     builds,

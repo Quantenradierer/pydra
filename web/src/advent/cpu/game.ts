@@ -3,8 +3,8 @@
  * TypeScript; see docs/advent-cpu.md. `part` 1 is the intro and levels 1–6, `part` 2 the "Teil 2" intro and levels
  * 7–15 (shown as "Teil 2 · Level 1/9" …). Port changes: the DOM lives in the stage's host (ids carry the prefix cpu-),
  * the host scrolls instead of the page, timers are tracked so dispose() can stop them, the stage's exit button sits
- * in the top bar (or the screen's top right corner), and the "Was steckt dahinter?" card calls stage.finish() and has
- * the door's "Weiter" (part 1: instead of "Weiter mit Teil 2").
+ * in the top bar (or the screen's top right corner), and the last level's "Geschafft!" card and the "Was steckt
+ * dahinter?" card are not shown in the game: together they go to stage.end(), onto the door's final page.
  */
 import type { Stage, StageGame } from '../stage.ts';
 
@@ -41,6 +41,8 @@ interface Step {
   ZF?: number;
   SF?: number;
   to?: number;
+  ct?: string; // coach: why this element changes (first time an instruction is met)
+  cv?: string; // coach: how the new value comes about
 }
 interface State {
   phase: string;
@@ -51,6 +53,7 @@ interface State {
   buf: string;
   known: string[];
   shownHelp: Record<string, boolean>;
+  coached: string[];
   fb: string;
   si: number;
   st: Step[];
@@ -225,6 +228,8 @@ const neg = (n: number) => (n < 0 ? '−' + -n : String(n));
 const lname = (k: string) => (/^m\d+$/.test(k) ? `die Speicherzelle ${k.slice(1)}` : k === 'ZF' || k === 'SF' ? `das Flag ${k}` : k);
 const P1OPS = ['mov', 'add', 'sub', 'inc', 'dec'];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+// what the coach marks once: each instruction, mov split by its kind of source/target
+const kindOf = (i: Ins) => (i.op === 'mov' ? (memKey(i.a) ? 'mov-w' : memKey(i.b) ? 'mov-r' : isReg(i.b) ? 'mov-rr' : 'mov-n') : i.op!);
 function lvTag(n: number, sep: string) {
   const p2 = n >= P2;
   return `${p2 ? 'Teil 2 · ' : ''}Level ${p2 ? n - P2 + 1 : n + 1}${sep}${p2 ? LEVELS.length - P2 : P2}`;
@@ -262,7 +267,7 @@ export function startGame(stage: Stage, part: 1 | 2): StageGame {
   };
 
   const S: State = {
-    phase: 'intro', lvl: 0, ip: 0, regs: {}, sel: null, buf: '', known: [], shownHelp: {}, fb: '', si: 0, st: [], tgt: null, fp: null, exec: 0, keys: [],
+    phase: 'intro', lvl: 0, ip: 0, regs: {}, sel: null, buf: '', known: [], shownHelp: {}, coached: [], fb: '', si: 0, st: [], tgt: null, fp: null, exec: 0, keys: [],
     prog: [], errs: 0, moved: false, halted: false, last: '', t0: 0, modal: null,
     cur: () => { const p = S.prog && S.prog[S.ip]; return p && p.op ? p : null; },
     step: () => S.st[S.si] || null,
@@ -300,27 +305,34 @@ export function startGame(stage: Stage, part: 1 | 2): StageGame {
     if (o === 'push') {
       const n = rsp - 8;
       return [
-        { k: 'val', key: 'rsp', val: n, wk: 'push macht zuerst rsp um 8 kleiner', say: `${L} macht zuerst rsp um 8 kleiner: ${rsp} − 8 = <b>${n}</b>. Dann zeigt rsp auf den neuen obersten Platz.` },
-        { k: 'val', key: 'm' + n, val: r[ins.a!], wk: `jetzt kommt der Wert in die Zelle, auf die rsp zeigt (${n})`, say: `Dann schreibt ${L} den Wert von ${ins.a} (<b>${r[ins.a!]}</b>) in die Zelle ${n}, auf die rsp jetzt zeigt.` }];
+        { k: 'val', key: 'rsp', val: n, wk: 'push macht zuerst rsp um 8 kleiner', say: `${L} macht zuerst rsp um 8 kleiner: ${rsp} − 8 = <b>${n}</b>. Dann zeigt rsp auf den neuen obersten Platz.`,
+          ct: `${L} legt ${ins.a} oben auf den Stapel. Dafür macht es zuerst rsp um 8 kleiner: Tippe <b>rsp</b> an.`, cv: `${rsp} − 8 = ${n}.` },
+        { k: 'val', key: 'm' + n, val: r[ins.a!], wk: `jetzt kommt der Wert in die Zelle, auf die rsp zeigt (${n})`, say: `Dann schreibt ${L} den Wert von ${ins.a} (<b>${r[ins.a!]}</b>) in die Zelle ${n}, auf die rsp jetzt zeigt.`,
+          ct: `Jetzt kommt der Wert von ${ins.a} in die Zelle, auf die rsp jetzt zeigt: Tippe <b>[${n}]</b> an.`, cv: `${ins.a} hält ${r[ins.a!]}.` }];
     }
     if (o === 'pop') {
       const v = r['m' + rsp];
       return [
-        { k: 'val', key: ins.a, val: v, wk: `pop holt zuerst den obersten Wert nach ${ins.a}`, say: `${L} holt zuerst den obersten Wert vom Stapel: Zelle ${rsp}, auf die rsp zeigt, hält <b>${v}</b>. Der kommt nach ${ins.a}.` },
-        { k: 'val', key: 'rsp', val: rsp + 8, wk: 'danach macht pop rsp um 8 größer', say: `Dann macht ${L} rsp um 8 größer: ${rsp} + 8 = <b>${rsp + 8}</b>. Die Zahl bleibt in der Zelle stehen, gehört aber nicht mehr zum Stapel.` }];
+        { k: 'val', key: ins.a, val: v, wk: `pop holt zuerst den obersten Wert nach ${ins.a}`, say: `${L} holt zuerst den obersten Wert vom Stapel: Zelle ${rsp}, auf die rsp zeigt, hält <b>${v}</b>. Der kommt nach ${ins.a}.`,
+          ct: `${L} holt den obersten Wert vom Stapel nach ${ins.a}: Tippe <b>${ins.a}</b> an.`, cv: `rsp zeigt auf Zelle ${rsp}, dort steht ${v}.` },
+        { k: 'val', key: 'rsp', val: rsp + 8, wk: 'danach macht pop rsp um 8 größer', say: `Dann macht ${L} rsp um 8 größer: ${rsp} + 8 = <b>${rsp + 8}</b>. Die Zahl bleibt in der Zelle stehen, gehört aber nicht mehr zum Stapel.`,
+          ct: `Danach macht ${L} rsp um 8 größer: Tippe <b>rsp</b> an.`, cv: `${rsp} + 8 = ${rsp + 8}.` }];
     }
     if (o === 'call') {
       const n = rsp - 8, back = ip + 2, to = row(ins.a);
       return [
-        { k: 'val', key: 'rsp', val: n, wk: 'call macht zuerst rsp um 8 kleiner, wie push', say: `${L} macht zuerst rsp um 8 kleiner: ${rsp} − 8 = <b>${n}</b>.` },
-        { k: 'val', key: 'm' + n, val: back, wk: `jetzt merkt sich call in Zelle ${n}, wohin es danach zurückgeht`, say: `Dann legt ${L} die Nummer der nächsten Zeile in Zelle ${n}: Nach dem Unterprogramm geht es mit Zeile <b>${back}</b> weiter.` },
+        { k: 'val', key: 'rsp', val: n, wk: 'call macht zuerst rsp um 8 kleiner, wie push', say: `${L} macht zuerst rsp um 8 kleiner: ${rsp} − 8 = <b>${n}</b>.`,
+          ct: `${L} merkt sich zuerst auf dem Stapel, wohin es danach zurückgeht. Dafür wird rsp um 8 kleiner: Tippe <b>rsp</b> an.`, cv: `${rsp} − 8 = ${n}.` },
+        { k: 'val', key: 'm' + n, val: back, wk: `jetzt merkt sich call in Zelle ${n}, wohin es danach zurückgeht`, say: `Dann legt ${L} die Nummer der nächsten Zeile in Zelle ${n}: Nach dem Unterprogramm geht es mit Zeile <b>${back}</b> weiter.`,
+          ct: `Jetzt merkt sich ${L} in Zelle ${n}, mit welcher Zeile es danach weitergeht: Tippe <b>[${n}]</b> an.`, cv: `Die Zeile nach dem call ist Zeile ${back}.` },
         { k: 'jump', to, say: `Zum Schluss springt ${L}: rip zeigt auf die Zeile mit <b>${ins.a}:</b>, das ist Zeile ${to + 1}.` }];
     }
     if (o === 'ret') {
       const n = r['m' + rsp]!;
       return [
         { k: 'jump', to: n - 1, say: `${L} springt zu der Zeile, deren Nummer oben auf dem Stapel liegt: In Zelle ${rsp} (dorthin zeigt rsp) steht <b>${n}</b>, also Zeile ${n}.` },
-        { k: 'val', key: 'rsp', val: rsp + 8, wk: 'danach macht ret rsp um 8 größer, wie pop', say: `Dann macht ${L} rsp um 8 größer: ${rsp} + 8 = <b>${rsp + 8}</b>.` }];
+        { k: 'val', key: 'rsp', val: rsp + 8, wk: 'danach macht ret rsp um 8 größer, wie pop', say: `Dann macht ${L} rsp um 8 größer: ${rsp} + 8 = <b>${rsp + 8}</b>.`,
+          ct: `Danach macht ${L} rsp um 8 größer, wie pop: Tippe <b>rsp</b> an.`, cv: `${rsp} + 8 = ${rsp + 8}.` }];
     }
     if (o === 'hlt') return [{ k: 'halt', say: `${L} ändert nichts mehr: Die CPU hält an. Tippe <b>OK</b>.` }];
     return [];
@@ -351,12 +363,14 @@ export function startGame(stage: Stage, part: 1 | 2): StageGame {
 
   // Port: the stage's exit button sits in the top bar; screens without one get it in their top right corner.
   const placeExit = () => ($('#cpu-top') ?? app).appendChild(stage.exitButton);
-  // Port: the "Was steckt dahinter?" card is the door's end: finish() and the door's Weiter.
-  const endCard = () => {
-    stage.finish();
-    const next = stage.nextButton('Weiter');
-    next.classList.add('big');
-    app.querySelector('.screen')!.appendChild(next);
+  // Port: the "Was steckt dahinter?" text of each part; it goes on the door's final page with the last level's result.
+  const BEHIND: Record<number, string> = {
+    1: `<p>Das waren echte Befehle: <code>mov</code>, <code>add</code>, <code>sub</code>, <code>inc</code> und <code>dec</code> gibt es genau so in den Prozessoren von Intel und AMD (man nennt diese Sprache <b>x86-64-Assembler</b>). Auch <code>rax</code> bis <code>rdx</code> sind echte Register.</p>
+  <p>Eine echte CPU macht dasselbe wie du, nur ohne Nachdenken: mehrere Milliarden solcher Zeilen pro Sekunde.</p>
+  <p>Jedes Programm, auch ein Spiel oder ein Browser, wird am Ende in solche kleinen Schritte übersetzt.</p>`,
+    2: `<p>Auch das waren echte x86-64-Befehle: <code>cmp</code>, <code>jmp</code>, <code>je</code>, <code>jne</code>, <code>jl</code>, <code>jg</code>, <code>push</code>, <code>pop</code>, <code>call</code>, <code>ret</code> und <code>hlt</code>, dazu der Speicher in eckigen Klammern und die Register <code>rsp</code> und <code>rip</code>.</p>
+  <p>Mehr braucht eine CPU nicht: Mit Speicher, Vergleichen, Sprüngen und dem Stapel lassen sich Wenn-dann, Schleifen und Unterprogramme bauen, und daraus besteht jedes Programm.</p>
+  <p>Auch ein Python-Programm läuft am Ende als lauter solche Zeilen in der CPU, mehrere Milliarden pro Sekunde.</p>`,
   };
 
   function render() {
@@ -395,27 +409,11 @@ export function startGame(stage: Stage, part: 1 | 2): StageGame {
    <div class="help"><p><code>rcx = ${r.rcx}</code>: Nach ${r.rcx} Wochen hast du genug Geld.</p><p style="margin:0"><code>[8] = ${r.m8}</code>: So viele Euro bleiben nach dem Kauf im Sparschwein.</p></div>
    <p style="margin-top:10px">Die Schleife lief ${r.rcx} Mal, dann hat <code>jl</code> nicht mehr gesprungen.</p>` : L.final ? `<p>Das Programm hat gerechnet, und du warst die CPU:</p>
    <div class="help"><p><code>rax = ${r.rax}</code>: alles zusammen kostet ${r.rax} €.</p><p><code>rcx = ${r.rcx}</code>: du hast ${r.rcx} Sachen gekauft.</p><p style="margin:0"><code>rbx = ${r.rbx}</code>: so viel Wechselgeld bekommst du zurück.</p></div>` : `<p>${L.end}</p>`;
-      A.innerHTML = `<div class="screen"><h1>Geschafft!</h1>${body}${speed()}<p class="muted">${S.errs ? `${S.errs} Mal korrigiert.` : 'Ohne einen Fehler.'}</p><button class="big" id="cpu-go">${L.final ? 'Weiter' : 'Nächstes Level'}</button></div>`;
-      $('#cpu-go')!.onclick = () => { if (L.final) { S.phase = L.final === 2 ? 'end2' : 'end'; render(); } else startLevel(S.lvl + 1); }; return;
-    }
-    if (S.phase === 'end2') {
-      A.innerHTML = `<div class="screen"><h1>Was steckt dahinter?</h1>
-  <p>Auch das waren echte x86-64-Befehle: <code>cmp</code>, <code>jmp</code>, <code>je</code>, <code>jne</code>, <code>jl</code>, <code>jg</code>, <code>push</code>, <code>pop</code>, <code>call</code>, <code>ret</code> und <code>hlt</code>, dazu der Speicher in eckigen Klammern und die Register <code>rsp</code> und <code>rip</code>.</p>
-  <p>Mehr braucht eine CPU nicht: Mit Speicher, Vergleichen, Sprüngen und dem Stapel lassen sich Wenn-dann, Schleifen und Unterprogramme bauen, und daraus besteht jedes Programm.</p>
-  <p>Auch ein Python-Programm läuft am Ende als lauter solche Zeilen in der CPU, mehrere Milliarden pro Sekunde.</p>
-  <button class="big" id="cpu-go">Teil 2 nochmal</button></div>`;
-      $('#cpu-go')!.onclick = () => { S.phase = 'intro2'; render(); };
-      endCard(); return;
-    }
-    if (S.phase === 'end') {
-      A.innerHTML = `<div class="screen"><h1>Was steckt dahinter?</h1>
-  <p>Das waren echte Befehle: <code>mov</code>, <code>add</code>, <code>sub</code>, <code>inc</code> und <code>dec</code> gibt es genau so in den Prozessoren von Intel und AMD (man nennt diese Sprache <b>x86-64-Assembler</b>). Auch <code>rax</code> bis <code>rdx</code> sind echte Register.</p>
-  <p>Eine echte CPU macht dasselbe wie du, nur ohne Nachdenken: mehrere Milliarden solcher Zeilen pro Sekunde.</p>
-  <p>Jedes Programm, auch ein Spiel oder ein Browser, wird am Ende in solche kleinen Schritte übersetzt.</p>
-  <button class="big" id="cpu-go">Nochmal von vorn</button></div>`;
-      $('#cpu-go')!.onclick = () => { S.phase = 'intro'; render(); };
-      // Port: "Weiter mit Teil 2" became the door's Weiter (Teil 2 is the door on day 10).
-      endCard(); return;
+      const errs = S.errs ? `${S.errs} Mal korrigiert.` : 'Ohne einen Fehler.';
+      // Port: the last level's card and "Was steckt dahinter?" are one: the door's final page.
+      if (L.final) { stage.end({ title: 'Geschafft!', body: `${body}${speed()}<p class="m">${errs}</p><h3>Was steckt dahinter?</h3>${BEHIND[L.final === 2 ? 2 : 1]}` }); return; }
+      A.innerHTML = `<div class="screen"><h1>Geschafft!</h1>${body}${speed()}<p class="muted">${errs}</p><button class="big" id="cpu-go">Nächstes Level</button></div>`;
+      $('#cpu-go')!.onclick = () => startLevel(S.lvl + 1); return;
     }
     // play
     const L = LEVELS[S.lvl]!, prog = S.prog, p2 = S.lvl >= P2;
@@ -468,13 +466,33 @@ export function startGame(stage: Stage, part: 1 | 2): StageGame {
     ($('#cpu-ok') as HTMLButtonElement).disabled = fl || (st && st.k === 'halt') ? false : !S.sel || S.buf === '';
     if (c && !S.fb) $(c.t)?.classList.add('pulse');
   }
-  // guided first line of the game: show each handgrip once, then step back
+  // the first time an instruction comes up, the coach marks each handgrip in turn (what to tap, which digits, OK)
   function coach(ins: Ins): { h: string; t: string } | null {
-    if (S.lvl !== 0 || S.ip !== 0) return null; const v = String(expect(ins));
-    if (!S.sel) return { h: `<span class="rp">rip ▶</span> zeigt auf die Zeile, die du gerade ausführst. <code>mov rax, 5</code> heißt: lege die Zahl 5 in das Register rax. Tippe auf <b>rax</b>.`, t: '#cpu-r-rax' };
-    if (S.buf === '') return { h: `rax hält gerade 0. Tippe die neue Zahl ein: <b>${v}</b>.`, t: '#cpu-k' + v };
-    if (S.buf !== v) return { h: `In der Zeile steht ${v}. Lösche mit ⌫ und tippe ${v}.`, t: '#cpu-kdel' };
-    return { h: 'Jetzt <b>OK</b>: damit ist die Zeile ausgeführt.', t: '#cpu-ok' };
+    const st = S.step(); if (!st || S.coached.includes(kindOf(ins))) return null;
+    const n = S.st.length, of = n > 1 ? ` <span class="muted">(Schritt ${S.si + 1} von ${n})</span>` : '';
+    if (st.k === 'halt') return { h: st.say!, t: '#cpu-ok' };
+    if (st.k === 'jump') return { h: `${st.say} Tippe diese Zeile an.${of}`, t: '#cpu-ln-' + st.to };
+    if (st.k === 'flags') {
+      const f = (['ZF', 'SF'] as const).find((k) => S.fp![k] !== st[k]);
+      return { h: st.say + (f ? ` Tippe <b>${f}</b> an, damit es ${st[f]} wird.` : ' Jetzt <b>OK</b>.'), t: f ? '#cpu-r-' + f : '#cpu-ok' };
+    }
+    const r = S.regs, a = ins.a!, b = ins.b!, L = `<code>${txt(ins)}</code>`, v = String(st.val), first = S.lvl === 0 && S.ip === 0;
+    const A = r[a], B = isReg(b) ? r[b] : b, ad = (memKey(a) || memKey(b) || '').slice(1);
+    const [ct, cv] = st.ct ? [st.ct, st.cv] : ({
+      'mov-n': [`${first ? '<span class="rp">rip ▶</span> zeigt auf die Zeile, die du gerade ausführst. ' : ''}${L} heißt: lege die Zahl ${b} in das Register ${a}. Tippe auf <b>${a}</b>.`, `${a} hält gerade ${A}.`],
+      'mov-rr': [`${L} schreibt den Wert von ${b} nach ${a} ab. Das Ziel steht immer zuerst, also ändert sich ${a}: Tippe <b>${a}</b> an.`, `${b} hält ${B}, also bekommt ${a} auch ${v}.`],
+      'mov-w': [`${L} schreibt in die Speicherzelle mit der Adresse ${ad}: Tippe <b>[${ad}]</b> an.`, `Der Wert kommt aus ${b}, und ${b} hält ${B}.`],
+      'mov-r': [`${L} holt den Wert aus der Speicherzelle ${ad} ins Register ${a}: Tippe <b>${a}</b> an.`, `In Zelle ${ad} steht ${v}. Die Zelle behält ihn.`],
+      add: [`${L} rechnet ${a} + ${b} und legt das Ergebnis in ${a}: Tippe <b>${a}</b> an.`, `${a} + ${b} = ${A} + ${B} = ${v}.`],
+      sub: [`${L} rechnet ${a} − ${b} und legt das Ergebnis in ${a}: Tippe <b>${a}</b> an.`, `${a} − ${b} = ${A} − ${B} = ${v}.`],
+      inc: [`${L} zählt ${a} um 1 hoch: Tippe <b>${a}</b> an.`, `${A} + 1 = ${v}.`],
+      dec: [`${L} zählt ${a} um 1 herunter: Tippe <b>${a}</b> an.`, `${A} − 1 = ${v}.`],
+    } as Record<string, [string, string]>)[kindOf(ins)] ?? ['', ''];
+    if (!S.sel) return { h: (S.last ? `<span class="okl">${S.last}</span> ` : '') + ct + of, t: '#cpu-r-' + st.key };
+    if (S.buf === '') return { h: `${cv} Tippe die neue Zahl ein: <b>${v}</b>.${of}`, t: '#cpu-k' + v[0] };
+    if (!v.startsWith(S.buf)) return { h: `${first ? 'In der Zeile steht' : 'Richtig ist'} ${v}. Lösche mit ⌫ und tippe ${v}.`, t: '#cpu-kdel' };
+    if (S.buf !== v) return { h: `Weiter: Tippe <b>${v[S.buf.length]}</b>.`, t: '#cpu-k' + v[S.buf.length] };
+    return { h: S.si + 1 < n ? `Jetzt <b>OK</b>, dann kommt der nächste Schritt.${of}` : 'Jetzt <b>OK</b>: damit ist die Zeile ausgeführt.', t: '#cpu-ok' };
   }
   function play() { S.phase = 'play'; S.t0 = Date.now(); S.last = ''; render(); }
   function speed() {
@@ -526,6 +544,7 @@ export function startGame(stage: Stage, part: 1 | 2): StageGame {
   function advance(from?: DOMRect, k?: string, v?: number) {
     S.si++;
     if (S.si < S.st.length) { upd(); if (k) { mark(k, 'flash'); fly(from, k, v!); } return; }
+    const done = S.cur(); if (done && !S.coached.includes(kindOf(done))) S.coached.push(kindOf(done)); // the coach marks each instruction once
     S.exec++; const P = S.prog; let nx = S.tgt !== null ? S.tgt : S.ip + 1; while (nx < P.length && !P[nx]!.op) nx++;
     S.ip = nx; S.moved = true; S.sel = null;
     if (S.halted || nx >= P.length) {
@@ -549,6 +568,7 @@ export function startGame(stage: Stage, part: 1 | 2): StageGame {
     S.last = (/^m\d+$/.test(k) ? `✓ In Zelle ${k.slice(1)} steht jetzt ${v}.` : `✓ ${k} ist jetzt ${v}.`) + (S.lvl < 2 && ins.op === 'mov' && old !== 0 ? ` Die ${old} ist weg: ein Register hält nur eine Zahl.` : '') + (S.lvl === 0 && S.ip === 0 ? ' rip ist eine Zeile weitergerückt.' : '');
     advance(from, k, v);
   }
+  // Teil 2 can be played alone (days later), so it coaches every instruction the first time it comes up, part 1's too
   if (part === 2) S.phase = 'intro2';
   render();
 

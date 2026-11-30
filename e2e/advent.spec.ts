@@ -26,7 +26,7 @@ test('in December the doors open day by day; unbuilt doors say so', async ({ pag
   await page.goto('/?heute=2026-12-02#/');
   await expect(page.getByTestId('stats-advent')).toHaveText('Heute offen: Türchen 2');
   await openCalendar(page, '2026-12-02');
-  await expect(page.getByTestId('advent-today')).toHaveText('Heute ist der 2. Dezember: Türchen 2 ist offen – Die Postkarten.');
+  await expect(page.getByTestId('advent-today')).toHaveText('Heute ist der 2. Dezember: Türchen 2 ist offen – Das Losungswort.');
   // The doors hang on a fir as a search tree: 11 alone on top under the star, 1 at the bottom left, 24 at the bottom
   // right; today's door glows.
   const y = async (day: number) => (await door(page, day).boundingBox())!.y;

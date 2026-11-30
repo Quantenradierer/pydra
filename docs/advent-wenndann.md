@@ -30,8 +30,9 @@ Each door: story → one play step that opens the game full screen (`advent/stag
 ## Differences to the prototype
 
 - Levels are numbered within the part ("1/3 · Das Loch"); the overlay title of parts 2–4 says "Teil N · " first.
-- The end card "Alle Level geschafft / Von vorn" became "Teil N geschafft" with the part's own two lines, "Nochmal von
-  vorn" (the part again, with its start program) and the door's green "Weiter"; it calls `stage.finish()`.
+- The last level's result card and the end card "Alle Level geschafft / Von vorn" are one, and not shown in the game:
+  "Teil N geschafft" with the result, the lesson and the part's own two lines goes to `stage.end()`, onto the door's
+  one final page; its "Noch mal" starts the part again with its start program.
 - Progress: the reached level and the program are saved in localStorage (`pydra.advent.wenndann.<part>`) at every
   level intro and program change; reopening the door continues there. The save is cleared at the part's end.
 - Layout: with five rules the prototype was 14 px taller than 360×740; the controls' margins, the message row's

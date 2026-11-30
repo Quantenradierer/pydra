@@ -1,8 +1,8 @@
 /**
  * Geheimbotschaft knacken: ported almost line by line from prototypes/geheimbotschaft/index.html (the accepted version).
  * Differences: the DOM lives in the stage host (ids prefixed `gb-`), the stage's exit button sits in the top bar,
- * the game always starts at Botschaft 1 (no `?level=`), and the last card ("Sicher!") calls `stage.finish()` and has
- * a "Weiter" button next to "Noch mal von vorn". Timers are cleared on dispose.
+ * the game always starts at Botschaft 1 (no `?level=`), and the last card ("Sicher!") is not shown in the game: its
+ * text goes to `stage.end()`, onto the door's final page (whose "Noch mal" starts again at Botschaft 1). Timers are cleared on dispose.
  */
 import type { Stage, StageGame } from '../stage.ts';
 
@@ -83,9 +83,11 @@ function encrypt(cells: Cell[], kind: string, o: Opts) {
 }
 
 let L!: Level, G!: Game, timers: ReturnType<typeof setTimeout>[] = [];
+// The crack reveal: when one action fills in many letters, they roll into place word by word (see reveal()).
+let fx: { mode: 'shift' | 'rand'; end: number } | null = null, anim = false;
 const later = (fn: () => void, ms: number) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
 function load(n: number) {
-  timers.forEach(clearTimeout); timers = [];
+  timers.forEach(clearTimeout); timers = []; fx = null; anim = false;
   L = LEVELS[n]!;
   const { cells, words } = parse(L.plain);
   if (L.kind !== 'final') encrypt(cells, L.kind, L);
@@ -146,7 +148,7 @@ function suggestions(w: number | null | undefined): string[] | null { // German 
     return true; });
 }
 function useWord(W: string) {
-  const w = G.focus; if (w == null) return;
+  const w = G.focus; if (w == null || anim) return;
   const before = okNow(), beforeBad = badNow();
   const cs = G.words[w]!.cells; let wrong = false;
   cs.forEach((i, j) => { const c = G.cells[i]!.c, p = W[j]!; if (G.map[c] === p) return; const o = signOf(p); if (o) delete G.map[o]; G.map[c] = p; if (truthOf(c) !== p) wrong = true; });
@@ -159,25 +161,27 @@ function signOf(p: string) { return Object.keys(G.map).find(c => G.map[c] === p)
 
 // ---------- player actions ----------
 function select(c: string, col: number | null, w?: number) {
-  if (G.done || G.busy || L.kind === 'final') return;
+  if (G.done || G.busy || anim || L.kind === 'final') return;
   if (G.phase === 'P' && G.P == null) { G.say = '<span>Wähle erst unten, <b>wie viele Farben</b>.</span>'; render(); return; }
   if (G.sel && G.sel.c === c && G.sel.col === col && (w == null || w === G.focus)) { G.sel = null; G.focus = null; G.say = null; render(); return; }
   G.sel = { c, col }; G.say = null; G.focus = w == null ? null : w;
   render();
 }
 function guess(p: string) {
-  if (G.done || G.busy || L.kind === 'final') return;
+  if (G.done || G.busy || anim || L.kind === 'final') return;
   if (!G.sel) { G.say = '<span>Tippe zuerst ein <b>Geheimzeichen</b> an: einen Balken oder ein Zeichen in der Botschaft.</span>'; render(); return; }
   const c = G.sel.c;
   const before = okNow(), beforeBad = badNow(); G.focus = null;
   if (L.kind === 'caesar') {
     const sh = (ix(c) - ix(p) + 26) % 26;
     if (G.shift === sh) return;
-    G.shift = sh; G.moves++;
-    if (sh !== L.shift) { G.misses++;
-      G.say = `<span><span class="ci">${c}</span> = ${p}? Dann heißt es <span class="pat">${wordStr(0)} ${wordStr(1)} …</span> <span class="bad">Kein Deutsch.</span></span>`; }
-    render();
-    if (allRight()) win();
+    G.shift = sh; G.moves++; G.say = null;
+    const wrong = sh !== L.shift; if (wrong) G.misses++;
+    reveal('shift', () => {
+      if (allRight()) { win(); return; }
+      if (wrong) G.say = `<span><span class="ci">${c}</span> = ${p}? Dann heißt es <span class="pat">${wordStr(0)} ${wordStr(1)} …</span> <span class="bad">Kein Deutsch.</span></span>`;
+      render();
+    });
     return;
   }
   if (G.phase === 'P') {
@@ -186,11 +190,15 @@ function guess(p: string) {
     const mine = G.cells.map((x, i) => i).filter(i => G.cells[i]!.li % G.P! === col);
     const good = mine.every(i => shown(i) === G.cells[i]!.p);
     if (!good) G.misses++;
-    if (good && allRight()) { render(); return win(); }
+    G.say = null;
+    reveal('shift', () => {
+    if (good && allRight()) { win(); return; }
     G.say = good ? `<span class="ok">${CN[col]} ist geknackt! Ein Buchstabe genügte.</span>`
       : G.P === 3 ? `<span>${CN[col]} mit <span class="ci">${c}</span> = ${p}: <span class="bad">kein Deutsch.</span> Welcher Balken ist in ${CN[col]} am höchsten?</span>`
         : `<span>${CN[col]} ergibt so <span class="bad">kein Deutsch</span>. Bei ${G.P} Farben ragt kein Balken heraus.</span>`;
-    render(); return;
+    render();
+    });
+    return;
   }
   // substitution (and phase A of the rolling key): a pencilled guess for one sign
   if (G.map[c] === p) { delete G.map[c]; G.say = `<span><span class="ci">${c}</span> ist wieder offen.</span>`; G.sel = null; render(); return; }
@@ -217,10 +225,27 @@ function afterAssign(before: Set<number>, beforeBad: Set<number>, moved: string)
 }
 function finishRead() {
   G.done = true; G.sel = null;
-  later(() => { G.full = true; G.say = '<span class="ok">Den Rest liest du jetzt von selbst!</span>'; render(); later(win, RM ? 600 : 1500); }, RM ? 400 : 900);
+  later(() => { G.full = true; G.say = '<span class="ok">Den Rest liest du jetzt von selbst!</span>'; reveal('rand', () => later(win, RM ? 600 : 1000)); }, RM ? 400 : 900);
+}
+// Render, letting every letter that changes roll into place, word by word through the message ('shift': it counts
+// back through the alphabet from its secret sign, so the player sees the same shift on every letter; 'rand': it
+// rolls through random letters). Input is blocked until the last letter has landed, then `after` runs.
+// With reduced motion it is the plain instant render.
+function reveal(mode: 'shift' | 'rand', after: () => void) {
+  if (RM) { render(); after(); return; }
+  fx = { mode, end: 0 }; anim = true;
+  render();
+  const end = fx.end; fx = null;
+  later(() => { anim = false; after(); }, end);
+}
+const FRAME = 85; // ms per rolling letter
+function rollFrames(c: string, to: string, mode: 'shift' | 'rand'): string[] {
+  if (mode === 'rand') return Array.from({ length: 5 }, () => { let r: string; do r = ch(Math.floor(Math.random() * 26)); while (r === to); return r; });
+  const s = (ix(c) - ix(to) + 26) % 26, n = Math.min(s, 6);
+  return Array.from({ length: n }, (_, k) => ch(ix(c) - Math.round(k * s / n)));
 }
 function setP(p: number) {
-  if (G.done || G.busy) return;
+  if (G.done || G.busy || anim) return;
   G.P = p; G.sel = null; G.colShift = []; G.seenP.add(p);
   G.say = p === 3 ? '<span>Jede Farbe hat wieder <b>einen Balken, der herausragt</b>. Tippe ihn an.</span>'
     : `<span>Hm, bei ${p} Farben sind alle Balken <b>flach</b>.${G.seenP.size === 1 ? ' Probier eine andere Zahl.' : ''}</span>`;
@@ -247,12 +272,9 @@ function whyCard() {
   const mx = Math.max(a[0]!, b[0]!);
   card('Was ist hier los?', `<div class="cmp"><figure>${miniChart(a, mx)}Botschaft 3</figure><figure>${miniChart(b, mx)}diese</figure></div><p>Hier ragt <b>kein Balken heraus</b>. Das E steckt mal hinter diesem, mal hinter jenem Zeichen: Die Bande wechselt den Schlüssel von Buchstabe zu Buchstabe.</p><p>Aber vielleicht wiederholt sich der Wechsel? Dann gehört jeder 2., 3. oder 4. Buchstabe zusammen.</p><p class="m">Färbe die Botschaft und finde heraus, wie viele Schlüssel sich abwechseln.</p>`, 'Färben', () => { G.phase = 'P'; G.map = {}; G.say = null; render(); });
 }
-let nextBtn: HTMLButtonElement | null = null;
-function card(t: string, b: string, btn: string, fn: () => void, extra?: HTMLButtonElement) {
+function card(t: string, b: string, btn: string, fn: () => void) {
   $('#cT').textContent = t; $('#cB').innerHTML = b; $('#cBtn').textContent = btn;
   $('#cBtn').onclick = () => { $('#card').classList.add('hidden'); fn(); };
-  nextBtn?.remove(); nextBtn = extra ?? null;
-  if (extra) $('#card').appendChild(extra);
   $('#card').classList.remove('hidden');
 }
 
@@ -262,8 +284,9 @@ function chooseLock(id: string) {
   G.lock = id; G.busy = true; G.spyKn = G.cells.map(() => ''); G.P = null; G.spy = null;
   const o = { shift: 5, seed: 23, shifts: [4, 17, 9] };
   encrypt(G.cells, id === 'shift' ? 'caesar' : id, o);
-  const steps: { s: string; ms: number; fx?: () => void }[] = [];
-  const say = (s: string, ms: number, fx?: () => void) => steps.push({ s, ms, fx });
+  // rv: the letters this step fills in roll into place (reveal()); pre is the line shown while they roll
+  const steps: { s: string; ms: number; fx?: () => void; rv?: 'shift' | 'rand'; pre?: string }[] = [];
+  const say = (s: string, ms: number, fx?: () => void, rv?: 'shift' | 'rand', pre?: string) => steps.push({ s, ms, fx, rv, pre });
   say('Die Bande fängt sie ab und zählt …', RM ? 900 : 1300, () => { G.spy = null; });
   const attempt = (p: number): { ok: boolean; flat?: boolean; d?: string[] } => { // p colours: in every colour the highest bar is E
     const sh: number[] = [];
@@ -275,20 +298,23 @@ function chooseLock(id: string) {
     const top = counts(G.cells)[0]![0];
     say(`<span>Höchster Balken: <span class="ci">${top}</span>. Das ist bestimmt E.</span>`, 1500, () => { G.cells.forEach((x, i) => { if (x.c === top) G.spyKn[i] = 'E'; }); });
     say('<span>Dann die nächsten Balken, dann die Wörter …</span>', 1500, () => { G.cells.forEach((x, i) => { if ('ENRTI'.includes(x.p)) G.spyKn[i] = x.p; }); });
-    say('<span>Lesbar!</span>', 1200, () => { G.cells.forEach((x, i) => G.spyKn[i] = x.p); G.spy = 'cracked'; });
+    say('<span>Lesbar!</span>', 1200, () => { G.cells.forEach((x, i) => G.spyKn[i] = x.p); G.spy = 'cracked'; }, 'rand');
   } else {
     let won = false;
     for (let p = 1; p <= 5 && !won; p++) {
       const r = attempt(p);
       const lead = p === 1 ? 'Höchster Balken = E?' : `${p} Schlüssel im Wechsel? ${p} Farben, in jeder der höchste Balken = E?`;
       if (r.flat) { say(`<span>${lead} Kein Balken ragt heraus.</span>`, p > 1 ? 1000 : 1300, () => { G.P = p > 1 ? p : null; G.spyKn = G.cells.map(() => ''); }); continue; }
-      if (r.ok) { say(`<span>${lead} <b>Lesbar!</b></span>`, 1400, () => { G.P = p > 1 ? p : null; G.spyKn = r.d!.slice(); G.spy = 'cracked'; }); won = true; }
+      if (r.ok) { say(`<span>${lead} <b>Lesbar!</b></span>`, 1400, () => { G.P = p > 1 ? p : null; G.spyKn = r.d!.slice(); G.spy = 'cracked'; }, 'shift', `<span>${lead}</span>`); won = true; }
       else say(`<span>${lead} Kein Deutsch.</span>`, p > 1 ? 1000 : 1300, () => { G.P = p > 1 ? p : null; G.spyKn = r.d!.slice(); G.spy = 'try'; });
     }
     if (!won) say('<span>Mehr Farben? Dann bleiben pro Farbe kaum Zeichen zum Zählen.</span>', RM ? 1100 : 1400, () => { G.P = null; G.spyKn = G.cells.map(() => ''); G.spy = 'safe'; });
   }
   let k = 0;
-  const run = () => { const st = steps[k++]; if (!st) { finishLock(); return; } if (st.fx) st.fx(); G.say = st.s; render(); later(run, RM ? Math.min(st.ms, 900) : st.ms); };
+  const run = () => { const st = steps[k++]; if (!st) { finishLock(); return; } if (st.fx) st.fx();
+    const wait = () => later(run, RM ? Math.min(st.ms, 900) : st.ms);
+    if (st.rv) { if (st.pre) G.say = st.pre; reveal(st.rv, () => { G.say = st.s; render(); wait(); }); return; }
+    G.say = st.s; render(); wait(); };
   run();
 }
 function finishLock() {
@@ -303,8 +329,7 @@ function finishLock() {
   G.done = true; G.P = null;
   G.say = '<span class="ok">Die Bande gibt auf. Nichts zu zählen!</span>'; render();
   later(() => {
-    card('Sicher!', `<p>Wenn sich der Schlüssel <b>nie</b> wiederholt, sind die Balken flach. Es gibt kein E zum Zählen, auch nicht in Farben.</p><p>So arbeitet moderne Verschlüsselung, zum Beispiel das Schloss im Browser: Sie mischt so gründlich, dass Zählen nie hilft.</p><p class="m">${G.cracked.size ? `Vorher geknackt: ${G.cracked.size} Schloss${G.cracked.size > 1 ? 'er' : ''}.` : 'Gleich beim ersten Versuch!'}</p>`, 'Noch mal von vorn', () => load(0), stage.nextButton('Weiter'));
-    stage.finish();
+    stage.end({ title: 'Sicher!', body: `<p>Wenn sich der Schlüssel <b>nie</b> wiederholt, sind die Balken flach. Es gibt kein E zum Zählen, auch nicht in Farben.</p><p>So arbeitet moderne Verschlüsselung, zum Beispiel das Schloss im Browser: Sie mischt so gründlich, dass Zählen nie hilft.</p><p class="m">${G.cracked.size ? `Vorher geknackt: ${G.cracked.size} Schloss${G.cracked.size > 1 ? 'er' : ''}.` : 'Gleich beim ersten Versuch!'}</p>` });
   }, RM ? 600 : 1500);
 }
 
@@ -315,7 +340,7 @@ function nearWord() { // a word of 3+ letters that misses exactly one sign
     if (open.size === 1 && wd.cells.length >= 3 && wd.cells.every(i => !shown(i) || shown(i) === G.cells[i]!.p) && (!best || wd.cells.length > best.len)) best = { w, len: wd.cells.length }; });
   return best && (best as { w: number }).w;
 }
-function threeWord() { let b: number | null = null; G.words.forEach((wd, w) => { const sg = wd.cells.length === 3 && suggestions(w); if (sg && sg.length && wd.cells.some(i => !shown(i)) && (b == null || sg.length < suggestions(b)!.length)) b = w; }); return b; }
+function threeWord() { let b: number | null = null; G.words.forEach((wd, w) => { const sg = (wd.cells.length === 3 || wd.cells.length === 2) && suggestions(w); if (sg && sg.length && wd.cells.some(i => !shown(i)) && (b == null || sg.length < suggestions(b)!.length)) b = w; }); return b; }
 function hint() {
   if (G.say != null) return G.say;
   const s = G.sel;
@@ -344,11 +369,11 @@ function hint() {
   }
   if (k === 0 && G.n === 1) return '<span>Jetzt hat <b>jeder Buchstabe sein eigenes Zeichen</b>. Fang wieder mit dem höchsten Balken an.</span>';
   if (k === 1 && G.n === 1) return '<span>Und der <b>zweithöchste</b> Balken? Bei den Tasten siehst du, was im Deutschen danach kommt.</span>';
-  if (k === 2 && G.n === 1 && nearWord() == null) return '<span>Ein Wort wird <span class="ok">grün</span>, wenn es stimmt. Weiter mit den hohen Balken.</span>';
+  if (k === 2 && G.n === 1 && nearWord() == null && (threeWord() == null || G.usedSugg)) return '<span>Ein Wort wird <span class="ok">grün</span>, wenn es stimmt. Weiter mit den hohen Balken.</span>';
   const bad = G.words.map((_, w) => w).filter(w => wordState(w) === 'bad');
   if (bad.length) return `<span><span class="pat bad">${wordStr(bad[0]!)}</span> passt nicht. Ein <b>blauer</b> Buchstabe darin stimmt nicht.</span>`;
   const tw = threeWord();
-  if (tw != null && !G.usedSugg) return `<span>Tippe ein Wort mit <b>drei Buchstaben</b> an, zum Beispiel <span class="pat">${wordStr(tw)}</span>. Ich zeige dir, welche Wörter passen.</span>`;
+  if (tw != null && !G.usedSugg) return `<span>Kurze Wörter verraten viel: Nur wenige deutsche Wörter haben ${G.words[tw]!.cells.length} Buchstaben. Tippe <span class="pat">${wordStr(tw)}</span> an, ich zeige dir, welche passen.</span>`;
   const nw = nearWord();
   if (nw != null) return `<span>In <span class="pat">${wordStr(nw)}</span> fehlt nur ein Buchstabe.</span>`;
   if (k === 0) return '<span>Neue Botschaft, neue Zeichen. Du weißt, wie es geht: <b>hohe Balken zuerst</b>.</span>';
@@ -371,15 +396,18 @@ function render() {
   const showCipher = L.kind !== 'final' || G.lock;
   let flipN = 0;
   const sureS = sureSigns();
+  const rolling: { el: HTMLElement; cls: string[]; cells: { b: HTMLElement; c: string; to: string }[] }[] = [];
   const quiet = L.kind === 'sub' && !G.done && !G.sel && G.say == null && !G.words.some((_, w) => wordState(w) === 'bad');
   const near = quiet ? (!G.usedSugg && threeWord() != null ? threeWord() : nearWord()) : null;
   G.words.forEach((wd, w) => {
     const el = document.createElement('div'); el.className = 'w';
     if (w === near) el.classList.add('near');
     if (w === G.focus && G.sel) el.classList.add('foc');
-    if (L.kind !== 'final') { const st = wordState(w); if (st) el.classList.add(st);
-      if (st === 'ok' && !G.okW.has(w)) { G.okW.add(w); if (G.n > 0 && !G.full) el.classList.add('pop'); }
+    const cls: string[] = []; // the word's colour; while its letters roll it comes when the last one lands
+    if (L.kind !== 'final') { const st = wordState(w); if (st) cls.push(st);
+      if (st === 'ok' && !G.okW.has(w)) { G.okW.add(w); if (G.n > 0 && !G.full) cls.push('pop'); }
       if (st !== 'ok') G.okW.delete(w); }
+    const rolls: { b: HTMLElement; c: string; to: string }[] = [];
     wd.cells.forEach(i => {
       const x = G.cells[i]!; const b = document.createElement('button'); b.className = 'cell'; b.dataset.i = String(i);
       if (colorMode()) b.classList.add('st' + (x.li % G.P!));
@@ -388,15 +416,35 @@ function render() {
       if (top) b.classList.add('f');
       if (top && !G.full && (L.kind === 'sub') && !sureS.has(x.c)) b.classList.add('pen');
       if (L.kind === 'final' && G.lock && top) b.classList.add('spy');
-      if (top && top !== G.prev[i]) { b.classList.add('flip'); b.style.animationDelay = RM ? '0s' : Math.min(700, flipN++ * 12) + 'ms'; }
+      let face = top;
+      if (top && top !== G.prev[i]) {
+        if (fx) { rolls.push({ b, c: x.c, to: top }); face = G.prev[i]!; }
+        else { b.classList.add('flip'); b.style.animationDelay = RM ? '0s' : Math.min(700, flipN++ * 12) + 'ms'; }
+      }
       G.prev[i] = top;
-      b.innerHTML = `<span class="p">${top}</span><span class="c">${showCipher ? x.c : ''}</span>`;
+      b.innerHTML = `<span class="p">${face}</span><span class="c">${showCipher ? x.c : ''}</span>`;
       b.onclick = () => select(x.c, colOf(x), x.w);
       el.appendChild(b);
     });
     if (wd.punct) { const p = document.createElement('span'); p.className = 'punct'; p.textContent = wd.punct; el.appendChild(p); }
+    if (rolls.length) rolling.push({ el, cls, cells: rolls }); else if (cls.length) el.classList.add(...cls);
     msg.appendChild(el);
   });
+  if (fx) { // the crack reveal: word by word, each letter rolls, then lands; about 2 s for a whole message
+    const f = fx, perWord = Math.min(200, 1500 / Math.max(1, rolling.length));
+    rolling.forEach((rw, k) => {
+      let land = 0;
+      rw.cells.forEach((r, j) => {
+        const t0 = k * perWord + j * 35, frames = rollFrames(r.c, r.to, f.mode), p = r.b.querySelector('.p')!;
+        frames.forEach((s, m) => later(() => { r.b.classList.add('roll'); p.textContent = s; }, t0 + m * FRAME));
+        const t1 = t0 + frames.length * FRAME;
+        later(() => { r.b.classList.remove('roll'); r.b.classList.add('land'); p.textContent = r.to; }, t1);
+        land = Math.max(land, t1);
+      });
+      later(() => { if (rw.cls.length) rw.el.classList.add(...rw.cls); }, land);
+      f.end = Math.max(f.end, land + 350);
+    });
+  }
   // colour count picker
   const per = $('#per'); const showPer = G.phase === 'P'; per.classList.toggle('hidden', !showPer);
   if (showPer) { per.innerHTML = '<span>Farben:</span>'; [2, 3, 4, 5].forEach(p => { const b = document.createElement('button'); b.textContent = String(p); b.dataset.p = String(p); if (G.P === p) b.classList.add('on'); if (G.P == null) b.classList.add('pulse'); b.onclick = () => setP(p); per.appendChild(b); }); }

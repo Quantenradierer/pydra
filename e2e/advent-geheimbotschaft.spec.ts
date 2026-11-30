@@ -29,9 +29,7 @@ test('door 3 opens the Geheimbotschaft and the tallest bar cracks Botschaft 1', 
   await page.getByTestId('gb-card-button').click();
   await expect(stage.locator('#gb-lvl')).toHaveText('Botschaft 2 von 5');
 
-  // ✕ closes the game; "Weiterspielen" brings it back as it was.
+  // ✕ leaves the door straight back to the calendar.
   await page.getByTestId('stage-exit').click();
-  await expect(stage).toBeHidden();
-  await page.getByTestId('stage-resume').click();
-  await expect(stage.locator('#gb-lvl')).toHaveText('Botschaft 2 von 5');
+  await expect(page.getByTestId('advent-day-3')).toBeVisible();
 });

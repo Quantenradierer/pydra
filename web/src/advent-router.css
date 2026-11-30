@@ -218,11 +218,28 @@
 .advent-router #rs-slip.info{position:static;z-index:auto;pointer-events:auto}
 /* ---------- port: the stage's exit button and the end card's Weiter ---------- */
 .advent-router .rs-right{display:flex;align-items:center;gap:8px}
-.advent-router #rs-top .advent-stage-exit{height:30px;min-width:30px;font-size:14px}
 .advent-router .rs-app > .advent-stage-exit{position:absolute;top:10px;right:10px;z-index:6}
 .advent-router .rs-btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 /* the app's button:hover colours the border; .win keeps its own */
 @media (hover: hover){
   .advent-router .win:hover:not(:disabled){border-color:var(--cardline)}
   .advent-router .win.lit:hover:not(:disabled){border-color:#d9a400}
+}
+/* ---------- Days 2 and 3: Day 1's houses, the drop rules and the bin beside the Internet ---------- */
+.advent-router .netrow{grid-column:1 / span 2;display:flex;gap:8px;min-width:0}
+.advent-router .netrow .bld.net{flex:1;min-width:0;gap:8px;padding:6px 12px}
+.advent-router .netrow .bld.net .else1{white-space:normal;font-size:13px;line-height:1.15}
+.advent-router .bld.bin{flex:0 0 84px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;border-radius:14px;color:var(--c);font:inherit;font-weight:800;font-size:13px;text-align:center}
+.advent-router .bld.bin .x{font-size:22px;line-height:1}
+.advent-router .bld.bin:active{transform:translateY(2px)}
+.advent-router .bld.bin.right{animation:rs-pulse .5s ease-in-out 3}
+.advent-router .bld.bin .bub{left:auto;right:0;width:230px}
+.advent-router .bld.bin .bub:after{left:auto;right:30px}
+.advent-router #rs-drules{width:100%;max-width:370px;display:flex;align-items:flex-start;gap:8px;background:var(--card);border:1px solid var(--cardline);border-radius:12px;padding:5px 8px;font-size:13px;line-height:1.3}
+.advent-router #rs-drules .door{flex:none;white-space:nowrap}
+.advent-router #rs-drules div{display:flex;flex-direction:column}
+.advent-router .pc .rcpt.unk{color:var(--bad)}
+.advent-router .pc .from .via{font-size:13px;padding:0 7px}
+@media (prefers-reduced-motion: reduce){
+  .advent-router .bld.bin.right{animation:none;box-shadow:inset 0 0 0 4px var(--c)}
 }

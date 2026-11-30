@@ -972,6 +972,32 @@
   font-weight: 600;
 }
 
+.advent-end,
+.advent-end-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.advent-end-body p,
+.advent-end-body h3 {
+  margin: 0;
+}
+
+.advent-end-body .m {
+  opacity: 0.75;
+}
+
+.advent-final-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.advent-final-buttons .advent-next {
+  flex: 1 1 10rem;
+}
+
 .advent-resolution {
   display: flex;
   flex-direction: column;
@@ -1018,23 +1044,20 @@ html.advent-stage-open body {
 }
 .advent-stage-exit {
   flex: none;
-  min-width: 36px;
+  /* One look in every door: the games' CSS may place it, but never resize it. */
+  min-width: 40px;
   min-height: 0;
-  height: 36px;
+  height: 40px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 20px;
   background: rgb(128 128 128 / 0.18);
   color: inherit;
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
-}
-.advent-stage-exit.ready {
-  background: #2f9e5a;
-  color: #fff;
 }

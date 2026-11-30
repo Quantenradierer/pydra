@@ -257,4 +257,3 @@
 .advent-geschichten .kwg i:nth-child(3n+2){background:var(--fg)}
 .advent-geschichten .kw small{color:var(--muted);font-size:12px}
 /* the stage's exit button sits in the top bar where the "Geschichten" button was; kept at that button's height */
-.advent-geschichten #gs-top .advent-stage-exit{height:30px;min-width:30px;font-size:13px;font-weight:800}

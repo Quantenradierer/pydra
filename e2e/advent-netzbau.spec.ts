@@ -45,16 +45,6 @@ test('Netzbau (door 1): the guided opening, houses pass data on, pause, game ove
   await expect.poll(() => page.evaluate(() => (window as unknown as { __net: Net }).__net.G.tut)).toBe(2);
   expect(await page.evaluate(() => (window as unknown as { __net: Net }).__net.G.toast?.msg)).toBe('Häuser leiten Daten weiter!');
 
-  // Closing the game holds the world still; "Weiterspielen" goes on.
-  await page.getByTestId('stage-exit').click();
-  await expect(page.getByTestId('stage')).toBeHidden();
-  const t0 = await page.evaluate(() => (window as unknown as { __net: Net }).__net.G.t);
-  await page.waitForTimeout(600);
-  expect(await page.evaluate(() => (window as unknown as { __net: Net }).__net.G.t)).toBe(t0);
-  await page.getByTestId('stage-resume').click();
-  await expect(page.getByTestId('stage')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __net: Net }).__net.G.t)).toBeGreaterThan(t0);
-
   // Doing nothing more: the houses' rings run out, three lives are lost (deliveries are picked so time goes on).
   await expect
     .poll(
@@ -68,16 +58,18 @@ test('Netzbau (door 1): the guided opening, houses pass data on, pause, game ove
       { timeout: 90_000, intervals: [250] },
     )
     .toBe(true);
-  await expect(page.getByTestId('nb-end')).toBeVisible();
-  await expect(page.getByTestId('nb-end')).toContainText('Daten');
-  await expect(page.getByTestId('nb-again')).toHaveText('Noch mal');
-  await expect(page.getByTestId('stage-exit')).toHaveClass(/ready/);
-  await page.getByTestId('stage-next').click();
-
-  // No quiz: straight to the Auflösung.
+  // One final page: the game's end (score, why), the Auflösung, "Noch mal" and "Zurück zum Kalender".
   await expect(page.getByTestId('stage')).toBeHidden();
-  await expect(page.getByTestId('advent-resolution')).toBeVisible();
+  await expect(page.getByTestId('advent-end')).toContainText('Daten');
   await expect(page.getByTestId('advent-resolution')).toContainText('Redundanz');
+  await expect(page.getByTestId('advent-again')).toHaveText('Noch mal');
+  await expect(page.getByTestId('advent-done')).toHaveText('Zurück zum Kalender');
+  // "Noch mal" starts the game fresh.
+  await page.getByTestId('advent-again').click();
+  await expect(page.getByTestId('stage')).toBeVisible();
+  await expect(page.getByTestId('nb-hint')).toHaveText('Tippe das Haus an.');
+  await page.getByTestId('stage-exit').click();
+  await expect(page.getByTestId('advent-day-1')).toHaveClass(/finished/);
 });
 
 test('Netzbau: a later delivery brings a Funkmast; it is placed by a tap and goes on air with one cable', async ({ page }) => {

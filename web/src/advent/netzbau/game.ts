@@ -1,7 +1,7 @@
 /**
  * Netzbau, the game of advent door NB: a near line-by-line TypeScript port of prototypes/netzbau/index.html
  * (the version the user accepted). Same tuning, texts, hints, drawing and pacing; see docs/advent-netzbau.md for
- * the few changes the app forces (scoped DOM and CSS, pause/resume, dispose, the exit and "Weiter" buttons).
+ * the few changes the app forces (scoped DOM and CSS, pause/resume, dispose, the exit button, the end on the door's final page).
  */
 import type { Stage, StageGame } from '../stage.ts';
 
@@ -124,12 +124,6 @@ const HTML = `<div class="nb-app">
   </div>
   <div class="nb-hint" data-testid="nb-hint"></div>
   <canvas class="nb-cv" data-testid="nb-canvas"></canvas>
-  <div class="nb-end hidden" data-testid="nb-end">
-    <h2 class="nb-endT">Netz verloren</h2>
-    <p class="nb-endWhy"></p>
-    <p class="m nb-endStats"></p>
-    <button type="button" class="nb-again" data-testid="nb-again">Noch mal</button>
-  </div>
   <div class="nb-tray hidden" data-testid="nb-tray"><div class="th">Pause · Lieferung: wähle eins</div><div class="cards"></div></div>
   <button type="button" class="nb-chip hidden" data-testid="nb-chip"></button>
 </div>`;
@@ -139,7 +133,6 @@ export function startNetzbau(stage: Stage): StageGame {
   host.innerHTML = HTML;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => host.querySelector(s) as T;
   $('.nb-hud').append(stage.exitButton);
-  $('.nb-again').after(stage.nextButton('Weiter'));
   const cv = $<HTMLCanvasElement>('.nb-cv'),
     ctx = cv.getContext('2d') as CanvasRenderingContext2D;
   const RM = stage.reducedMotion;
@@ -1121,19 +1114,21 @@ export function startNetzbau(stage: Stage): StageGame {
     const c: Record<string, number> = {};
     for (const w of G.stats.lost) c[w] = (c[w] || 0) + 1;
     const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0];
-    $('.nb-endT').textContent = sc + ' Daten' + (sc > best && best ? ' · Rekord!' : '');
-    $('.nb-endWhy').textContent =
+    const title = sc + ' Daten' + (sc > best && best ? ' · Rekord!' : '');
+    const why =
       top === 'nur ein Weg'
         ? 'Häuser mit nur einem Weg gingen offline, als der Bagger kam.'
         : top === 'kein Kabel'
           ? 'Neue Häuser bekamen kein Kabel. Tipp: Alte Kabel abbauen gibt Kabel zurück.'
           : 'Zu viele Daten auf einem Kabel. Ein zweiter Weg teilt die Last.';
-    $('.nb-endStats').textContent = fmt(G.t) + ' · ' + G.stats.houses + ' Häuser · ' + G.stats.saved + ' von ' + G.stats.digs + ' Baggern ohne Ausfall' + (best && sc <= best ? ' · Rekord: ' + best : '');
+    const stats = fmt(G.t) + ' · ' + G.stats.houses + ' Häuser · ' + G.stats.saved + ' von ' + G.stats.digs + ' Baggern ohne Ausfall' + (best && sc <= best ? ' · Rekord: ' + best : '');
     clearTimeout(endTimer);
     endTimer = window.setTimeout(
       () => {
-        $('.nb-end').classList.remove('hidden');
-        stage.finish(); // the door may go on (a second game over does nothing more)
+        // the game over card goes on the door's final page (its "Noch mal" starts a new game)
+        const body = document.createDocumentFragment();
+        body.append(Object.assign(document.createElement('p'), { textContent: why }), Object.assign(document.createElement('p'), { className: 'm', textContent: stats }));
+        stage.end({ title, body });
       },
       RM ? 0 : 900,
     );
@@ -1986,12 +1981,6 @@ export function startNetzbau(stage: Stage): StageGame {
     draw();
     raf = requestAnimationFrame(frame);
   }
-  $('.nb-again').onclick = () => {
-    $('.nb-end').classList.add('hidden');
-    shownScore = -1;
-    newGame();
-    updateHud();
-  };
   raf = requestAnimationFrame((t) => {
     last = t;
     frame(t);

@@ -97,8 +97,8 @@ export function startUptime(stage: Stage): StageGame {
   $('.up-top').append(stage.exitButton);
   // first-time lessons (lessons.ts) only in the game the player sees
   LESSONS.on = true;
-  const nextBtn = stage.nextButton('Weiter');
-  $('.up-endB').append(nextBtn);
+  // ✕ always goes straight back to the calendar (stage.ts); the shop is saved first so "Weiterspielen" can go on.
+  stage.exitButton.addEventListener('click', () => { if (!G.over) writeSave(); }, { capture: true });
   const body = $('.up-body'), mapEl = $('.up-map'), page = $('.up-page'), acts = $('.up-acts');
   const RM = stage.reducedMotion;
   const Q = new URLSearchParams(location.search);
@@ -915,19 +915,30 @@ export function startUptime(stage: Stage): StageGame {
     choose('net', 'Geschäft');
   });
 
-  function showEnd(win: boolean) {
-    const days = Math.floor(G.t / DAY) + 1;
-    $('.up-endT').textContent = win ? 'Börsengang!' : 'Pleite';
-    $('.up-endWhy').textContent = win
+  /** The end's text: why it ended and the numbers; on the final page as plain paragraphs. */
+  function endWhy(win: boolean): string {
+    return win
       ? 'Dein Shop ist an der Börse. ' + num(G.cust) + ' Kunden, ' + String((availability() * 100).toFixed(1)).replace('.', ',') + ' % verfügbar.'
       : 'Die Rechnungen sind höher als der Umsatz, und das Konto ist leer.' + (finished ? '' : ' Das Türchen geht weiter, sobald dein Shop die Phase Startup erreicht (' + num(STAGES[1]!.at) + ' Kunden). Versuch es noch mal.');
-    const st: [string, string][] = [['Tag ' + days, 'erreicht'], [STAGES[G.stage]!.n, 'Phase'], [num(G.custMax), 'Kunden (höchstens)'], [String(G.stats.incidents), 'Ausfälle']];
-    $('.up-endStats').innerHTML = st.map(([a, b]) => '<div><b>' + a + '</b><small>' + b + '</small></div>').join('');
-    $('.up-end').classList.toggle('win', win);
-    $('.up-end').classList.toggle('lose', !win);
-    $('.up-again').textContent = win ? 'Weiterspielen' : 'Nochmal';
-    // the way on in the door only once the game's real goal was reached (Startup or the IPO), not after a bankruptcy before it
-    nextBtn.hidden = !finished;
+  }
+  function endStats(): [string, string][] {
+    return [['Tag ' + (Math.floor(G.t / DAY) + 1), 'erreicht'], [STAGES[G.stage]!.n, 'Phase'], [num(G.custMax), 'Kunden (höchstens)'], [String(G.stats.incidents), 'Ausfälle']];
+  }
+  function endBody(why: boolean, win = false): string {
+    return (why ? '<p>' + endWhy(win) + '</p>' : '') + '<p class="m">' + endStats().map(([a, b]) => a + ' ' + b).join(' · ') + '</p>' + (G.over ? '' : '<p>Mit „Noch mal“ und „Weiterspielen“ geht dein Shop weiter.</p>');
+  }
+  function showEnd(win: boolean) {
+    // the game's real goal was reached (Startup or the IPO): the end goes on the door's final page
+    if (finished || win) {
+      if (!G.over) writeSave();
+      stage.end({ title: win ? 'Börsengang!' : 'Pleite', body: endBody(true, win) });
+      return;
+    }
+    // a bankruptcy before Startup: the game's own card, try again
+    $('.up-endT').textContent = 'Pleite';
+    $('.up-endWhy').textContent = endWhy(false);
+    $('.up-endStats').innerHTML = endStats().map(([a, b]) => '<div><b>' + a + '</b><small>' + b + '</small></div>').join('');
+    $('.up-end').classList.add('lose');
     $('.up-end').classList.remove('hidden');
   }
   $('.up-again').addEventListener('click', () => {
@@ -975,10 +986,8 @@ export function startUptime(stage: Stage): StageGame {
       setH($('.up-pc'), pageLinks(Wr));
       lessonScroll();
       if (tick) incident();
-      if (!finished && (G.stage >= 1 || G.ipo)) {
-        finished = true;
-        stage.finish(); // the door may go on; the game goes on as long as the player likes
-      }
+      // the door's goal: from here on, leaving or the end goes to the door's final page
+      if (!finished && (G.stage >= 1 || G.ipo)) finished = true;
       if (G.over && !endShown) {
         endShown = true;
         writeSave();

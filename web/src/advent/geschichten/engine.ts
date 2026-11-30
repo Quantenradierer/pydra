@@ -5,8 +5,8 @@
  * The prototype's globals live on here as module state: one game is mounted at a time (the stage is full screen), and
  * `mountGeschichte` resets all of it on mount; `dispose` bumps RUN, clears every timer and interval and removes the
  * listener. Changes forced by the app: the DOM sits in the stage host (ids prefixed `gs-`), the top bar holds
- * `stage.exitButton` instead of the "Geschichten" picker button, and the last card ("Fall gelöst!") calls
- * `stage.finish()` and has "Weiter" (→ `stage.next()`) instead of "Andere Geschichte".
+ * `stage.exitButton` instead of the "Geschichten" picker button, and the last card ("Fall gelöst!") is not shown in the
+ * game: its text goes to `stage.end()`, onto the door's final page (with "Noch mal" instead of "Nochmal spielen").
  */
 import type { Stage, StageGame } from '../stage.ts';
 
@@ -195,12 +195,12 @@ async function runStage(si: number): Promise<void> {
   }
   if (t !== RUN) return;
   const last = si === S.stages.length - 1;
-  // the app: the door may go on once the case is solved; "Weiter" leaves the game (was "Andere Geschichte")
-  if (last) STAGE.finish();
-  const k = await card(`<h2>${last ? 'Fall gelöst!' : `Stufe ${si + 1} geschafft`}</h2>${out ? `<p>${out}</p>` : ''}<p class="m">${ST.lesson}</p>${ST.talk ? talkHTML(S, ST.talk) : ''}`,
-    last ? [['next', 'Weiter'], ['again', 'Nochmal spielen']] : [['go', `Weiter: ${S.stages[si + 1]!.t}`]]);
+  const text = `${out ? `<p>${out}</p>` : ''}<p class="m">${ST.lesson}</p>${ST.talk ? talkHTML(S, ST.talk) : ''}`;
+  // the app: the solved case is the door's end; its card goes on the door's final page
+  if (last) { STAGE.end({ title: 'Fall gelöst!', body: text }); return; }
+  await card(`<h2>Stufe ${si + 1} geschafft</h2>${text}`, [['go', `Weiter: ${S.stages[si + 1]!.t}`]]);
   if (t !== RUN) return;
-  if (!last) void runStage(si + 1); else if (k === 'again') void startStory(G.sid, 0); else STAGE.next();
+  void runStage(si + 1);
 }
 
 const SKELETON = `<div id="gs-app">

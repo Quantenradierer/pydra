@@ -25,6 +25,10 @@ test('door 5: Du bist die CPU opens full screen and the guided first line puts 5
   await expect(stage.locator('#cpu-r-rax .v')).toHaveText('5');
   await expect(stage.locator('#cpu-ln-1')).toHaveClass(/cur/);
   await expect(stage.locator('#cpu-hint')).toContainText('✓ rax ist jetzt 5. rip ist eine Zeile weitergerückt.');
+  // The coach marks an instruction only the first time: the next mov has no mark and the plain question.
+  await expect(stage.locator('.pulse')).toHaveCount(0);
+  await expect(stage.locator('#cpu-hint')).not.toHaveClass(/coach/);
+  await expect(stage.locator('#cpu-hint')).toContainText('Welches Register ändert sich?');
 
   // A wrong register explains itself in red.
   await stage.locator('#cpu-r-rcx').click();
@@ -44,11 +48,16 @@ test('door 10: Teil 2 opens at its own intro and level 1 writes into memory', as
   await stage.getByRole('button', { name: 'Programm starten' }).click();
 
   await expect(stage.locator('#cpu-top')).toContainText('Teil 2 · Level 1/9');
-  await expect(stage.locator('#cpu-hint')).toHaveText('Was ändert sich? Tippe es an.');
+  // Teil 2 can be played alone: its first mov is coached too.
+  await expect(stage.locator('#cpu-r-rax')).toHaveClass(/pulse/);
+  await expect(stage.locator('#cpu-hint')).toContainText('Tippe auf rax.');
   await stage.locator('#cpu-r-rax').click();
   await stage.locator('#cpu-k7').click();
   await stage.locator('#cpu-ok').click();
   await expect(stage.locator('#cpu-ln-1')).toHaveClass(/cur/);
+  // mov [8], rax is new in Teil 2: the coach marks the memory cell before any tap.
+  await expect(stage.locator('#cpu-r-m8')).toHaveClass(/pulse/);
+  await expect(stage.locator('#cpu-hint')).toContainText('Tippe [8] an.');
   await stage.locator('#cpu-r-m8').click();
   await stage.locator('#cpu-k7').click();
   await stage.locator('#cpu-ok').click();

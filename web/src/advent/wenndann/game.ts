@@ -6,8 +6,8 @@
  * program carries over from level to level as in the prototype. Port changes: the DOM lives in the stage host (ids
  * carry the prefix wd-), the stage's exit button sits in the header, the animation loop stops in dispose() and holds
  * still while the stage is closed, the reached level and the program are saved in localStorage (a reload continues
- * there), a later part's first intro starts with a short recap, and the end card calls stage.finish() and has the
- * door's "Weiter" next to "Nochmal von vorn".
+ * there), a later part's first intro starts with a short recap, and the last level's result card and the part's
+ * end card are not shown in the game: together they go to stage.end(), onto the door's final page.
  */
 import type { Stage, StageGame } from '../stage.ts';
 import { A, BAT, C, H, LV, PARTS, W, createSim, runLevel, type Act, type Bot, type Cond, type Rule } from './logic.ts';
@@ -51,7 +51,7 @@ export function startGame(stage: Stage, partNo: 1 | 2 | 3 | 4): StageGame {
   <div id="wd-prog"></div>
 </div>
 <div id="wd-sheet"><div class="in"><h2 id="wd-shT"></h2><div class="slow">Zeitlupe, solange du wählst.</div><div id="wd-opts"></div><button type="button" id="wd-shx">Abbrechen</button></div></div>
-<div id="wd-ov"><div class="card"><h2 id="wd-ovT"></h2><div id="wd-ovB"></div><button type="button" id="wd-go"></button><div id="wd-ovX"></div></div></div>`;
+<div id="wd-ov"><div class="card"><h2 id="wd-ovT"></h2><div id="wd-ovB"></div><button type="button" id="wd-go"></button></div></div>`;
   const $ = (id: string) => host.querySelector<HTMLElement>('#wd-' + id)!;
   $('ttl').parentElement!.appendChild(stage.exitButton);
 
@@ -80,8 +80,9 @@ export function startGame(stage: Stage, partNo: 1 | 2 | 3 | 4): StageGame {
   function finish() {
     const win = S.result === 'win';
     const lv = L();
-    if (win) {
-      show(`Geschafft: ${S.saved} von ${lv.n}`, [S.lost || S.planks ? `${S.planks ? S.planks + ' im Loch abgeschaltet, ' : ''}${S.lost} kaputt.` : 'Kein Bot verloren.', lv.lesson], S.lvl === part.to - 1 ? 'Zum Ende' : 'Weiter');
+    if (win && S.lvl === part.to - 1) endCard(lv);
+    else if (win) {
+      show(`Geschafft: ${S.saved} von ${lv.n}`, [S.lost || S.planks ? `${S.planks ? S.planks + ' im Loch abgeschaltet, ' : ''}${S.lost} kaputt.` : 'Kein Bot verloren.', lv.lesson], 'Weiter');
     } else {
       const parts = [S.planks ? `${S.planks} im Loch abgeschaltet` : '', S.lost ? `${S.lost} kaputt` : ''].filter(Boolean).join(', ');
       show(`Nur ${S.saved} von ${lv.n} angekommen`, [`Du brauchst ${lv.need}. ${parts ? 'Verloren: ' + parts + '.' : ''}`, S.lastBad || '', 'Dein Programm bleibt. Ändere es und lass die Bots nochmal laufen.'], 'Nochmal');
@@ -90,7 +91,7 @@ export function startGame(stage: Stage, partNo: 1 | 2 | 3 | 4): StageGame {
   function show(t: string, ps: string[], btn: string) {
     $('ovT').textContent = t;
     $('ovB').innerHTML = ps.filter(Boolean).map((p, i) => `<p class="${i ? 'l' : ''}">${p}</p>`).join('');
-    $('go').textContent = btn; $('ovX').replaceChildren(); $('ov').classList.add('on');
+    $('go').textContent = btn; $('ov').classList.add('on');
   }
   function intro() {
     sim.resetLevel();
@@ -101,25 +102,21 @@ export function startGame(stage: Stage, partNo: 1 | 2 | 3 | 4): StageGame {
     say(''); render(); renderProg();
   }
   function say(t: string) { S.msg = t; S.msgKind = ''; const m = $('msg'); m.textContent = t; m.className = ''; }
-  function endCard() {
+  /** Port: the last level's result and the part's end card are one: the door's final page (its "Noch mal" starts the part again). */
+  function endCard(lv: ReturnType<typeof L>) {
     S.phase = 'end';
     writeSave(part.no, null);
-    show(`Teil ${part.no} geschafft`, part.end, 'Nochmal von vorn');
-    // Port: the part's end is the door's end: finish() and the door's Weiter on the card.
-    stage.finish();
-    const next = stage.nextButton('Weiter');
-    next.id = 'wd-next';
-    $('ovX').replaceChildren(next);
+    const ps = [`Geschafft: ${S.saved} von ${lv.n}. ${S.lost || S.planks ? `${S.planks ? S.planks + ' im Loch abgeschaltet, ' : ''}${S.lost} kaputt.` : 'Kein Bot verloren.'}`, lv.lesson, ...part.end];
+    stage.end({ title: `Teil ${part.no} geschafft`, body: ps.map((p, i) => `<p class="${i === 1 ? 'm' : ''}">${p}</p>`).join('') });
   }
   $('go').onclick = () => {
     $('ov').classList.remove('on');
     if (S.phase === 'intro') startRun();
     else if (S.phase === 'result') {
       if (S.result === 'win') {
-        if (S.lvl < part.to - 1) { S.lvl++; intro(); }
-        else endCard();
+        S.lvl++; intro();
       } else startRun();
-    } else if (S.phase === 'end') { S.lvl = part.from; S.prog = part.start.map((r) => ({ ...r })); intro(); }
+    }
     renderProg();
   };
   $('pause').onclick = () => { if (S.phase !== 'play') return; paused = !paused; $('pause').classList.toggle('on', paused); $('pause').textContent = paused ? 'Weiter' : 'Pause'; };

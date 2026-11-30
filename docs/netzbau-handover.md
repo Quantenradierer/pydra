@@ -38,7 +38,7 @@ Phone portrait (390×844), tap only, German, dark and light mode, reduced motion
 
 The Advent calendar framework is in the repo but has no built door:
 
-- `web/src/advent/door.ts`: a door is story → steps → "Wo gibt es das heute?" → Auflösung. A `play` step mounts a widget (`mount(ctx)` returns `{ root, showHelp?, dispose? }`) and calls `ctx.done()` when the player made it; `ctx.reducedMotion` is passed in. Three help levels ("Rat des Hofgelehrten").
+- `web/src/advent/door.ts`: a door is story → steps → one final page (the game's end, Auflösung, "Noch mal", "Zurück zum Kalender"). A `play` step mounts a widget (`mount(ctx)` returns `{ root, showHelp?, dispose? }`) and calls `ctx.end(summary)` when the player made it (full-screen games: `stage.end()`; the game over card goes there); `ctx.reducedMotion` is passed in. Three help levels ("Rat des Hofgelehrten").
 - `web/src/advent/doors/index.ts`: `DOORS = {}` (empty).
 - `web/src/advent/calendar.ts`: `DAY_TO_DOOR`, day 1 is `'T4'` (provisional). Every open day currently shows "wird noch gebaut".
 - `web/src/views/advent.ts`: plays a door in the shared frame.

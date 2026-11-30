@@ -43,6 +43,10 @@
 .advent-stage .advent-geheimbotschaft .cell.pen .p{color:var(--acc);font-style:italic;font-weight:600}
 .advent-stage .advent-geheimbotschaft .cell.flip .p{animation:gb-fl .35s both}
 @keyframes gb-fl{0%{transform:rotateX(90deg);opacity:0}100%{transform:none;opacity:1}}
+/* The crack reveal: a rolling letter shows in the secret-sign colour, then lands with a small pop. */
+.advent-stage .advent-geheimbotschaft .cell.roll .p{color:var(--ci);font-style:normal}
+.advent-stage .advent-geheimbotschaft .cell.land .p{animation:gb-land .3s both}
+@keyframes gb-land{0%{transform:scale(1.45)}100%{transform:none}}
 .advent-stage .advent-geheimbotschaft .cell.st0 .c{color:var(--s0)}.advent-stage .advent-geheimbotschaft .cell.st1 .c{color:var(--s1)}.advent-stage .advent-geheimbotschaft .cell.st2 .c{color:var(--s2)}.advent-stage .advent-geheimbotschaft .cell.st3 .c{color:var(--s3)}.advent-stage .advent-geheimbotschaft .cell.st4 .c{color:var(--s4)}
 .advent-stage .advent-geheimbotschaft .cell.st0 .p{border-bottom-color:var(--s0)}.advent-stage .advent-geheimbotschaft .cell.st1 .p{border-bottom-color:var(--s1)}.advent-stage .advent-geheimbotschaft .cell.st2 .p{border-bottom-color:var(--s2)}.advent-stage .advent-geheimbotschaft .cell.st3 .p{border-bottom-color:var(--s3)}.advent-stage .advent-geheimbotschaft .cell.st4 .p{border-bottom-color:var(--s4)}
 .advent-stage .advent-geheimbotschaft .punct{font-size:17px;font-weight:800;line-height:20px;margin-left:-1px}
@@ -99,6 +103,5 @@
 .advent-stage .advent-geheimbotschaft .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){.advent-stage .advent-geheimbotschaft *{animation:none!important;transition:none!important}.advent-stage .advent-geheimbotschaft .bar.pulse{background:var(--accbg)}.advent-stage .advent-geheimbotschaft #gb-per button.pulse{border-color:var(--acc)}}
 /* The stage's exit button in the top bar: 32px tall, negative margins keep #top at its 32px height. And the end card's "Weiter". */
-.advent-stage .advent-geheimbotschaft #gb-top .advent-stage-exit{height:32px;min-height:0;min-width:32px;margin:-5px 0 -5px auto}
-.advent-stage .advent-geheimbotschaft #gb-card .advent-stage-next,.advent-stage .advent-geheimbotschaft #gb-card:has(.advent-stage-next) #gb-cBtn{margin:10px 4px 0}
+.advent-stage .advent-geheimbotschaft #gb-top .advent-stage-exit{margin:-5px 0 -5px auto}
 

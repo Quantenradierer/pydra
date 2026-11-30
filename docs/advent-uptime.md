@@ -65,8 +65,9 @@ The database's cost per request grows with the customers (bigger tables), so it 
 - "Tempo" 1×/2×/3× in the tab "Geschäft" (the arc is long).
 - Bankruptcy after 15 s below zero (the prototype: 20 s, see „Tempo“). It does not end the door: the end card says how far the door is
   (Startup at 400 customers) and offers „Nochmal“ (a new game with the same shop); ✕ leaves as usual.
-  The door goes on (✕ turns into „Weiter“, the end card shows „Weiter“ too) only once the Startup phase or the IPO
-  was reached, then straight to the Auflösung (no quiz).
+  Once the Startup phase or the IPO was reached, the game's end is the door's end: bankruptcy, the IPO or ✕ save the
+  game and go to `stage.end()`, the door's one final page (end text and numbers, Auflösung, „Noch mal“, „Zurück zum
+  Kalender“). „Noch mal“ opens the start screen again, whose „Weiterspielen“ goes on with the saved shop.
 
 ## UX pass for newcomers
 For a player who has never heard of Postgres, Prometheus or Kubernetes. No mechanic, number or phase changed.

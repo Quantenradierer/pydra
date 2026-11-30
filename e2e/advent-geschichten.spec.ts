@@ -14,13 +14,13 @@ async function openStory(page: Page, day: number, title: string) {
 }
 
 test('Die Postkarten: turning the first card back one step', async ({ page }) => {
-  const stage = await openStory(page, 2, 'Die Postkarten');
+  const stage = await openStory(page, 11, 'Die Postkarten');
   await stage.locator('[data-k="p"]').click();
   await expect(stage.locator('#gs-plabel')).toContainText('Zurückgedreht um 1 Stelle');
 });
 
 test('Die Fässer: turning the place digit one up', async ({ page }) => {
-  const stage = await openStory(page, 6, 'Die Fässer');
+  const stage = await openStory(page, 18, 'Die Fässer');
   await stage.getByRole('button', { name: 'Ziffer +1' }).click();
   await expect(stage.locator('#gs-plabel')).toContainText('Jonas fährt zu: Platz 3 (Wald)');
 });
@@ -32,7 +32,7 @@ test('Der Leuchtturm: passing on the first grid', async ({ page }) => {
 });
 
 test('Das Losungswort: noting the password', async ({ page }) => {
-  const stage = await openStory(page, 11, 'Das Losungswort');
+  const stage = await openStory(page, 2, 'Das Losungswort');
   await stage.locator('[data-k="w:EISVOGEL"]').click();
   await expect(stage.locator('#gs-strip')).toContainText('Losung: EISVOGEL');
 });
@@ -44,7 +44,7 @@ test('Die Kleinanzeigen: reading the first letters', async ({ page }) => {
 });
 
 test('Die Goldmaske: finding what they want to steal', async ({ page }) => {
-  const stage = await openStory(page, 18, 'Die Goldmaske');
+  const stage = await openStory(page, 6, 'Die Goldmaske');
   await stage.locator('[data-k="w:GOLDMASKE"]').click();
   await expect(stage.locator('#gs-strip')).toContainText('Goldmaske');
 });

@@ -12,23 +12,23 @@ import { DOORS } from './doors/index.ts';
 /** Day → door code. PROVISIONAL: the final order and the doors themselves are still open. Only doors in `DOORS` are built. */
 export const DAY_TO_DOOR: readonly string[] = [
   'NB', // 1  Netzbau
-  'PK', // 2  Die Postkarten (Geschichten)
+  'LW', // 2  Das Losungswort (Geschichten)
   'GB', // 3  Geheimbotschaft knacken
   'RS', // 4  Der Router
   'CPU1', // 5  Du bist die CPU
-  'FA', // 6  Die Fässer (Geschichten)
+  'GM', // 6  Die Goldmaske (Geschichten)
   'WD1', // 7  Wenn – dann
   'C7', // 8  Die Sanduhr der Audienz
   'LT', // 9  Der Leuchtturm (Geschichten)
   'CPU2', // 10 Du bist die CPU, Teil 2
-  'LW', // 11 Das Losungswort (Geschichten)
+  'PK', // 11 Die Postkarten (Geschichten)
   'C1', // 12 Tintenfass und Feder
   'WD2', // 13 Wenn – dann, Teil 2
   'T9', // 14 Die Gänge unter St. Gallus
   'KA', // 15 Die Kleinanzeigen (Geschichten)
   'N5', // 16 Der Brief im Fluss
   'WD3', // 17 Wenn – dann, Teil 3
-  'GM', // 18 Die Goldmaske (Geschichten)
+  'FA', // 18 Die Fässer (Geschichten)
   'N11', // 19 Die Marktordnung
   'S12', // 20 Der Brief im Stiefel
   'UE', // 21 Die Übergabe (Geschichten, Teil 2 der Goldmaske)

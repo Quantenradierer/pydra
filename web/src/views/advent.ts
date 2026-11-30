@@ -1,13 +1,13 @@
 /**
  * The advent calendar (route `#/advent`): 24 doors, one opens each day in December, and the shared door frame every
- * door is played in: story → steps (decisions with their scenes, or the door's own game) → "Wo gibt es das heute?" →
- * Auflösung. The "Rat des Hofgelehrten" button gives the current step's help one level at a time.
+ * door is played in: story → steps (decisions with their scenes, or the door's own game) → the final page (the game's
+ * end, the Auflösung, "Noch mal" and "Zurück zum Kalender"). The "Rat des Hofgelehrten" button gives the current step's help one level at a time.
  *
  * The calendar is German only (its stories are written in German); only its card on Home is translated.
  */
 import type { App, Screen } from '../app.ts';
 import { daysUntilStart, openDays, type DayEntry } from '../advent/calendar.ts';
-import type { ChoiceStep, Door, PlayStep, PlayWidget, Text } from '../advent/door.ts';
+import type { ChoiceStep, Door, EndSummary, PlayStep, PlayWidget, Text } from '../advent/door.ts';
 import { lightsGame } from '../advent/lights-view.ts';
 import { doorTree } from '../advent/tree-view.ts';
 import { h, svg } from '../dom.ts';
@@ -22,15 +22,6 @@ function para(text: Text, attrs: Record<string, string> = {}): HTMLParagraphElem
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function shuffled<T>(items: readonly T[], random: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
 
 /** The status line on top of the calendar (and on Home, translated there). */
 function todayLine(app: App): string {
@@ -48,7 +39,7 @@ function todayLine(app: App): string {
   return 'Alle 24 Türchen sind offen.';
 }
 
-export function adventScreen(app: App, random: () => number = Math.random): Screen {
+export function adventScreen(app: App): Screen {
   const cal = app.services.advent;
   const root = h('main', { class: 'screen advent' });
   let cleanup: (() => void) | undefined;
@@ -137,7 +128,7 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
 
   function showDoor(day: number, door: Door) {
     const chosen: (number | undefined)[] = [];
-    const phases = ['Geschichte', ...door.steps.map((s) => s.title), door.today ? 'Heute' : 'Auflösung'];
+    const phases = ['Geschichte', ...door.steps.map((s) => s.title), 'Auflösung'];
     const title = h('span', { class: 'advent-door-heading' }, h('small', {}, `Türchen ${day}`), door.title);
 
     const frame = (phase: number, ...body: (Node | null)[]) => {
@@ -176,11 +167,12 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
       return h('aside', { class: 'advent-helpbox' }, button, list);
     };
 
-    const step = (i: number) => {
+    /** `summary`: the end of the last game played; `again`: what "Noch mal" starts (that game, or the door from its story). */
+    const step = (i: number, summary?: EndSummary, again: () => void = story) => {
       const s = door.steps[i];
-      if (!s) return today();
-      const goOn = () => step(i + 1);
-      if (s.kind === 'choice') choiceStep(i, s, goOn);
+      if (!s) return final(summary, again);
+      const goOn = (end?: EndSummary) => step(i + 1, end ?? summary, s.kind === 'play' ? () => step(i) : again);
+      if (s.kind === 'choice') choiceStep(i, s, () => goOn());
       else playStep(i, s, goOn);
     };
 
@@ -217,78 +209,49 @@ export function adventScreen(app: App, random: () => number = Math.random): Scre
       frame(i + 1, stepHeading(i, s.title), ...s.prompt.map((p) => para(p)), h('div', { class: 'advent-choices' }, ...buttons), scene, next, helpBox(s.help, () => {}));
     };
 
-    const playStep = (i: number, s: PlayStep, goOn: () => void) => {
-      const next = nextButton('Weiter', goOn);
-      next.hidden = true;
-      let mounted = false;
+    const playStep = (i: number, s: PlayStep, goOn: (end?: EndSummary) => void) => {
+      let ended = false;
       const w: PlayWidget = s.mount({
-        done: () => {
-          // Already shown: done() may come again (e.g. a door that lets the player play on).
-          if (!next.hidden) return;
-          next.hidden = false;
-          if (!mounted) return;
-          // The way on must not hide below the help box or off-screen; bring it up once the scene has had a moment.
-          setTimeout(() => next.isConnected && next.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }), reducedMotion() ? 0 : 600);
+        end: (summary) => {
+          if (ended) return;
+          ended = true;
+          // The game calls this from inside its own code: let that finish before the game is disposed.
+          queueMicrotask(() => goOn(summary));
         },
-        next: () => {
-          if (!next.hidden && next.isConnected) goOn();
-        },
+        leave: () => showCalendar(),
         chosen: (k) => chosen[k],
         reducedMotion: reducedMotion(),
       });
-      frame(i + 1, stepHeading(i, s.title), ...(s.prompt ?? []).map((p) => para(p)), w.root, next, helpBox(s.help, (level) => w.showHelp?.(level)));
-      mounted = true;
+      frame(i + 1, stepHeading(i, s.title), ...(s.prompt ?? []).map((p) => para(p)), w.root, helpBox(s.help, (level) => w.showHelp?.(level)));
       cleanup = () => w.dispose?.();
     };
 
-    const today = () => {
-      const q = door.today;
-      const reply = h('div', { class: 'advent-scene', 'data-testid': 'advent-reply', hidden: true });
+    /** The one final page: the game's end, the Auflösung, "Noch mal" and "Zurück zum Kalender". The door counts as played. */
+    const final = (summary: EndSummary | undefined, again: () => void) => {
+      cal.finish(door.id);
+      const body = summary?.body;
+      const end = summary
+        ? h(
+            'section',
+            { class: 'advent-end', 'data-testid': 'advent-end' },
+            h('h2', { tabindex: -1 }, summary.title),
+            typeof body === 'string' ? Object.assign(h('div', { class: 'advent-end-body' }), { innerHTML: body }) : body ? h('div', { class: 'advent-end-body' }, body) : null,
+          )
+        : null;
       const resolution = h(
         'section',
-        { class: 'advent-resolution', 'data-testid': 'advent-resolution', hidden: true },
+        { class: 'advent-resolution', 'data-testid': 'advent-resolution' },
         h('h2', { tabindex: -1 }, 'Auflösung'),
         ...door.resolution.map((p) => para(p)),
+      );
+      const buttons = h(
+        'div',
+        { class: 'advent-final-buttons' },
+        h('button', { type: 'button', class: 'advent-next', 'data-testid': 'advent-again', onclick: again }, 'Noch mal'),
         nextButton('Zurück zum Kalender', () => showCalendar(), 'advent-done'),
       );
-      if (!q) {
-        resolution.hidden = false;
-        cal.finish(door.id);
-        frame(phases.length - 1, resolution);
-        resolution.querySelector('h2')?.focus();
-        return;
-      }
-      const answers = shuffled(q.answers, random);
-      const buttons = answers.map((a, k) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'choice',
-            'data-testid': `advent-answer-${k}`,
-            'data-correct': a.correct ? 'true' : undefined,
-            onclick: () => {
-              const b = buttons[k]!;
-              b.disabled = true;
-              if (a.correct) {
-                b.classList.add('correct');
-                for (const x of buttons) x.disabled = true;
-                reply.hidden = true;
-                resolution.hidden = false;
-                cal.finish(door.id);
-                resolution.querySelector('h2')?.focus();
-              } else {
-                b.classList.add('wrong');
-                reply.hidden = false;
-                reply.replaceChildren(para(a.reply ?? 'Das passt nicht ganz. Denk an das, was du eben selbst gemacht hast.'));
-              }
-            },
-          },
-          h('span', { class: 'key' }, LETTERS[k]!),
-          h('span', { class: 'text' }, a.text),
-        ),
-      );
-      frame(phases.length - 1, h('h2', { tabindex: -1 }, 'Wo gibt es das heute?'), para(q.question), h('div', { class: 'advent-choices' }, ...buttons), reply, resolution);
+      frame(phases.length - 1, end, resolution, buttons);
+      root.querySelector<HTMLElement>('.advent-body h2')?.focus();
     };
 
     story();

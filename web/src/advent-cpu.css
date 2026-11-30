@@ -115,8 +115,7 @@
 .advent-cpu h1,.advent-cpu h2{line-height:inherit}
 @media (hover:hover){.advent-cpu #cpu-pad button:hover:not(:disabled){border-color:var(--line)}}
 /* ---------- port: the stage's exit button (top bar, or the screen's top right corner) and the end card's Weiter ---------- */
-.advent-cpu #cpu-top .advent-stage-exit{height:21px;min-width:28px;padding:0 8px;font-size:12px}
-.advent-cpu .cpu-app > .advent-stage-exit{position:absolute;top:10px;right:16px;z-index:2}
+.advent-cpu .cpu-app > .advent-stage-exit{position:absolute;top:10px;right:10px;z-index:2}
 /* ---------- port: level 6 "Der Einkauf" (10 lines) overflowed a 360×740 screen while the red explanation showed;
    there it takes the place of the command list, as part 2 already does ---------- */
 .advent-cpu.l6 .cpu-app.err #cpu-known{display:none}

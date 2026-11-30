@@ -13,7 +13,6 @@ const TEST_DOOR: Door = {
   title: 'Probetür',
   story: ['Es war einmal.'],
   steps: [{ kind: 'choice', title: 'Wahl', prompt: ['Welche?'], choices: [{ text: 'Diese', scene: ['Gut.'], next: true }] }],
-  today: { question: 'Wo?', answers: [{ text: 'Hier', correct: true }, { text: 'Da', reply: 'Nein.' }, { text: 'Dort', reply: 'Nein.' }, { text: 'Nirgends', reply: 'Nein.' }] },
   resolution: ['So.'],
 };
 
@@ -101,7 +100,7 @@ describe('the calendar', () => {
 });
 
 describe('the doors', () => {
-  const BUILT: Record<number, string> = { 1: 'NB', 2: 'PK', 3: 'GB', 4: 'RS', 5: 'CPU1', 6: 'FA', 7: 'WD1', 9: 'LT', 10: 'CPU2', 11: 'LW', 13: 'WD2', 15: 'KA', 17: 'WD3', 18: 'GM', 21: 'UE', 22: 'WD4', 24: 'UP' };
+  const BUILT: Record<number, string> = { 1: 'NB', 2: 'LW', 3: 'GB', 4: 'RS', 5: 'CPU1', 6: 'GM', 7: 'WD1', 9: 'LT', 10: 'CPU2', 11: 'PK', 13: 'WD2', 15: 'KA', 17: 'WD3', 18: 'FA', 21: 'UE', 22: 'WD4', 24: 'UP' };
 
   it('the built doors are on their days; every other open day says "wird noch gebaut"', () => {
     const storage = new AppStorage(new MemoryKeyValue(), CONTENT);
@@ -113,19 +112,12 @@ describe('the doors', () => {
     expect(Object.keys(DOORS).sort()).toEqual(Object.values(BUILT).sort());
   });
 
-  it('every built door is complete: a story, a step, a today question (if any) with one right answer, an Auflösung', () => {
+  it('every built door is complete: a story, a step, an Auflösung', () => {
     for (const [id, door] of Object.entries(DOORS)) {
       expect(door.id).toBe(id);
       expect(door.title.trim()).not.toBe('');
       expect(door.story.length).toBeGreaterThan(0);
       expect(door.steps.length).toBeGreaterThan(0);
-      // the today question is optional (without it the door goes straight to the Auflösung)
-      if (door.today) {
-        expect(door.today.question.trim()).not.toBe('');
-        expect(door.today.answers).toHaveLength(4);
-        expect(door.today.answers.filter((a) => a.correct)).toHaveLength(1);
-        for (const a of door.today.answers) if (!a.correct) expect(a.reply?.trim()).toBeTruthy();
-      }
       expect(door.resolution.length).toBeGreaterThan(0);
     }
   });

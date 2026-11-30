@@ -5,7 +5,7 @@
  * of the receiving device); Days 2 and 3 are the older card-and-stamp shift that runs in real time.
  * Differences to the prototype (see docs/advent-router.md): DOM queries run inside the stage host, ids carry the
  * prefix `rs-`, timers are tracked so `dispose` can stop them, the stage's exit button sits in the top bar (or in the
- * screen's top right corner), `stage.finish()` comes with Day 1's summary and the end screen has a "Weiter".
+ * screen's top right corner), the end screen after Day 3 is not shown in the game: its text goes to `stage.end()`, onto the door's final page.
  */
 import type { Stage, StageGame } from '../stage.ts';
 
@@ -68,6 +68,15 @@ interface Cur1 {
   want: Door;
 }
 
+/** The packet on the desk on Days 2 and 3. */
+interface CurN {
+  p: Packet;
+  toK: string;
+  want: Stamp;
+  reason: string;
+  min: number;
+}
+
 interface Stats {
   ok: number;
   wrong: number;
@@ -82,16 +91,11 @@ interface State {
   busy: boolean;
   fails: string[];
   stats: Stats;
-  raf?: number;
   // Days 2 and 3
-  nextAt?: number;
-  storyIdx?: number;
-  burstIdx?: number;
-  burstLeft?: number;
-  burstNext?: number;
   fakeThrough?: boolean;
-  last?: number;
-  slipT?: number;
+  deckN?: [number, () => Packet][];
+  dN?: CurN;
+  seen?: Record<string, boolean>;
   // Day 1
   dupSeen?: boolean;
   hidSeen?: boolean;
@@ -109,7 +113,6 @@ type StoryRow = [number, string, string, StoryText, Extra?];
 type TrafficRow = [string, string, string, string];
 
 interface Hooks {
-  __speed?: number;
   __game?: unknown;
 }
 
@@ -138,7 +141,6 @@ export function startGame(stage: Stage): StageGame {
     clearTimeout(id);
     timers.delete(id);
   };
-  let paused = false;
 
   // Port: the stage's exit button sits in the top bar; screens without one get it in their top right corner.
   const placeExit = () => {
@@ -180,7 +182,7 @@ export function startGame(stage: Stage): StageGame {
     3: { len: 80, start: 3.2, end: 2.2, from: 19 * 60 },
   };
   const BEDTIME = 20 * 60;
-  const MAXQ = 5;
+  const DECK_N = 20;
 
   const clockMin = () => DAYS[S!.day]!.from + Math.floor((S!.t / DAYS[S!.day]!.len) * 120);
   const fmt = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
@@ -324,7 +326,6 @@ export function startGame(stage: Stage): StageGame {
 
   // ---------- screens ----------
   function screen(html: string) {
-    stopLoop();
     app.innerHTML = `<div class="screen">${html}</div>`;
     placeExit();
   }
@@ -343,7 +344,7 @@ export function startGame(stage: Stage): StageGame {
       'Psst: Die Familie plant heimlich Omas 80. Geburtstag.',
     ],
     2: [
-      'Neuer Stempel: <span class="door dX">Verwerfen</span>.',
+      'Neu: der Mülleimer <span class="door dX">✖ Verwerfen</span> neben dem Internet. Dort landen Pakete, die nicht weiter dürfen.',
       '<b>Falsche Oma:</b> Ein Paket sagt „Von: Omas Tablet“, kam aber durch die Tür <b>Internet</b>? Oma sitzt im Wohnhaus. Das ist ein Betrüger → Verwerfen.',
       '<b>Kühlschrank:</b> Er wurde gehackt und schickt viele Pakete an eine <b>unbekannte</b> Adresse → Verwerfen. Zum Supermarkt darf er weiter.',
     ],
@@ -358,7 +359,7 @@ export function startGame(stage: Stage): StageGame {
     screen(`<h1>Tag ${day}</h1>
     <div class="memo"><h2>Notiz vom Netzbetrieb</h2><ul>${MEMOS[day]!.map((i) => `<li>${i}</li>`).join('')}</ul></div>
     <button class="big" id="rs-go">Schalter öffnen</button>`);
-    $('#rs-go').onclick = () => (day === 1 ? startDay1() : startDay(day));
+    $('#rs-go').onclick = () => (day === 1 ? startDay1() : startDayN(day));
   }
   function summary() {
     const d = S!.day,
@@ -369,147 +370,29 @@ export function startGame(stage: Stage): StageGame {
     <div class="stats">
       <span>Zugestellt</span><b>${st.ok}</b>
       ${d >= 2 ? `<span>Richtig verworfen</span><b>${st.dropped}</b>` : ''}
-      <span>${d === 1 ? 'Falsch zugestellt' : 'Falsch gestempelt'}</span><b>${st.wrong}</b>
-      ${d >= 2 ? `<span>Puffer voll, verloren</span><b>${st.lost}</b>` : ''}
+      <span>${d === 1 ? 'Falsch zugestellt' : 'Daneben'}</span><b>${st.wrong}</b>
     </div>
     ${d === 1 && S!.items ? partyHtml() : ''}
     ${fails.length ? `<ul class="fails">${fails.map((f) => `<li>${f}</li>`).join('')}</ul>` : ''}
     <p>${verdict}</p>
     <button class="big" id="rs-go">${d < 3 ? `Weiter zu Tag ${d + 1}` : 'Weiter'}</button>`);
     $('#rs-go').onclick = () => (d < 3 ? memo(d + 1) : endScreen());
-    // Port: Day 1 done is the door's goal; Days 2 and 3 are play-on.
-    stage.finish();
   }
   function endScreen() {
-    screen(`<h1>Samstag, 15 Uhr</h1>
-    <p>Im Hof hängen Kims Lichterketten, 80 Ballons und Papas Apfelkuchen. Oma tut sehr überrascht.</p>
-    <p style="color:var(--muted)">Jede Nachricht dazu ist durch deinen Schalter gegangen.</p>
-    <div class="rs-btns"><button class="big" id="rs-go">Nochmal spielen</button></div>`);
-    $('#rs-go').onclick = startScreen;
-    // Port: the door goes on from the end card.
-    const next = stage.nextButton('Weiter');
-    next.classList.add('big');
-    $('.rs-btns').appendChild(next);
+    // Port: the end card goes on the door's final page (its "Noch mal" replaces "Nochmal spielen").
+    stage.end({
+      title: 'Samstag, 15 Uhr',
+      body: `<p>Im Hof hängen Kims Lichterketten, 80 Ballons und Papas Apfelkuchen. Oma tut sehr überrascht.</p>
+    <p class="m">Jede Nachricht dazu ist durch deinen Schalter gegangen.</p>`,
+    });
   }
 
   // ---------- day ----------
-  function devRow(k: string) {
-    const d = dev(k);
-    return `<div class="dev"><span>${d.ic}</span><span>${d.name}</span><span class="mono">.${d.ip.split('.')[3]}</span></div>`;
-  }
-  function startDay(day: number) {
-    S = { day, t: 0, nextAt: 1, queue: [], busy: false, storyIdx: 0, burstIdx: 0, burstLeft: 0, burstNext: 0, fakeThrough: false, fails: [], stats: { ok: 0, wrong: 0, dropped: 0, lost: 0 }, last: performance.now(), slipT: 0 };
-    const drop: string[] = [];
-    if (day >= 2) drop.push('<b>Falsche Oma:</b> Von Hausgerät, kam durch 🌐 Internet', '<b>Kühlschrank</b> an ❓ unbekannt');
-    if (day >= 3) drop.push('<b>Ab 20:00:</b> Lenas Handy → Internet');
-    app.innerHTML = `
-    <div id="rs-top"><span>Tag ${day}</span><span id="rs-clock" class="mono">--:--</span><span class="rs-right"><span id="rs-score">✓ 0 · ✗ 0</span></span></div>
-    <div id="rs-rules">
-      <button id="rs-rulesHead"><span>Hausverzeichnis</span><span id="rs-rArrow">▲ zu</span></button>
-      <div id="rs-rulesBody">
-        <div class="dir">
-          <div class="dcol" style="--c:var(--a)"><h3><span>Wohnhaus</span><span class="mono">192.168.1</span></h3>${LOCAL_A.map(devRow).join('')}</div>
-          <div class="dcol" style="--c:var(--b)"><h3><span>Büro</span><span class="mono">192.168.2</span></h3>${LOCAL_B.map(devRow).join('')}</div>
-        </div>
-        <div class="else">Alles andere → <span class="door dN">🌐 Internet</span></div>
-        ${drop.length ? `<div class="droprules"><span class="door dX">Verwerfen</span> ${drop.map((x) => `<div>• ${x}</div>`).join('')}</div>` : ''}
-      </div>
-    </div>
-    <div id="rs-desk"><div id="rs-queue"></div><div id="rs-slip"></div><div id="rs-slot"><div class="empty">Warte auf Pakete …</div></div><div id="rs-flash"></div></div>
-    <div id="rs-stamps">
-      <button class="st A" data-s="A">🏠 Wohnhaus</button>
-      <button class="st B" data-s="B">🏢 Büro</button>
-      <button class="st NET ${day < 2 ? 'wide' : ''}" data-s="NET">🌐 Internet</button>
-      ${day >= 2 ? '<button class="st DROP" data-s="DROP">✖ Verwerfen</button>' : ''}
-    </div>`;
-    placeExit();
-    $('#rs-rulesHead').onclick = () => {
-      const r = $('#rs-rules');
-      r.classList.toggle('closed');
-      $('#rs-rArrow').textContent = r.classList.contains('closed') ? '▼ auf' : '▲ zu';
-    };
-    app.querySelectorAll<HTMLElement>('.st').forEach((b) => (b.onclick = () => stamp(b.dataset.s as Stamp)));
-    updateQueue();
-    if (!paused) S.raf = requestAnimationFrame(loop);
-  }
-  function stopLoop() {
-    if (S && S.raf) cancelAnimationFrame(S.raf);
-    if (S) S.raf = 0;
-  }
-
-  function loop(now: number) {
-    const s = S!;
-    const dt = Math.min(0.1, (now - s.last!) / 1000);
-    s.last = now;
-    s.t += dt * (hooks.__speed || 1);
-    const D = DAYS[s.day]!;
-    const st = STORY[s.day]!;
-    while (s.storyIdx! < st.length && s.t >= st[s.storyIdx!]![0]) {
-      arrive(makeStory(s.day, st[s.storyIdx!]!));
-      s.storyIdx!++;
-    }
-    const bs = BURSTS[s.day]!;
-    if (s.burstIdx! < bs.length && s.t >= bs[s.burstIdx!]![0]) {
-      s.burstLeft = bs[s.burstIdx!]![1];
-      s.burstNext = s.t;
-      s.burstIdx!++;
-      s.nextAt = Math.max(s.nextAt!, s.t + bs[s.burstIdx! - 1]![1] * 1.1);
-    }
-    if (s.burstLeft && s.t >= s.burstNext!) {
-      arrive(makeBot());
-      s.burstLeft--;
-      s.burstNext = s.t + 1.0;
-    }
-    if (s.t >= s.nextAt! && s.t < D.len - 2) {
-      arrive(makePacket(s.day));
-      const f = s.t / D.len;
-      s.nextAt = s.t + (D.start + (D.end - D.start) * f) * (0.85 + Math.random() * 0.3);
-    }
-    const m = Math.min(clockMin(), D.from + 120);
-    const c = $('#rs-clock');
-    c.textContent = fmt(m);
-    c.classList.toggle('late', s.day >= 3 && m >= BEDTIME);
-    if (s.slipT && now > s.slipT) {
-      $('#rs-slip').classList.remove('on');
-      s.slipT = 0;
-    }
-    if (s.t >= D.len) {
-      s.raf = 0;
-      summary();
-      return;
-    }
-    s.raf = requestAnimationFrame(loop);
-  }
-
-  function arrive(p: Packet) {
-    const s = S!;
-    if (s.queue.length > MAXQ) {
-      s.stats.lost++;
-      showSlip(`<b>Puffer voll.</b> Ein Paket ging verloren. Schneller stempeln!`, true);
-      updateQueue();
-      return;
-    }
-    s.queue.push(p);
-    if (s.queue.length === 1 && !s.busy) render();
-    updateQueue();
-  }
-  function updateQueue() {
-    if (!$('#rs-queue')) return;
-    const n = Math.max(0, S!.queue.length - 1);
-    let h = n ? 'Warten: ' : '';
-    for (let i = 0; i < MAXQ; i++) h += `<span class="qdot ${i < n && n >= MAXQ - 1 ? 'full' : ''}" style="${i < n ? '' : 'opacity:.12'}"></span>`;
-    $('#rs-queue').innerHTML = h;
-  }
-  function ipHtml(ip: string, cls: string) {
-    if (!local(ip)) return `<span class="ip mono ${cls}">${ip}</span>`;
-    const p = ip.split('.');
-    return `<span class="ip mono ${cls}"><span class="net">${p[0]}.${p[1]}.${p[2]}</span><span class="host">.${p[3]}</span></span>`;
-  }
   function addrHtml(ip: string) {
     const q = ip.split('.');
     return `<span class="addr" id="rs-addr"><span class="seg n"><b>${q[0]}.${q[1]}</b><i>Netz</i></span><span class="dot">.</span><span class="seg h"><b>${q[2]}</b><i>Haus</i></span><span class="dot">.</span><span class="seg g"><b>${q[3]}</b><i>Gerät</i></span></span>`;
   }
-  function decode(p: Cur1) {
+  function decode(p: { to: Dev; want: Door }) {
     // after the tap: the labels turn into the reading
     const a = $('#rs-addr');
     if (!a) return;
@@ -532,71 +415,6 @@ export function startGame(stage: Stage): StageGame {
     }
     a.classList.add('dec');
   }
-  function whoHtml(d: Dev, cls?: string) {
-    return `<span class="who ${cls || ''} ${d.unknown ? 'unk' : ''}"><span class="ic">${d.ic}</span>${d.name}</span>`;
-  }
-  function render() {
-    const p = S!.queue[0];
-    const slot = $('#rs-slot');
-    if (!slot) return;
-    if (!p) {
-      slot.innerHTML = `<div class="empty">Warte auf Pakete …</div>`;
-      return;
-    }
-    slot.innerHTML = `<div id="rs-card" class="in">
-    <div class="no">PAKET #${String(p.id).padStart(3, '0')}</div>
-    <div class="row"><span class="lab">An</span>${ipHtml(p.to.ip, 'to')}${whoHtml(p.to, 'to')}</div>
-    <div class="row"><span class="lab">Von</span>${ipHtml(p.from.ip, '')}${whoHtml(p.from, '')}</div>
-    <div class="row"><span class="lab"></span><span style="font-size:13px;color:var(--muted)">kam durch&nbsp; <span class="via" style="--c:var(${DOOR_VAR[p.via]})">${DOOR_IC[p.via]} ${DOOR_NAME[p.via]}</span></span></div>
-    <div class="msg">„${p.text}“</div>
-    <div class="stampMark" id="rs-mark"></div>
-  </div>`;
-  }
-
-  function stamp(s: Stamp) {
-    const St = S!;
-    if (St.busy || !St.queue.length) return;
-    const p = St.queue[0]!,
-      min = clockMin(),
-      { want, reason } = why(p, St.day, min);
-    St.busy = true;
-    const card = $('#rs-card'),
-      mark = $('#rs-mark');
-    mark.textContent = DOOR_NAME[s];
-    mark.style.color = getComputedStyle(stage.host).getPropertyValue(DOOR_VAR[s]);
-    mark.classList.add('on');
-    if (p.fake && s !== 'DROP') St.fakeThrough = true;
-    if (s === want) {
-      if (s === 'DROP') St.stats.dropped++;
-      else St.stats.ok++;
-      const f = $('#rs-flash');
-      f.classList.add('on');
-      later(() => f.classList.remove('on'), 120);
-    } else {
-      St.stats.wrong++;
-      const [msg, short] = explain(p, s, want, reason, min);
-      St.fails.push(short);
-      showSlip('<b>Netzbetrieb:</b> ' + msg);
-    }
-    $('#rs-score').textContent = `✓ ${St.stats.ok + St.stats.dropped} · ✗ ${St.stats.wrong}`;
-    later(
-      () => {
-        card.classList.remove('in');
-        card.classList.add('out', 'out' + s);
-        later(
-          () => {
-            St.queue.shift();
-            St.busy = false;
-            render();
-            updateQueue();
-          },
-          RM ? 60 : 250,
-        );
-      },
-      RM ? 120 : 170,
-    );
-  }
-
   function explain(p: Packet, got: Stamp, want: Stamp, reason: string, min: number): [string, string] {
     const victim = p.to.person || p.to.name;
     if (reason === 'fake') {
@@ -614,14 +432,6 @@ export function startGame(stage: Stage): StageGame {
     if (got === 'DROP') return [`Das Paket war echt. Folge: ${p.effect}`, p.effect];
     return [`${p.to.name} ist ${want === 'NET' ? 'im Internet' : want === 'A' ? 'im Wohnhaus' : 'im Büro'}, nicht ${got === 'NET' ? 'im Internet' : got === 'A' ? 'im Wohnhaus' : 'im Büro'}. Folge: ${p.effect}`, p.effect];
   }
-  function showSlip(html: string, info?: boolean) {
-    const sl = $('#rs-slip');
-    sl.innerHTML = html;
-    sl.classList.toggle('info', !!info);
-    sl.classList.add('on');
-    S!.slipT = performance.now() + 3400;
-  }
-
   // ---------- Day 1: scripted deck, living houses ----------
   // Each card is delivered to one exact window (device), or to the Internet strip.
   // Lures: "Von" points elsewhere, the same last number in both houses (.5 = Oma AND Kim),
@@ -673,6 +483,7 @@ export function startGame(stage: Stage): StageGame {
     printer: 'Rrrrt … druckt es einfach aus. 🖨️',
     rosaH: 'Für mich? Nein. 🤷',
     box: 'Ich lese es laut vor! 🔊',
+    fridge: 'Ich bin ein Kühlschrank! 🧊',
   };
   const D1_LEAK: Record<string, string> = {
     // a secret lands where Oma can see it
@@ -707,27 +518,35 @@ export function startGame(stage: Stage): StageGame {
     return `<button class="win ${extra || ''}" id="rs-w-${k}" data-k="${k}" data-s="${d.door}"><span class="e">${k === 'oma' ? '<span id="rs-omaFace">👵</span>' : d.ic}<b class="mono">.${d.ip.split('.')[3]}</b></span><small>${d.person || d.name}</small></button>`;
   }
   const FREE = '<div class="win free">frei</div>';
+  /** The two houses with their device windows and the Internet strip (Days 2 and 3: plus the bin beside it). */
+  function worldHtml(aK: string[], bK: string[], far: string, bin: boolean) {
+    const wins = (ks: string[]) => ks.map((k) => win(k)).join('') + (ks.length % 2 ? FREE : '');
+    const net = `<button class="bld net" data-s="NET" style="--c:var(--net)"><div class="sign"><span>🌐 Internet</span></div><span class="else1">Netz nicht 192.168</span><span class="far" id="rs-far">${far}</span></button>`;
+    return `<div id="rs-world">
+      <div class="bld" data-s="A" style="--c:var(--a)"><div class="sign"><span>🏠 Wohnhaus</span><span class="mono">192.168.<b>1</b></span></div><div class="wins" id="rs-winsA">${wins(aK)}</div></div>
+      <div class="bld" data-s="B" style="--c:var(--b)"><div class="sign"><span>🏢 Büro</span><span class="mono">192.168.<b>2</b></span></div><div class="wins" id="rs-winsB">${wins(bK)}</div></div>
+      ${bin ? `<div class="netrow">${net}<button class="bld bin" data-s="DROP" id="rs-bin" style="--c:var(--drop)"><span class="x">✖</span><span>Verwerfen</span></button></div>` : net}
+    </div>`;
+  }
   function startDay1() {
-    stopLoop();
     S = { day: 1, dupSeen: false, hidSeen: false, t: 0, queue: [], busy: false, fails: [], stats: { ok: 0, wrong: 0, dropped: 0, lost: 0 }, items: {}, idx: 0, streak: 0, sus: 0, deck: buildDeck1() };
     app.innerHTML = `<div id="rs-d1">
     <div id="rs-top"><span>Tag 1</span><span id="rs-clock" class="mono">17:00</span><span class="rs-right"><span id="rs-score">✓ 0</span></span></div>
     <div id="rs-d1desk"><div id="rs-d1slip"></div>
       <div id="rs-board"><span class="lb">Party:</span>${ITEMS.map((i) => `<span class="it" data-i="${i}">${i}</span>`).join('')}<span id="rs-oma"><span class="f">👵</span><span id="rs-omaT">${OMA_TXT[0]}</span></span></div>
       <div id="rs-chat"><div class="hd">🎂 GEHEIMER PARTY-CHAT <span>· Oma darf nichts sehen!</span></div></div><div id="rs-d1slot"></div></div>
-    <div id="rs-world">
-      <div class="bld" data-s="A" style="--c:var(--a)"><div class="sign"><span>🏠 Wohnhaus</span><span class="mono">192.168.<b>1</b></span></div><div class="wins" id="rs-winsA">${D1_A.map((k) => win(k)).join('')}${FREE}</div></div>
-      <div class="bld" data-s="B" style="--c:var(--b)"><div class="sign"><span>🏢 Büro</span><span class="mono">192.168.<b>2</b></span></div><div class="wins" id="rs-winsB">${D1_B.map((k) => win(k)).join('')}${FREE}</div></div>
-      <button class="bld net" data-s="NET" style="--c:var(--net)"><div class="sign"><span>🌐 Internet</span></div><span class="else1">Netz nicht 192.168</span><span class="far" id="rs-far">👩🛒🎬🔍</span></button>
-    </div></div>`;
+    ${worldHtml(D1_A, D1_B, '👩🛒🎬🔍', false)}</div>`;
     placeExit();
     bind1();
     S.t0 = performance.now();
     next1();
   }
   function bind1() {
-    app.querySelectorAll<HTMLElement>('#rs-world .win:not(.free)').forEach((b) => (b.onclick = () => stamp1(b.dataset.s as Door, b.dataset.k!)));
-    $('#rs-world .bld.net').onclick = () => stamp1('NET', null);
+    const go = (s: Stamp, k: string | null) => (S!.day === 1 ? stamp1(s as Door, k) : stampN(s, k));
+    app.querySelectorAll<HTMLElement>('#rs-world .win:not(.free)').forEach((b) => (b.onclick = () => go(b.dataset.s as Door, b.dataset.k!)));
+    $('#rs-world .bld.net').onclick = () => go('NET', null);
+    const bin = $('#rs-bin');
+    if (bin) bin.onclick = () => go('DROP', null);
   }
   function cur1() {
     return S && S.day === 1 && S.d1 ? S.d1 : null;
@@ -779,7 +598,7 @@ export function startGame(stage: Stage): StageGame {
     s.busy = false;
   }
   let bubbleT: number | undefined;
-  function bubble(door: Door, html: string, bad: boolean, winK: string | null) {
+  function bubble(door: Stamp, html: string, bad: boolean, winK: string | null) {
     const b = $(`#rs-world .bld[data-s="${door}"]`);
     app.querySelectorAll('#rs-world .bub').forEach((x) => x.remove());
     app.querySelectorAll('.win.lit').forEach((w) => w.classList.remove('lit'));
@@ -836,23 +655,7 @@ export function startGame(stage: Stage): StageGame {
     if (!p || St.busy) return;
     St.busy = true;
     const right = s === p.want && (s === 'NET' || k === p.toK);
-    const card = $('#rs-pc'),
-      r = $('#rs-rcpt');
-    r.className = 'rcpt rev';
-    r.innerHTML = `${p.to.ic} ${p.to.name}`;
-    decode(p);
-    const target = k ? $('#rs-w-' + k) : $(`#rs-world .bld[data-s="${s}"]`);
-    later(
-      () => {
-        if (!RM) {
-          const a = card.getBoundingClientRect(),
-            b = target.getBoundingClientRect();
-          card.style.transform = `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px,${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.15)`;
-        }
-        card.style.opacity = '0';
-      },
-      RM ? 650 : 800,
-    );
+    revealFly(p.to, k ? $('#rs-w-' + k) : $(`#rs-world .bld[data-s="${s}"]`));
     later(
       () => {
         const who = p.to.person || p.to.name,
@@ -886,21 +689,10 @@ export function startGame(stage: Stage): StageGame {
           rightEl.classList.add('right');
           St.fails.push(p.bad);
           if (IS_STORY(x)) chat1(fromLine, null);
-          const ip = p.to.ip,
-            parts = ip.split('.');
-          let rule: string;
-          if (s === p.want) rule = `<b>Falsches Gerät!</b> Gerät ${parts[3]} ${PLACE[p.want]} ist ${who}.`;
-          else if (p.want !== 'NET') rule = `<b>Falsches Haus!</b> Haus ${parts[2]} ist ${HOUSE[p.want]}.`;
-          else rule = `<b>Falsch!</b> Netz ${parts[0]}.${parts[1]} ist nicht 192.168. Also: Internet.`;
-          if (s !== p.want && routeOf(p.from.ip) === s && p.from.door !== p.want) rule += ' Nur „An“ zählt.';
-          if (k && k !== p.toK && dev(k).ip.split('.')[3] === parts[3]) rule += ` Gerät ${parts[3]} gibt es in beiden Häusern!`;
+          let rule = routeRule(p.to, p.from, p.toK, p.want, s, k);
           if (leak) rule += ' Oma hat etwas gesehen!';
           else rule += ' ' + p.bad;
-          const sl = $('#rs-d1slip');
-          sl.innerHTML = rule;
-          sl.classList.add('on');
-          cancel(slipT1);
-          slipT1 = later(() => sl.classList.remove('on'), 3600);
+          slip1(rule);
         }
         if (x.arrive === 'rosa') later(rosaArrives, 500);
         if (x.arrive === 'box') later(boxArrives, 500);
@@ -911,6 +703,44 @@ export function startGame(stage: Stage): StageGame {
     );
   }
   let slipT1: number | undefined;
+  function slip1(html: string) {
+    const sl = $('#rs-d1slip');
+    sl.innerHTML = html;
+    sl.classList.add('on');
+    cancel(slipT1);
+    slipT1 = later(() => sl.classList.remove('on'), 3600);
+  }
+  /** After the tap: the receiver shows, the address decodes, then the card flies to where it was sent. */
+  function revealFly(to: Dev, target: HTMLElement) {
+    const card = $('#rs-pc'),
+      r = $('#rs-rcpt');
+    r.className = 'rcpt rev';
+    r.innerHTML = `${to.ic} ${to.name}`;
+    decode({ to, want: routeOf(to.ip) });
+    later(
+      () => {
+        if (!RM) {
+          const a = card.getBoundingClientRect(),
+            b = target.getBoundingClientRect();
+          card.style.transform = `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px,${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.15)`;
+        }
+        card.style.opacity = '0';
+      },
+      RM ? 650 : 800,
+    );
+  }
+  /** Why a delivery went to the wrong house, device or out to the Internet. */
+  function routeRule(to: Dev, from: Dev, toK: string, want: Door, s: Door, k: string | null) {
+    const who = to.person || to.name,
+      parts = to.ip.split('.');
+    let rule: string;
+    if (s === want) rule = `<b>Falsches Gerät!</b> Gerät ${parts[3]} ${PLACE[want]} ist ${who}.`;
+    else if (want !== 'NET') rule = `<b>Falsches Haus!</b> Haus ${parts[2]} ist ${HOUSE[want]}.`;
+    else rule = `<b>Falsch!</b> Netz ${parts[0]}.${parts[1]} ist nicht 192.168. Also: Internet.`;
+    if (s !== want && routeOf(from.ip) === s && from.door !== want) rule += ' Nur „An“ zählt.';
+    if (k && k !== toK && dev(k).ip.split('.')[3] === parts[3]) rule += ` Gerät ${parts[3]} gibt es in beiden Häusern!`;
+    return rule;
+  }
   function chat1(a: string, b: string | null, sys?: boolean) {
     const c = $('#rs-chat');
     c.querySelectorAll('.ln').forEach((l) => l.classList.add('old'));
@@ -925,6 +755,142 @@ export function startGame(stage: Stage): StageGame {
     return `<p style="font-size:15px;color:var(--muted)">Für Omas Party: ${n} von ${ITEMS.length}</p><div class="party">${ITEMS.map((i) => `<span class="${s.items![i] ? '' : 'no'}">${i} ${ITEM_NAME[i]}</span>`).join('')}</div><p style="font-size:17px;font-weight:700">${oma}</p>`;
   }
 
+  // ---------- Days 2 and 3: Day 1's houses, plus the bin ----------
+  // The same one-card-at-a-time desk: no queue, no timer. Each card carries its own clock time,
+  // so the evening (and Day 3's 20:00 rule) moves on with every packet.
+  const DROP_RULES: Record<number, string[]> = {
+    2: ['<b>Falsche Oma:</b> von einem Gerät aus dem Haus, kam aber durch 🌐 Internet', '<b>Kühlschrank</b> schreibt an ❓ unbekannt'],
+    3: ['<b>Ab 20:00:</b> Lenas Handy → 🌐 Internet'],
+  };
+  const DROP_OK: Record<string, string> = {
+    fake: '🗑 Verworfen! Der Betrüger geht leer aus.',
+    bot: '🗑 Verworfen! Die Hacker bekommen nichts.',
+    bed: '🗑 Verworfen! Lena legt das Handy weg. 😴',
+  };
+  const DROP_CHAT: Record<string, string> = { fake: '✖ Verworfen. Das war nicht Oma!', bed: '✖ Verworfen. Lena geht schlafen.' };
+  const DROP_HINT: Record<string, string> = {
+    fake: '👀 Kam durch 🌐 Internet, aber dieses Gerät steht bei uns im Haus!',
+    bot: '👀 Der Kühlschrank schreibt an ❓ unbekannt.',
+    bed: '🌙 Es ist nach 20:00. Lenas Handy will ins Internet.',
+  };
+  const keyOf = (d: Dev) => Object.keys(DEV).find((k) => DEV[k] === d)!;
+  function buildDeckN(day: number): [number, () => Packet][] {
+    const D = DAYS[day]!;
+    const ev: [number, () => Packet][] = STORY[day]!.map((r) => [r[0], () => makeStory(day, r)]);
+    // the chatty fridge: each burst of the old real-time shift becomes a short run of cards
+    for (const [t, n] of BURSTS[day]!) for (let i = 0; i < Math.ceil(n / 2); i++) ev.push([t + i * 0.3, makeBot]);
+    const fill = DECK_N - ev.length;
+    for (let i = 0; i < fill; i++) ev.push([((i + 0.5) * (D.len - 2)) / fill + Math.random() - 0.5, () => makePacket(day)]);
+    return ev.sort((a, b) => a[0] - b[0]);
+  }
+  function startDayN(day: number) {
+    S = { day, t: 0, queue: [], busy: false, fakeThrough: false, fails: [], stats: { ok: 0, wrong: 0, dropped: 0, lost: 0 }, idx: 0, streak: 0, deckN: buildDeckN(day), seen: {} };
+    const rules = [2, 3].filter((d) => d <= day).flatMap((d) => DROP_RULES[d]!);
+    app.innerHTML = `<div id="rs-d1" class="rs-dn">
+    <div id="rs-top"><span>Tag ${day}</span><span id="rs-clock" class="mono">${fmt(DAYS[day]!.from)}</span><span class="rs-right"><span id="rs-score">✓ 0</span></span></div>
+    <div id="rs-d1desk"><div id="rs-d1slip"></div>
+      <div id="rs-drules"><span class="door dX">✖ Verwerfen</span><div>${rules.map((r) => `<span>• ${r}</span>`).join('')}</div></div>
+      <div id="rs-chat"><div class="hd">🎂 FAMILIEN-CHAT <span>· Samstag ist Omas Party</span></div></div><div id="rs-d1slot"></div></div>
+    ${worldHtml(LOCAL_A, LOCAL_B, '🛒🎬💬', true)}</div>`;
+    placeExit();
+    bind1();
+    nextN();
+  }
+  function scoreText() {
+    const st = S!.stats;
+    return `✓ ${st.ok + st.dropped}` + (st.wrong ? ` · ✗ ${st.wrong}` : '') + (S!.streak! >= 3 ? ` · 🔥${S!.streak}` : '');
+  }
+  function nextN() {
+    const s = S!,
+      deck = s.deckN!,
+      D = DAYS[s.day]!;
+    if (s.idx! >= deck.length) {
+      s.dN = undefined;
+      later(summary, 1400);
+      return;
+    }
+    const [t, mk] = deck[s.idx!]!;
+    s.t = t;
+    const p = mk();
+    s.idx!++;
+    const min = Math.min(clockMin(), D.from + 120),
+      { want, reason } = why(p, s.day, min);
+    s.dN = { p, toK: keyOf(p.to), want, reason, min };
+    const c = $('#rs-clock');
+    c.textContent = fmt(min);
+    c.classList.toggle('late', s.day >= 3 && min >= BEDTIME);
+    const hints: string[] = [];
+    if (want === 'DROP' && !s.seen![reason]) {
+      s.seen![reason] = true;
+      hints.push(DROP_HINT[reason]!);
+    }
+    const hidden = local(p.to.ip);
+    $('#rs-d1slot').innerHTML = `<div class="pc in ${p.story ? 'story' : ''}" id="rs-pc">
+    <div class="hd"><span>PAKET ${s.idx} / ${deck.length}</span>${p.story ? '<span class="tag">🎂 Omas Party</span>' : ''}</div>
+    <div class="an"><span class="lab">An</span>${addrHtml(p.to.ip)}</div>
+    <div class="rcpt ${hidden ? 'q' : ''} ${p.to.unknown ? 'unk' : ''}" id="rs-rcpt">${hidden ? '<span>?</span>&nbsp;Wer ist das?' : `${p.to.ic} ${p.to.name}`}</div>
+    <div class="txt">„${p.text}“</div>
+    <div class="from">Von ${p.from.ic} ${p.from.name} · kam durch <span class="via" style="--c:var(${DOOR_VAR[p.via]})">${DOOR_IC[p.via]} ${DOOR_NAME[p.via]}</span></div>
+    ${hints.map((h) => `<div class="hint">${h}</div>`).join('')}
+  </div>`;
+    app.querySelectorAll('#rs-world .right').forEach((b) => b.classList.remove('right'));
+    s.busy = false;
+  }
+  function stampN(s: Stamp, k: string | null) {
+    const St = S!,
+      c = St.dN;
+    if (!c || St.busy) return;
+    St.busy = true;
+    const { p, toK, want, reason, min } = c;
+    const right = s === want && (s === 'NET' || s === 'DROP' || k === toK);
+    if (p.fake && s !== 'DROP') St.fakeThrough = true;
+    revealFly(p.to, s === 'DROP' ? $('#rs-bin') : k ? $('#rs-w-' + k) : $('#rs-world .bld.net'));
+    later(
+      () => {
+        const who = p.to.person || p.to.name;
+        const fromLine = `${p.from.ic} <b>${p.from.person || p.from.name}:</b> ${p.text}`;
+        const markRight = () => (want === 'DROP' ? $('#rs-bin') : want === 'NET' ? $('#rs-world .bld.net') : $('#rs-w-' + toK)).classList.add('right');
+        if (right) {
+          St.streak!++;
+          if (s === 'DROP') {
+            St.stats.dropped++;
+            bubble('DROP', DROP_OK[reason]!, false, null);
+          } else {
+            St.stats.ok++;
+            bubble(s, `${p.to.ic} ${who}: ✓ angekommen`, false, s === 'NET' ? null : toK);
+          }
+          if (p.story) chat1(fromLine, `<i>${s === 'DROP' ? DROP_CHAT[reason] : `✓ bei ${who} angekommen`}</i>`);
+        } else {
+          St.stats.wrong++;
+          St.streak = 0;
+          let rule: string, line: string, short: string;
+          if (want === 'DROP') {
+            const [msg, sh] = explain(p, s, want, reason, min);
+            rule = `<b>Das gehört in den Mülleimer!</b> ${msg}`;
+            short = sh;
+            line = reason === 'fake' ? `${p.to.ic} ${who}: Oma will Geld?! 😨` : reason === 'bot' ? '❓ Unbekannt: Danke für die Daten! 😈' : '👧 Lena: Juhu, noch online! 🙃';
+          } else if (s === 'DROP') {
+            rule = `<b>Das Paket war echt.</b> ${p.effect}`;
+            short = p.effect;
+            line = '🗑 Weg ist es. Aber es war echt!';
+          } else {
+            rule = routeRule(p.to, p.from, toK, want, s, k) + ' ' + p.effect;
+            short = p.effect;
+            line = k ? `${dev(k).ic} ${D1_WRONG[k] || 'Das ist nicht für mich.'}` : `🌐 Ein Fremder: Wer ist ${who}? 🤷`;
+          }
+          bubble(s, line, true, k);
+          markRight();
+          St.fails.push(short);
+          if (p.story) chat1(fromLine, null);
+          slip1(rule);
+        }
+        $('#rs-score').textContent = scoreText();
+        later(nextN, right ? 60 : 1100);
+      },
+      RM ? 700 : 1120,
+    );
+  }
+
   hooks.__game = {
     get S() {
       return S;
@@ -932,24 +898,14 @@ export function startGame(stage: Stage): StageGame {
     why,
     clockMin,
     cur1,
+    curN: () => (S && S.day >= 2 ? S.dN || null : null),
+    memo,
   };
   startScreen();
 
   return {
-    // Port: Days 2 and 3 run in real time; while the stage is closed their clock stands still.
-    pause() {
-      paused = true;
-      stopLoop();
-    },
-    resume() {
-      paused = false;
-      if (S && S.day >= 2 && !S.raf && app.querySelector('#rs-stamps')) {
-        S.last = performance.now();
-        S.raf = requestAnimationFrame(loop);
-      }
-    },
+    // No pause/resume: every day waits for the player's tap, nothing runs on its own.
     dispose() {
-      stopLoop();
       for (const id of timers) clearTimeout(id);
       timers.clear();
       if (hooks.__game) delete hooks.__game;

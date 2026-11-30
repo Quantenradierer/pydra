@@ -73,10 +73,6 @@
 /* ---------- port: the stage's exit button sits at the end of the header; the end card's Weiter ---------- */
 .advent-wenndann header{align-items:center}
 .advent-wenndann header h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.advent-wenndann header .advent-stage-exit{height:24px;min-width:30px;padding:0 8px;font-size:13px}
-.advent-wenndann #wd-ovX:empty{display:none}
-.advent-wenndann #wd-ovX .advent-stage-next{width:100%;height:48px;border-radius:12px;border:none;background:var(--ok);color:#fff;font-size:16px;font-weight:600;margin-top:8px}
-@media (prefers-color-scheme:dark){.advent-wenndann #wd-ovX .advent-stage-next{color:#0d1420}}
 /* ---------- port: with five rules the prototype was 14 px taller than a 360×740 screen; a little less air around the
    buttons and at the bottom makes it fit ---------- */
 .advent-wenndann .wd-app{padding-bottom:10px}

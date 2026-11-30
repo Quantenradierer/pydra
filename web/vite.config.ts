@@ -29,6 +29,8 @@ export default defineConfig({
       workbox: {
         // Everything is precached (questions are bundled), so the app works fully offline.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // The single bundle passed workbox's 2 MiB default with the advent doors; above it the build fails.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

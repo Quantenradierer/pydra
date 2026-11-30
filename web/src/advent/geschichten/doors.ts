@@ -30,15 +30,6 @@ export const postDoor: Door = {
     'Seit ein paar Tagen gehen seltsame Karten durch deine Tasche. Lauter Buchstabensalat. Zeit, genauer hinzusehen.',
   ],
   steps: [play('post', post, 'Die Postkarten')],
-  today: {
-    question: 'Otto und Bruno schrieben zum Schluss in Umschlägen, die keiner öffnen konnte. Verraten hat sie, was außen drauf stand. Wo ist das heute genauso?',
-    answers: [
-      { text: 'Beim Chatten: Die Nachricht ist verschlüsselt, aber wer wem wann schreibt, sieht der Anbieter.', correct: true },
-      { text: 'Beim Taschenrechner: Er zeigt jede Rechnung offen an.', reply: 'Der Taschenrechner schickt nichts weg. Es geht um Nachrichten, die unterwegs sind.' },
-      { text: 'Beim Tagebuch mit Schloss: Das Schloss schützt die Seiten.', reply: 'Ein Tagebuch geht durch keine fremden Hände. Wer schickt hier wem etwas?' },
-      { text: 'Bei der Uhr: Sie zeigt allen dieselbe Zeit.', reply: 'Eine Uhr verrät nichts über dich. Denk an Briefe, die durch viele Hände gehen.' },
-    ],
-  },
   resolution: [
     'Du hast fünf Geheimschriften geknackt. Beim Verschieben gibt es nur 25 Schlüssel: Man probiert einfach alle aus. Das heißt *Brute Force*, rohe Gewalt.',
     'Beim gemischten Alphabet hilft Zählen: Im Deutschen ist E der häufigste Buchstabe. Diese *Häufigkeitsanalyse* kannte schon im 9. Jahrhundert der arabische Gelehrte al-Kindi. Und wer weiß, wie eine Karte anfängt („LIEBER BRUNO“), rechnet den Schlüssel aus. Das heißt *bekannter Klartext*. So wurde auch die Enigma geknackt.',
@@ -55,15 +46,6 @@ export const fassDoor: Door = {
     'Aber vielleicht musst du gar nicht lesen, um etwas zu ändern.',
   ],
   steps: [play('fass', fass, 'Die Fässer')],
-  today: {
-    question: 'Verschlüsselt allein reicht nicht: Man muss auch merken, wenn jemand etwas verändert. Wo passiert das heute bei jeder Nachricht?',
-    answers: [
-      { text: 'Bei Webseiten mit https: Jedes Datenpaket trägt ein Siegel, das nur mit dem geheimen Schlüssel passt.', correct: true },
-      { text: 'Bei einer Postkarte: Der Briefträger liest sie, ändert aber nichts.', reply: 'Auf einer Postkarte gibt es kein Siegel. Ob jemand etwas ändert, merkt keiner.' },
-      { text: 'Beim Radio: Alle hören dasselbe Programm.', reply: 'Das Radio prüft nicht, ob etwas verändert wurde. Wo wird jedes Paket versiegelt?' },
-      { text: 'Bei einer Prüfsumme auf einem Lottoschein.', reply: 'Eine Prüfsumme fängt Tippfehler. Ein Fälscher rechnet sie einfach mit, wie du bei Jonas.' },
-    ],
-  },
   resolution: [
     'Du hast Funksprüche verändert, ohne sie je zu lesen. Viele einfache Verschlüsselungen lassen das zu: Was man am Geheimtext dreht, kommt beim Empfänger genauso an. Fachleute sagen, die Verschlüsselung ist *verformbar*.',
     'Eine *Prüfsumme* hilft nur gegen Rauschen. Wer absichtlich ändert, rechnet sie mit. Gegen Fälscher braucht es ein Siegel mit geheimem Schlüssel, einen *MAC* (Message Authentication Code).',
@@ -80,15 +62,6 @@ export const turmDoor: Door = {
     'Doch seit in Süderhoog die Kirchenglocke fehlt, blinkt es jede Nacht. Der Zollinspektor klopft an deine Tür.',
   ],
   steps: [play('turm', turm, 'Der Leuchtturm')],
-  today: {
-    question: 'Mit KRAKE konntest du sogar Lichter von vor Wochen lesen. Wo sorgt man heute dafür, dass ein gestohlener Schlüssel keine alten Nachrichten öffnet?',
-    answers: [
-      { text: 'Bei Messengern wie Signal: Für jedes Gespräch gibt es neue Schlüssel, die alten werden gelöscht.', correct: true },
-      { text: 'Bei einem Fahrradschloss mit Zahlencode.', reply: 'Der Code bleibt immer gleich. Wer ihn kennt, öffnet es heute wie morgen.' },
-      { text: 'Bei einem Haustürschlüssel, den man nachmachen lässt.', reply: 'Der nachgemachte Schlüssel öffnet die Tür für immer. Gesucht ist das Gegenteil.' },
-      { text: 'Bei einem Passwort, das man nie ändert.', reply: 'Genau das hatten Hinnerk und Greta. Wer es einmal hat, liest alles.' },
-    ],
-  },
   resolution: [
     'Jede Sicherung hatte eine Lücke. Die Schablone ist ein *Einmal-Schlüssel* (One-Time-Pad): sicher, aber nur, wenn man sie wirklich nur einmal benutzt. Zwei Drehscheiben hintereinander sind nur eine Drehscheibe.',
     'Die Listen hast du so geändert, dass beide die schwache Scheibe nahmen. Das heißt *Downgrade-Angriff*: herabstufen. Und Gretas Schloss verriet mit seiner Prüfzeit, wie viele Ziffern stimmten. So etwas heißt *Seitenkanal*.',
@@ -105,15 +78,6 @@ export const losDoor: Door = {
     'Wer zum Tor will, muss mit dir fahren. Und am Tor wird gerufen.',
   ],
   steps: [play('los', los, 'Das Losungswort')],
-  today: {
-    question: 'Mia kam durchs Tor, weil du Veits Antwort einfach weitergetragen hast. Wo klappt dieser Trick heute noch?',
-    answers: [
-      { text: 'Beim Auto mit Funkschlüssel: Diebe reichen das Funksignal vom Schlüssel im Haus bis zum Auto weiter.', correct: true },
-      { text: 'Beim Briefkasten: Jeder kann einen Brief einwerfen.', reply: 'Beim Briefkasten fragt niemand, wer du bist. Wo wird geprüft und weitergereicht?' },
-      { text: 'Bei einer Klingel an der Haustür.', reply: 'Eine Klingel prüft nichts. Gesucht ist etwas, das eine Antwort erwartet.' },
-      { text: 'Beim Zahlenschloss am Spind.', reply: 'Das Zahlenschloss fragt nicht zurück. Wo wird eine Antwort aus der Ferne geholt?' },
-    ],
-  },
   resolution: [
     'Am Tor ging es darum, sich *auszuweisen*. Eine feste Losung hört jeder Lauscher mit und kann sie wiederholen. Das heißt *Replay*: abspielen, was man gehört hat.',
     'Besser ist Frage und Antwort, auf Englisch *Challenge-Response*. Aber die Antwort darf das Geheimnis nicht verraten, und keine Frage darf zweimal kommen.',
@@ -130,15 +94,6 @@ export const anzDoor: Door = {
     'Am Morgen steht Kommissarin Brandt in der Setzerei. Sie hat einen Verdacht, und du sollst ihr helfen.',
   ],
   steps: [play('anz', anz, 'Die Kleinanzeigen')],
-  today: {
-    question: 'Bei den Pferden hast du jeden Fingerabdruck vorwärts ausgerechnet, bis einer passte. Wo schützt man sich heute genau dagegen?',
-    answers: [
-      { text: 'Bei Passwörtern: Webseiten speichern nur einen Fingerabdruck davon, mit einer Zufallszahl („Salz“) gemischt.', correct: true },
-      { text: 'Bei einer Telefonnummer im Telefonbuch.', reply: 'Die steht offen da. Gesucht ist etwas, das man nur als Fingerabdruck speichert.' },
-      { text: 'Beim Wetterbericht in der Zeitung.', reply: 'Den darf jeder lesen. Wo will man verhindern, dass jemand zurückrät?' },
-      { text: 'Bei einem Kreuzworträtsel mit Lösung auf der letzten Seite.', reply: 'Da soll man die Lösung ja finden. Gesucht ist das Gegenteil.' },
-    ],
-  },
   resolution: [
     'Zuerst war die Nachricht nur versteckt, nicht verschlüsselt. Verstecktes Schreiben heißt *Steganografie*. Beim *Buchcode* ist das Buch der Schlüssel, und ein Buch, das jeder hat, ist schnell gefunden.',
     'Ein *Hashwert* ist ein Fingerabdruck: leicht ausgerechnet, nicht zurückzurechnen. Gibt es aber nur wenige Möglichkeiten, rechnet man alle vorwärts. Dagegen mischt man eine lange Zufallszahl hinein, das *Salz*.',
@@ -155,15 +110,6 @@ export const maskDoor: Door = {
     'Noch schreiben sie offen. Aber das wird nicht so bleiben.',
   ],
   steps: [play('mask', mask, 'Die Goldmaske')],
-  today: {
-    question: 'Ein geheimer Trick schützt nur, bis ihn einer durchschaut. Wie macht man es heute?',
-    answers: [
-      { text: 'Das Verfahren (zum Beispiel AES) ist öffentlich und von allen geprüft. Geheim ist nur der Schlüssel.', correct: true },
-      { text: 'Jede Firma erfindet ihr eigenes geheimes Verfahren und verrät es keinem.', reply: 'Genau so hat es Fuchs gemacht. Bis du den Trick durchschaut hast.' },
-      { text: 'Man schickt den Schlüssel immer gleich mit, damit nichts verloren geht.', reply: 'Dann liest jeder mit, wie bei Schlüssel DREI.' },
-      { text: 'Man schreibt einfach rückwärts.', reply: 'Das war Fuchs’ erster Trick. Du hast ihn in einer Minute geknackt.' },
-    ],
-  },
   resolution: [
     'Fuchs vertraute auf einen geheimen Trick. Der Niederländer Auguste Kerckhoffs schrieb schon 1883: Ein Verfahren muss sicher bleiben, auch wenn der Feind es kennt. Geheim darf nur der Schlüssel sein. Das heißt *Kerckhoffs-Prinzip*.',
     'Dann kam der Schlüssel offen durch die Leitung, und jeder neue Schlüssel im alten versteckt. Mit einem Glied hattest du die ganze *Schlüsselkette*.',
@@ -180,15 +126,6 @@ export const handDoor: Door = {
     'Du sitzt wieder an deinem Tisch in der Zentrale. Die Leitung läuft noch immer über dich.',
   ],
   steps: [play('hand', hand, 'Die Übergabe')],
-  today: {
-    question: 'Fuchs und Rabe verglichen ihre Schlossnummer durch die Leitung, und du hast sie gleich mit gefälscht. Wie macht man es heute richtig?',
-    answers: [
-      { text: 'In Messengern zeigt jeder seine Sicherheitsnummer, und man vergleicht sie Auge in Auge oder per QR-Code.', correct: true },
-      { text: 'Man schickt die Nummer in einer zweiten Nachricht hinterher.', reply: 'Die läuft durch dieselbe Leitung. Die fälschst du gleich mit.' },
-      { text: 'Man wählt eine besonders lange Nummer.', reply: 'Lang oder kurz: Wer in der Mitte sitzt, tauscht sie einfach aus.' },
-      { text: 'Man vertraut einfach dem ersten Schloss, das ankommt.', reply: 'Genau das hat Rabe getan. Angekommen ist deins.' },
-    ],
-  },
   resolution: [
     'Beim Schlüsseltausch hast du dein eigenes Schloss untergeschoben und danach umgepackt. Das ist der *Mann-in-der-Mitte-Angriff* (Man in the Middle). Dagegen hilft nur, auf einem anderen Weg zu vergleichen: die *Sicherheitsnummer*.',
     'Alte, echte Antworten mit echtem Siegel passten auf neue Fragen. Das ist ein *Replay*. Und obwohl du nichts lesen konntest, verriet die Länge viel. Auffüllen heißt *Padding*, und es schützt erst, wenn alles gleich lang ist.',

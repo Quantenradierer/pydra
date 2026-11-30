@@ -109,14 +109,9 @@ test('Uptime (door 24): pick a shop, tap a server, run a job, leave and resume, 
   await expect(page.getByTestId('up-acts')).toContainText('Umsatz');
   await expect(page.getByTestId('up-acts')).toContainText('Engpass');
 
-  // Closing the game holds the world still; "Weiterspielen" goes on.
+  // ✕ leaves the door straight back to the calendar.
   await page.getByTestId('stage-exit').click();
-  await expect(page.getByTestId('stage')).toBeHidden();
-  const t0 = await up(page, (u) => u.G.t);
-  await page.waitForTimeout(600);
-  expect(await up(page, (u) => u.G.t)).toBe(t0);
-  await page.getByTestId('stage-resume').click();
-  await expect.poll(() => up(page, (u) => u.G.t)).toBeGreaterThan(t0);
+  await expect(page.getByTestId('advent-day-24')).toBeVisible();
 
   // The game is saved: after a reload the start screen offers to go on.
   await page.reload();
@@ -126,19 +121,18 @@ test('Uptime (door 24): pick a shop, tap a server, run a job, leave and resume, 
   await page.getByTestId('up-resume').click();
   expect(await up(page, (u) => u.G.servers[0]!.tools.includes('logrotate'))).toBe(true);
 
-  // 400 customers: the Startup phase; the door may go on now.
+  // 400 customers: the Startup phase. ✕ saves the shop and goes straight back to the calendar.
   await up(page, (u) => {
     u.G.cust = 401;
     u.step(1);
   });
   await expect(page.getByTestId('up-hint')).toContainText('Phase Startup', { timeout: 15_000 });
-  await expect(page.getByTestId('stage-exit')).toHaveClass(/ready/);
   await page.getByTestId('stage-exit').click();
-
-  // No quiz: straight to the Auflösung.
-  await expect(page.getByTestId('stage')).toBeHidden();
-  await expect(page.getByTestId('advent-resolution')).toBeVisible();
-  await expect(page.getByTestId('advent-resolution')).toContainText('Redundanz');
+  await expect(page.getByTestId('advent-day-24')).toBeVisible();
+  // Opening the door again: the start screen offers the saved shop.
+  await page.getByTestId('advent-day-24').click();
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByTestId('up-resume')).toContainText('Startup');
 });
 
 test('Uptime: new tabs arrive later and say „neu“; bankruptcy offers „Nochmal“; an old save opens everything', async ({ page }) => {
@@ -178,8 +172,6 @@ test('Uptime: new tabs arrive later and say „neu“; bankruptcy offers „Noch
   });
   await expect(page.getByTestId('up-end')).toContainText('Pleite', { timeout: 30_000 });
   await expect(page.getByTestId('up-end')).toContainText('Startup');
-  await expect(page.getByTestId('stage-next')).toBeHidden();
-  await expect(page.getByTestId('stage-exit')).not.toHaveClass(/ready/);
   await page.getByTestId('up-again').click();
   await expect(page.getByTestId('up-end')).toBeHidden();
   await expect(page.getByTestId('up-tut')).toBeHidden();

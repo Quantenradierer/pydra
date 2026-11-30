@@ -1,7 +1,7 @@
 /* Netzbau (advent door NB): the CSS of prototypes/netzbau/index.html, scoped under .advent-netzbau.
    :root and html/body → the root class, #app → .nb-app, every #id → .nb-id (see advent/netzbau/game.ts). */
-.advent-netzbau{--bg:#f4f2ec;--fg:#1d1d1f;--muted:#8a877f;--line:#bdb8ad;--ok:#2f9e5a;--warn:#d08a00;--bad:#d6382f;--dc:#3456c8;--panel:#ffffff;--panel2:#e6e2d8;--lit:#f2b02a;--dark:#4a4a50;--sw:#8a46c8}
-@media (prefers-color-scheme:dark){.advent-netzbau{--bg:#141519;--fg:#ececf0;--muted:#8b8b95;--line:#4a4d57;--ok:#4cc27a;--warn:#f0b429;--bad:#ff5d52;--dc:#8299ff;--panel:#23252c;--panel2:#2e3139;--lit:#ffcc4d;--dark:#5a5c66;--sw:#bb8cff}}
+.advent-netzbau{--bg:#f4f2ec;--fg:#1d1d1f;--muted:#8a877f;--line:#bdb8ad;--ok:#2f9e5a;--warn:#d08a00;--bad:#d6382f;--dc:#3456c8;--panel:#ffffff;--panel2:#e6e2d8;--lit:#f2b02a;--dark:#4a4a50;--sw:#8a46c8;--air:#0e8a96;--cache:#b8642e}
+@media (prefers-color-scheme:dark){.advent-netzbau{--bg:#141519;--fg:#ececf0;--muted:#8b8b95;--line:#4a4d57;--ok:#4cc27a;--warn:#f0b429;--bad:#ff5d52;--dc:#8299ff;--panel:#23252c;--panel2:#2e3139;--lit:#ffcc4d;--dark:#5a5c66;--sw:#bb8cff;--air:#3cc8d4;--cache:#e8955c}}
 .advent-netzbau,.advent-netzbau *{box-sizing:border-box}
 .advent-netzbau{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .advent-netzbau .nb-app{display:flex;flex-direction:column;height:100%;max-width:520px;margin:0 auto;position:relative;overflow:hidden}

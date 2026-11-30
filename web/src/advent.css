@@ -236,15 +236,61 @@
   border: 1px solid var(--border);
 }
 
-.advent-card .lesson-title::before {
-  content: '';
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-right: 0.45rem;
-  border-radius: 0.15rem;
-  background: var(--advent-wood);
-  vertical-align: 0.05rem;
+/* The way in on the home page (views/home.ts): the first and largest card, with a small tree. */
+.advent-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 0.9rem 1rem 1.15rem;
+  background: var(--advent-open-bg);
+  border-color: var(--advent-scene-border);
+  border-left: 6px solid var(--advent-wood);
+}
+
+.advent-card-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.advent-card .lesson-title {
+  font-size: 1.45rem;
+  font-weight: 750;
+}
+
+.advent-card .lesson-description {
+  font-size: 0.95rem;
+}
+
+.advent-card .stats {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--advent-finished);
+}
+
+.advent-card-tree {
+  flex: none;
+  width: 4.6rem;
+  height: 6rem;
+}
+
+.advent-card-tree .act-door {
+  fill: var(--advent-wood);
+  stroke: var(--advent-gold-dark);
+  stroke-width: 0.6;
+}
+
+.advent-card-tree .act-door.open {
+  fill: var(--advent-gold);
+}
+
+.advent-card-tree .act-star {
+  fill: var(--advent-gold);
+  stroke: var(--advent-gold-dark);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
 }
 
 /* The way into the Lichterkette (advent/lights-view.ts): a small button by the tub, with three little lights. */

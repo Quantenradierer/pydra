@@ -49,3 +49,12 @@ The door frame is medieval-themed (Hofgelehrter, etc.); whether Netzbau fits tha
 ## Next step
 
 Ask the user what they want next (e.g. more play-testing and changes on the prototype, or building it into the app, and where). Don't start a build on your own.
+
+## New delivery picks (2026-11-29): Funkmast and Datenlager
+
+The delivery tray ("Pause · Lieferung: wähle eins") still shows 3 cards: cables, one **building**, Baustopp/Reparatur. The building slot is the Verteiler in the first delivery (as before, so the opening and the first-delivery tutorial are unchanged), the **Funkmast** in the second, the **Datenlager** in the third, then a random one of the three (never the same twice in a row). Code: `nextBuilding()`, `placeBuilding()`, `newOnline()` in `web/src/advent/netzbau/game.ts`. Both are placed with the Verteiler flow ("Tippe eine freie Stelle. Das Spiel wartet."; the chip says "Funkmast hinstellen" / "Datenlager hinstellen"), are selected right after placing, and need one cable to an online node.
+
+- **Funkmast** (wireless, shared medium): once cabled to the net, every house within `AIR_R` (125) is online through the air, no cable needed, and the excavator can't cut air (only the mast's own feed cable). All houses in the circle share `AIR_CAP` (6) data: when it is full the radio links go red and the hint says "Funk voll! Alle im Funk-Kreis teilen sich 6 Daten." Routing rule: a mast gets its data by cable and sends it only out by air (no air-to-air relays).
+- **Datenlager** (cache): once cabled, it fills up and then is a source of data like a data centre for up to `CACHE_CAP` (6) data, so nearby houses no longer load the long cables to the data centre. Cut off from every data centre, its copies last `CACHE_HOLD` (20 s), then it goes dark ("Datenlager abgeschnitten! Seine Kopien reichen noch 20 s.").
+
+Each one explains itself in a toast when placed ("… braucht ein Kabel ans Netz") and when it first goes online ("Funk! …", "… Kopien der Daten (ein Cache) …"). Art: canvas drawings plus inline SVG card icons in the new colour tokens `--air` and `--cache` (`web/src/advent-netzbau.css`, light and dark). e2e: `e2e/advent-netzbau.spec.ts` picks the Funkmast from the tray, places it with a tap and cables it. Bot runs show both get used (caches saturate at 6/6, masts carry 1–4 of 6); the user hasn't played them yet.

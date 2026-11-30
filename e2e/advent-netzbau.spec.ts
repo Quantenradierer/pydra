@@ -79,3 +79,83 @@ test('Netzbau (door 1): the guided opening, houses pass data on, pause, game ove
   await expect(page.getByTestId('advent-resolution')).toBeVisible();
   await expect(page.getByTestId('advent-resolution')).toContainText('Redundanz');
 });
+
+test('Netzbau: a later delivery brings a Funkmast; it is placed by a tap and goes on air with one cable', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/?heute=2026-12-24#/advent');
+  await page.getByTestId('advent-day-1').click();
+  await page.getByTestId('advent-next').click();
+  await expect(page.getByTestId('nb-hint')).toHaveText('Tippe das Haus an.');
+  await tapNode(page, 1);
+  await tapNode(page, 0);
+  await expect(page.getByTestId('nb-hint')).toHaveText('Neues Haus! Tippe es an.');
+  await tapNode(page, 2);
+  await tapNode(page, 1);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __net: Net }).__net.G.tut)).toBe(2);
+
+  // Fast forward (the houses are kept patient) until a delivery offers the Funkmast; the first one is the Verteiler as before.
+  const kinds = await page.evaluate(() => {
+    const n = (window as unknown as { __net: NetX }).__net;
+    n.pause();
+    const seen: string[][] = [];
+    for (let i = 0; i < 2000; i++) {
+      for (const h of n.G.nodes) h.pat = 1;
+      if (n.G.offer) {
+        const ks = n.G.offer.map((o) => o.kind);
+        seen.push(ks);
+        if (ks.includes('radio')) break;
+        n.pick(0);
+      }
+      if (n.G.placing) n.placeSw(n.G.ghost ?? n.suggestSpot());
+      n.step(0.25);
+    }
+    n.resume();
+    return seen;
+  });
+  expect(kinds[0]).toEqual(['cab', 'sw', expect.stringMatching(/stop|fix/)]);
+  expect(kinds.at(-1)).toHaveLength(3);
+  const tray = page.getByTestId('nb-tray');
+  await expect(tray.locator('[data-k="radio"]')).toContainText('Funkmast');
+  await tray.locator('[data-k="radio"]').click();
+  await expect(page.getByTestId('nb-hint')).toContainText('Tippe eine freie Stelle für den Funkmast');
+
+  // A free place near an online house: one tap puts the mast there, and it is selected for its cable.
+  const spot = await page.evaluate(() => {
+    const n = (window as unknown as { __net: NetX }).__net;
+    const on = n.reachable();
+    const cv = document.querySelector('[data-testid="nb-canvas"]')!.getBoundingClientRect();
+    for (const h of n.G.nodes.filter((x) => x.type === 'house' && on.has(x)))
+      for (const r of [60, 80, 100])
+        for (let a = 0; a < 24; a++) {
+          const p = { x: h.x + Math.cos(a / 3.8) * r, y: h.y + Math.sin(a / 3.8) * r };
+          const s = n.toScreen(p);
+          if (s.x < 24 || s.x > cv.width - 24 || s.y < 24 || s.y > cv.height - 90) continue;
+          if (n.G.nodes.every((m) => n.dist(m, p) > 48)) return { ...s, house: n.G.nodes.indexOf(h) };
+        }
+    return null;
+  });
+  expect(spot).not.toBeNull();
+  const box = (await page.getByTestId('nb-canvas').boundingBox())!;
+  await page.mouse.click(box.x + spot!.x, box.y + spot!.y);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __net: NetX }).__net.G.nodes.some((x) => x.type === 'radio'))).toBe(true);
+  await expect(page.getByTestId('nb-hint')).toContainText('Funkmast: Tippe ein Haus im Kreis');
+  await tapNode(page, spot!.house);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __net: NetX }).__net.G.nodes.find((x) => x.type === 'radio')?.ever))
+    .toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __net: NetX }).__net.G.toast?.msg)).toContain('Funk!');
+});
+
+/** The hook as the building test uses it. */
+interface NetX {
+  G: { nodes: { x: number; y: number; type: string; pat: number; ever: boolean }[]; offer: { kind: string }[] | null; placing: boolean; ghost: unknown; toast: { msg: string } | null };
+  pause(): void;
+  resume(): void;
+  step(s: number): void;
+  pick(i: number): void;
+  placeSw(p: unknown): unknown;
+  suggestSpot(): unknown;
+  reachable(): Set<unknown>;
+  dist(a: { x: number; y: number }, b: { x: number; y: number }): number;
+  toScreen(p: { x: number; y: number }): { x: number; y: number };
+}

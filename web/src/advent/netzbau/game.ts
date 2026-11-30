@@ -5,7 +5,9 @@
  */
 import type { Stage, StageGame } from '../stage.ts';
 
-type NodeType = 'dc' | 'house' | 'town' | 'sw' | 'gone';
+type NodeType = 'dc' | 'house' | 'town' | 'sw' | 'radio' | 'cache' | 'gone';
+/** Buildings the player places from a delivery: Verteiler, Funkmast, Datenlager. */
+type Build = 'sw' | 'radio' | 'cache';
 interface Pt {
   x: number;
   y: number;
@@ -24,6 +26,11 @@ interface NNode extends Pt {
   risk: boolean;
   /** A Verteiler's own (free) cables. */
   free: number;
+  /** Funkmast: data sent through the air this routing round (shared by every house in its circle). */
+  air: number;
+  /** Datenlager: how full its copies are (1 = fresh, drains while it is cut off) and data handed out this round. */
+  fill: number;
+  served: number;
   cutAt?: number;
   why?: string;
   lostAt: number;
@@ -40,6 +47,8 @@ interface Edge {
   over: number;
   brokenUntil: number;
   dir: number;
+  /** A radio link: the Funkmast whose shared air this link uses (not a cable, the excavator can't cut it). */
+  air?: NNode;
 }
 interface Seg {
   a: Pt;
@@ -50,7 +59,7 @@ interface Ghost extends Pt {
   sc?: number;
 }
 interface Offer {
-  kind: 'cab' | 'sw' | 'stop' | 'fix';
+  kind: 'cab' | Build | 'stop' | 'fix';
   cab: number;
 }
 interface Fx {
@@ -94,6 +103,13 @@ interface Game {
   vnode: NNode | null;
   ghost: Ghost | null;
   dtut: number;
+  /** Funkmasten and Datenlager waiting to be placed, the kind being placed now, offers made, the last building offered. */
+  inv: { radio: number; cache: number };
+  pk: Build;
+  drafts: number;
+  lastB: Build | '';
+  /** The radio links of this routing round (rebuilt by route()). */
+  air: Edge[];
   paused?: boolean;
   slow?: boolean;
 }
@@ -134,7 +150,7 @@ export function startNetzbau(stage: Stage): StageGame {
   const C: Record<string, string> = {};
   function readColors() {
     const s = getComputedStyle(host);
-    for (const k of ['bg', 'fg', 'muted', 'line', 'ok', 'warn', 'bad', 'dc', 'panel', 'panel2', 'lit', 'dark', 'sw']) C[k] = s.getPropertyValue('--' + k).trim();
+    for (const k of ['bg', 'fg', 'muted', 'line', 'ok', 'warn', 'bad', 'dc', 'panel', 'panel2', 'lit', 'dark', 'sw', 'air', 'cache']) C[k] = s.getPropertyValue('--' + k).trim();
   }
   const darkMQ = matchMedia('(prefers-color-scheme: dark)');
   const onScheme = () => {
@@ -180,6 +196,13 @@ export function startNetzbau(stage: Stage): StageGame {
   const VFREE = 4; // ... and its first 4 cables are its own: they cost nothing
   const SW_LEVEL = 3; // cables at a Verteiler are extra thick from the start
   const SLOW = 0.3; // slow motion while the first Verteiler is being connected
+  // Funkmast (radio mast): houses in its circle go online without a cable, but all of them share the air
+  const AIR_R = 125,
+    AIR_CAP = 6;
+  // Datenlager (cache): a copy of the data near the houses; serves that many data, keeps serving a while when cut off
+  const CACHE_CAP = 6,
+    CACHE_HOLD = 20;
+  const BUILD_NAME: Record<Build, string> = { sw: 'Verteiler', radio: 'Funkmast', cache: 'Datenlager' };
 
   let G: Game = null as unknown as Game; // set by newGame() before anything reads it
   let started = false;
@@ -201,7 +224,7 @@ export function startNetzbau(stage: Stage): StageGame {
     return G.edges.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a));
   }
   function mkNode(id: number, type: NodeType, x: number, y: number, born: number): NNode {
-    return { id, type, x, y, demand: 0, ok: 0, jam: 0, born, pat: 1, plusT: 1, state: 'off', ever: false, risk: false, free: 0, lostAt: 0 };
+    return { id, type, x, y, demand: 0, ok: 0, jam: 0, born, pat: 1, plusT: 1, state: 'off', ever: false, risk: false, free: 0, air: 0, fill: 0, served: 0, lostAt: 0 };
   }
 
   function newGame() {
@@ -214,6 +237,7 @@ export function startNetzbau(stage: Stage): StageGame {
       nextSpawn: 3, nextDC: 95, nextDeliv: DELIV_EVERY, nextDig: DIG_FIRST, dig: null, digN: 0, toast: null, over: false,
       stats: { houses: 1, saved: 0, digs: 0, lost: [], sw: 0 }, seen: {}, hint: '', fx: [], routeT: 0, tut: 0, tutH: null,
       delivLen: DELIV_EVERY, draft: false, offer: null, sw: 0, placing: false, vtut: 0, vtutT: 0, vnode: null, ghost: null, dtut: 0,
+      inv: { radio: 0, cache: 0 }, pk: 'sw', drafts: 0, lastB: '', air: [],
     };
     showTray();
     showChip();
@@ -297,17 +321,39 @@ export function startNetzbau(stage: Stage): StageGame {
       adj.get(e.a)!.push(e);
       adj.get(e.b)!.push(e);
     }
+    for (const e of G.air) {
+      if (!adj.has(e.b)) continue; // the house was lost since the last round
+      adj.get(e.a)!.push(e);
+      adj.get(e.b)!.push(e);
+    }
     return adj;
   }
-  function reachable(skip?: Edge) {
-    // nodes connected to any data centre
+  /** A Datenlager that still has copies is a source of data, like a data centre (while it has room). */
+  const isSource = (n: NNode) => n.type === 'dc' || (n.type === 'cache' && n.fill > 0);
+  /** A cable or radio link is full; all radio links of one Funkmast share its air. */
+  const full = (e: Edge) => (e.air ? e.air.air >= AIR_CAP : e.used >= e.cap);
+  function syncAir() {
+    // every house in a Funkmast's circle has a radio link to it
+    G.air = [];
+    for (const r of G.nodes) {
+      if (r.type !== 'radio') continue;
+      r.air = 0;
+      for (const h of G.nodes) {
+        if (!isHouse(h) || dist(r, h) > AIR_R) continue;
+        G.air.push({ a: r, b: h, level: 0, cost: 0, own: null, cap: AIR_CAP, len: dist(r, h), used: 0, over: 0, brokenUntil: 0, dir: 1, air: r });
+      }
+    }
+  }
+  function reachable(skip?: Edge, caches = false) {
+    // nodes connected to any data centre (or, with caches, to a Datenlager that still has copies)
     const adj = adjacency(skip),
-      dcs = G.nodes.filter((n) => n.type === 'dc'),
+      dcs = G.nodes.filter((n) => (caches ? isSource(n) : n.type === 'dc')),
       on = new Set(dcs),
       q = [...dcs];
     while (q.length) {
       const u = q.pop()!;
       for (const e of adj.get(u)!) {
+        if (e.air && u !== e.air) continue; // radio goes out from the mast only (the mast itself needs a cable)
         const v = other(e, u);
         if (!on.has(v)) {
           on.add(v);
@@ -317,7 +363,7 @@ export function startNetzbau(stage: Stage): StageGame {
     }
     return on;
   }
-  function path(adj: Map<NNode, Edge[]>, src: NNode, free: boolean): Edge[] | null {
+  function path(adj: Map<NNode, Edge[]>, src: NNode, free: boolean): { es: Edge[]; end: NNode } | null {
     const d = new Map([[src, 0]]),
       prev = new Map<NNode, Edge>(),
       done = new Set<NNode>();
@@ -330,7 +376,7 @@ export function startNetzbau(stage: Stage): StageGame {
           du = v;
         }
       if (!u) return null;
-      if (u.type === 'dc') {
+      if (u.type === 'dc' || (u.type === 'cache' && u.fill > 0 && (!free || u.served < CACHE_CAP))) {
         const out: Edge[] = [];
         let n = u;
         while (n !== src) {
@@ -338,11 +384,12 @@ export function startNetzbau(stage: Stage): StageGame {
           out.push(e);
           n = other(e, n);
         }
-        return out;
+        return { es: out, end: u };
       }
       done.add(u);
       for (const e of adj.get(u)!) {
-        if (free && e.used >= e.cap) continue;
+        if (e.air && u === e.air) continue; // a Funkmast gets its data by cable, not by air
+        if (free && full(e)) continue;
         const v = other(e, u),
           nd = du + e.len;
         if (!d.has(v) || nd < d.get(v)!) {
@@ -353,6 +400,8 @@ export function startNetzbau(stage: Stage): StageGame {
     }
   }
   function route() {
+    syncAir();
+    for (const n of G.nodes) n.served = 0;
     const adj = adjacency();
     for (const e of G.edges) {
       e.used = 0;
@@ -370,13 +419,17 @@ export function startNetzbau(stage: Stage): StageGame {
         if (h.demand < k) continue;
         const p = path(adj, h, true);
         if (p) {
-          for (const e of p) e.used++;
+          for (const e of p.es) {
+            e.used++;
+            if (e.air) e.air.air++;
+          }
+          if (p.end.type === 'cache') p.end.served++;
           h.ok++;
           continue;
         }
         const any = path(adj, h, false);
         if (any) {
-          for (const e of any) if (e.used >= e.cap) e.over++;
+          for (const e of any.es) if (full(e)) e.over++;
           h.jam++;
         }
       }
@@ -384,13 +437,14 @@ export function startNetzbau(stage: Stage): StageGame {
       h.state = h.ok >= h.demand ? 'ok' : h.ok + h.jam > 0 ? 'jam' : 'off';
       if (h.ok > 0) h.ever = true;
     }
-    // direction of flow: away from data centres
-    const dcs = G.nodes.filter((n) => n.type === 'dc'),
+    // direction of flow: away from data centres (and Datenlager)
+    const dcs = G.nodes.filter(isSource),
       hop = new Map<NNode, number>(dcs.map((n) => [n, 0])),
       q = [...dcs];
     while (q.length) {
       const u = q.shift()!;
       for (const e of adj.get(u)!) {
+        if (e.air && u !== e.air) continue; // radio goes out from the mast only
         const v = other(e, u);
         if (!hop.has(v)) {
           hop.set(v, hop.get(u)! + 1);
@@ -398,7 +452,7 @@ export function startNetzbau(stage: Stage): StageGame {
         }
       }
     }
-    for (const e of G.edges) {
+    for (const e of [...G.edges, ...G.air]) {
       const ha = hop.get(e.a) ?? 99,
         hb = hop.get(e.b) ?? 99;
       e.dir = ha <= hb ? 1 : -1;
@@ -406,12 +460,12 @@ export function startNetzbau(stage: Stage): StageGame {
     // who would go dark if the digger hits?
     for (const h of hs) h.risk = false;
     if (G.dig) {
-      const on = reachable(G.dig.e);
+      const on = reachable(G.dig.e, true);
       for (const h of hs) if (h.ok > 0 && !on.has(h)) h.risk = true;
     }
   }
   function cutVictims(e: Edge) {
-    const on = reachable(e);
+    const on = reachable(e, true);
     return G.nodes.filter((h) => isHouse(h) && h.ok > 0 && !on.has(h));
   }
 
@@ -529,6 +583,7 @@ export function startNetzbau(stage: Stage): StageGame {
     const before = new Map(G.nodes.filter(isHouse).map((h) => [h, h.state]));
     route();
     for (const [h, s] of before) if (s !== 'ok' && h.state === 'ok') fx('lit', h);
+    newOnline();
     if (G.vnode && (a === G.vnode || b === G.vnode)) {
       if (G.vtut === 2) {
         G.vtut = 3;
@@ -540,6 +595,39 @@ export function startNetzbau(stage: Stage): StageGame {
     }
     return true;
   }
+  // ---------- Funkmast and Datenlager ----------
+  const stock = (k: Build) => (k === 'sw' ? G.sw : G.inv[k]);
+  function newOnline() {
+    // the first time a Funkmast or Datenlager is joined to a data centre, it says what it does
+    let on: Set<NNode> | null = null;
+    for (const n of G.nodes) {
+      if ((n.type !== 'radio' && n.type !== 'cache') || n.ever) continue;
+      on ??= reachable();
+      if (!on.has(n)) continue;
+      n.ever = true;
+      fx('lit', n);
+      if (n.type === 'radio' && !G.seen.radioOn)
+        toast('Funk! Häuser im großen Kreis sind ohne Kabel online. Der Bagger trifft keinen Funk, aber alle teilen sich ' + AIR_CAP + ' Daten.', 'good');
+      if (n.type === 'cache' && !G.seen.cacheOn)
+        toast('Das Datenlager hat jetzt Kopien der Daten (ein Cache). Häuser in der Nähe holen sie hier, nicht im fernen Rechenzentrum.', 'good');
+      G.seen[n.type + 'On'] = true;
+    }
+  }
+  function placeBuilding(p: Pt, k: 'radio' | 'cache') {
+    const n = mkNode(G.nid++, k, p.x, p.y, G.t);
+    G.nodes.push(n);
+    G.inv[k]--;
+    G.placing = false;
+    G.ghost = null;
+    G.selE = null;
+    G.sel = n; // the next tap lays its cable
+    fx('flash', { a: n, b: n });
+    if (!G.seen[k]) toast(k === 'radio' ? 'Funkmast steht. Er braucht ein Kabel ans Netz, dann funkt er.' : 'Datenlager steht. Es braucht ein Kabel ans Netz, dann füllt es sich.');
+    G.seen[k] = true;
+    route();
+    showChip();
+    return n;
+  }
   // ---------- Verteiler ----------
   function placeSw(p: Pt) {
     if (G.ghost && dist(p, G.ghost) < 44) p = { x: G.ghost.x, y: G.ghost.y };
@@ -549,6 +637,7 @@ export function startNetzbau(stage: Stage): StageGame {
         toast('Zu nah. Tippe eine freie Stelle.');
         return null;
       }
+    if (G.pk !== 'sw') return placeBuilding(p, G.pk);
     const n = mkNode(G.nid++, 'sw', p.x, p.y, G.t);
     n.free = VFREE;
     G.nodes.push(n);
@@ -578,6 +667,7 @@ export function startNetzbau(stage: Stage): StageGame {
     while (q.length) {
       const u = q.shift()!;
       for (const e of adj.get(u)!) {
+        if (e.air && u !== e.air) continue; // radio goes out from the mast only
         const v = other(e, u);
         if (!par.has(v)) {
           par.set(v, u);
@@ -658,19 +748,39 @@ export function startNetzbau(stage: Stage): StageGame {
     const third = G.edges.some(broken) && (G.dig ? Math.random() < 0.4 : true) ? 'fix' : 'stop';
     return [
       { kind: 'cab', cab: n },
-      { kind: 'sw', cab: Math.max(1, n - OFFER_SW) },
+      { kind: nextBuilding(), cab: Math.max(1, n - OFFER_SW) },
       { kind: third, cab: r },
     ];
+  }
+  function nextBuilding(): Build {
+    // the first delivery brings the Verteiler as before; then the Funkmast, then the Datenlager, then any of the three
+    G.drafts++;
+    let k: Build;
+    if (G.drafts === 1) k = 'sw';
+    else if (G.drafts === 2) k = 'radio';
+    else if (G.drafts === 3) k = 'cache';
+    else {
+      const ks = (['sw', 'radio', 'cache'] as const).filter((b) => b !== G.lastB);
+      k = ks[Math.floor(Math.random() * ks.length)];
+    }
+    G.lastB = k;
+    return k;
   }
   const ICON = {
     cab: '<svg viewBox="0 0 32 32"><circle cx="15" cy="16" r="9" style="fill:none;stroke:var(--ok);stroke-width:4"/><circle cx="15" cy="16" r="3" style="fill:var(--ok)"/><path d="M24 16h5" style="stroke:var(--ok);stroke-width:4;stroke-linecap:round"/></svg>',
     sw: '<svg viewBox="0 0 32 32"><rect x="7" y="7" width="18" height="18" rx="4" transform="rotate(45 16 16)" style="fill:var(--sw)"/><path d="M11 16h5l5-4M16 16h5M16 16l5 4" style="fill:none;stroke:var(--panel);stroke-width:2;stroke-linecap:round"/></svg>',
     stop: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" style="fill:var(--warn)"/><rect x="8" y="13.5" width="16" height="5" rx="2" style="fill:var(--panel)"/></svg>',
     fix: '<svg viewBox="0 0 32 32"><path d="M3 16h26" style="stroke:var(--line);stroke-width:4;stroke-linecap:round"/><circle cx="16" cy="16" r="9" style="fill:var(--ok)"/><path d="M11.5 16l3 3 6-6" style="fill:none;stroke:var(--panel);stroke-width:3;stroke-linecap:round;stroke-linejoin:round"/></svg>',
+    radio:
+      '<svg viewBox="0 0 32 32"><path d="M16 12l-5.5 17M16 12l5.5 17M12.2 23.5h7.6" style="fill:none;stroke:var(--air);stroke-width:2.6;stroke-linecap:round"/><circle cx="16" cy="10" r="3" style="fill:var(--air)"/><path d="M10.3 4.6a8 8 0 0 0 0 10.8M21.7 4.6a8 8 0 0 1 0 10.8M6.6 2a13 13 0 0 0 0 16M25.4 2a13 13 0 0 1 0 16" style="fill:none;stroke:var(--air);stroke-width:2.2;stroke-linecap:round"/></svg>',
+    cache:
+      '<svg viewBox="0 0 32 32"><path d="M4 13L16 5l12 8v15H4z" style="fill:var(--cache)"/><rect x="9" y="15" width="14" height="4" rx="1" style="fill:var(--panel)"/><rect x="9" y="21" width="14" height="4" rx="1" style="fill:var(--panel)"/><circle cx="20" cy="17" r="1.1" style="fill:var(--cache)"/><circle cx="20" cy="23" r="1.1" style="fill:var(--cache)"/></svg>',
   };
   function offerHtml(o: Offer) {
     if (o.kind === 'cab') return ICON.cab + '<b>+' + o.cab + '</b><small>Kabel</small>';
     if (o.kind === 'sw') return ICON.sw + '<b>Verteiler</b><small>mit ' + VFREE + ' Gratis-Kabeln · +' + o.cab + '</small>';
+    if (o.kind === 'radio') return ICON.radio + '<b>Funkmast</b><small>Häuser im Kreis ohne Kabel · +' + o.cab + '</small>';
+    if (o.kind === 'cache') return ICON.cache + '<b>Datenlager</b><small>Daten-Kopien nah am Haus · +' + o.cab + '</small>';
     if (o.kind === 'stop') return ICON.stop + '<b>Baustopp</b><small>' + STOP_S + ' s kein Bagger · +' + o.cab + '</small>';
     return ICON.fix + '<b>Reparatur</b><small>alles heil · +' + o.cab + ' Kabel</small>';
   }
@@ -702,8 +812,17 @@ export function startNetzbau(stage: Stage): StageGame {
     G.offer = null;
     G.cables += o.cab;
     let msg = '+' + o.cab + ' Kabel.';
+    if (o.kind === 'radio' || o.kind === 'cache') {
+      G.inv[o.kind]++;
+      G.pk = o.kind;
+      G.placing = true;
+      G.sel = null;
+      G.selE = null;
+      msg = BUILD_NAME[o.kind] + ' und ' + msg + ' Tippe eine freie Stelle. Das Spiel wartet.';
+    }
     if (o.kind === 'sw') {
       G.sw++;
+      G.pk = 'sw';
       G.placing = true;
       G.sel = null;
       G.selE = null;
@@ -736,13 +855,23 @@ export function startNetzbau(stage: Stage): StageGame {
   }
   function showChip() {
     const c = $('.nb-chip'),
-      on = !!(G && !G.over && G.sw > 0 && !G.offer && G.vtut !== 1);
+      k = chipKind(),
+      on = !!(G && !G.over && k && !G.offer && G.vtut !== 1);
     c.classList.toggle('hidden', !on);
-    if (on) c.textContent = G.placing ? 'Abbrechen' : 'Verteiler hinstellen' + (G.sw > 1 ? ' (' + G.sw + ')' : '');
+    if (on && k) c.textContent = G.placing ? 'Abbrechen' : BUILD_NAME[k] + ' hinstellen' + (stock(k) > 1 ? ' (' + stock(k) + ')' : '');
+  }
+  /** The building the chip places: the one being placed, else the first one in stock. */
+  function chipKind(): Build | null {
+    if (!G) return null;
+    if (stock(G.pk) > 0) return G.pk;
+    return (['sw', 'radio', 'cache'] as const).find((k) => stock(k) > 0) ?? null;
   }
   $('.nb-chip').addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
     if (!started || G.over) return;
+    const k = chipKind();
+    if (!k) return;
+    G.pk = k;
     G.placing = !G.placing;
     G.sel = null;
     G.selE = null;
@@ -832,6 +961,7 @@ export function startNetzbau(stage: Stage): StageGame {
           // a free Verteiler, with a guided first use
           G.draft = true;
           G.sw++;
+          G.pk = 'sw';
           G.cables += DELIV_N;
           G.placing = true;
           G.vtut = 1;
@@ -868,6 +998,17 @@ export function startNetzbau(stage: Stage): StageGame {
         }
         G.vtut = 4;
         showChip();
+      }
+    }
+    // Datenlager: fills up while joined to a data centre, then keeps serving its copies a while when cut off
+    const caches = G.nodes.filter((n) => n.type === 'cache');
+    if (caches.length) {
+      const on = reachable();
+      for (const c of caches) {
+        const was = c.fill;
+        c.fill = on.has(c) ? Math.min(1, c.fill + dt / 1.5) : Math.max(0, c.fill - dt / CACHE_HOLD);
+        if (!on.has(c) && was === 1 && c.served > 0) toast('Datenlager abgeschnitten! Seine Kopien reichen noch ' + CACHE_HOLD + ' s.', 'bad');
+        if ((was > 0) !== (c.fill > 0)) G.routeT = 0;
       }
     }
     // digger
@@ -920,6 +1061,7 @@ export function startNetzbau(stage: Stage): StageGame {
       const before = new Map(G.nodes.filter(isHouse).map((h) => [h, h.state]));
       route();
       for (const [h, s] of before) if (s !== 'ok' && h.state === 'ok' && h.ever) fx('lit', h);
+      newOnline();
     }
     // patience and score
     for (const h of G.nodes) {
@@ -1027,7 +1169,9 @@ export function startNetzbau(stage: Stage): StageGame {
     else if (G.vtut === 2) h = G.sel === G.vnode ? 'Tippe ein Ziel im <b class="v">großen Kreis</b> an.' : 'Tippe den <b class="v">Verteiler</b> an. Er hat ' + G.vnode!.free + ' eigene Kabel: gratis, weit und dick.';
     else if (G.vtut === 3) h = G.sel === G.vnode ? 'Jetzt ein Haus im großen Kreis antippen.' : G.sel ? 'Jetzt den Verteiler antippen.' : 'Gut! Jetzt noch ein Haus an den Verteiler.';
     else if (G.offer) h = G.dtut === 1 ? '<b class="v">Lieferung!</b> Das Spiel wartet, bis du eins wählst.' : '<b class="v">Pause.</b> Wähle eine Lieferung, dann geht es weiter.';
-    else if (G.placing) h = '<b class="v">Pause.</b> Tippe eine freie Stelle für den <b class="v">Verteiler</b>.';
+    else if (G.placing) h = '<b class="v">Pause.</b> Tippe eine freie Stelle für ' + (G.pk === 'cache' ? 'das' : 'den') + ' <b class="v">' + BUILD_NAME[G.pk] + '</b>.';
+    else if (G.sel && (G.sel.type === 'radio' || G.sel.type === 'cache') && !G.sel.ever)
+      h = '<b class="v">' + BUILD_NAME[G.sel.type] + ':</b> Tippe ein Haus im Kreis, das online ist. Das Kabel bringt ihm die Daten.';
     else if (G.selE) h = 'Kabel abbauen? Tippe auf das Kreuz. Du bekommst es zurück.';
     else if (G.dig) h = '<b class="w">Bagger!</b> Häuser mit <b class="w">!</b> sind gleich offline. Bau ihnen einen zweiten Weg.';
     else if (hs.some((n) => n.state === 'off' && n.cutAt)) h = '<b>Offline!</b> Bau einen anderen Weg, bevor der Ring leer ist.';
@@ -1038,6 +1182,8 @@ export function startNetzbau(stage: Stage): StageGame {
             ? 'Verteiler: noch <b class="v">' + G.sel.free + ' Gratis-Kabel</b>. Tippe ein Ziel im großen Kreis.'
             : 'Verteiler: Kabel aus deinem Vorrat, weit und extra dick. Tippe ein Ziel.'
           : 'Tippe ein Ziel im Kreis an. Haus oder Rechenzentrum.';
+    else if (G.air.some((e) => e.over > 0))
+      h = '<b>Funk voll!</b> Alle im Funk-Kreis teilen sich ' + AIR_CAP + ' Daten. Gib großen Häusern ein Kabel.';
     else if (G.cables === 0 && !G.seen.nocab && G.edges.length > 3) {
       h = 'Keine Kabel? Tipp ein Kabel an, um es abzubauen.';
     } else if (G.edges.some((e) => e.over > 0) && !G.seen.upg) h = '<b>Rot</b> = Kabel zu voll. Tippe beide Enden noch mal: dickes Kabel. Oder bau einen zweiten Weg.';
@@ -1149,6 +1295,47 @@ export function startNetzbau(stage: Stage): StageGame {
       ctx.beginPath();
       ctx.arc(g.x, g.y, 28 + pulse * 14, 0, 7);
       ctx.stroke();
+      ctx.restore();
+    }
+    // Funkmast circles and the radio links that carry data
+    for (const r of G.nodes) {
+      if (r.type !== 'radio') continue;
+      ctx.save();
+      ctx.globalAlpha = r.ever ? 0.08 : 0.04;
+      ctx.fillStyle = C.air;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, AIR_R, 0, 7);
+      ctx.fill();
+      ctx.globalAlpha = r.ever ? 0.5 : 0.3;
+      ctx.setLineDash([3, 6]);
+      ctx.strokeStyle = C.air;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const e of G.air) {
+      const n = e.used + e.over;
+      if (!n) continue;
+      const [s, t] = e.dir > 0 ? [e.a, e.b] : [e.b, e.a];
+      ctx.save();
+      ctx.setLineDash([2, 5]);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = e.over > 0 ? C.bad : C.air;
+      ctx.globalAlpha = 0.8;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(t.x, t.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < e.used; i++) {
+        const fr = RM ? (i + 0.5) / n : ((WT / 1000) * (90 / e.len) + i / n) % 1;
+        ctx.fillStyle = C.air;
+        ctx.beginPath();
+        ctx.arc(s.x + (t.x - s.x) * fr, s.y + (t.y - s.y) * fr, 3, 0, 7);
+        ctx.fill();
+      }
       ctx.restore();
     }
     // edges
@@ -1317,6 +1504,14 @@ export function startNetzbau(stage: Stage): StageGame {
       }
       if (n.type === 'sw') {
         drawSw(n);
+        continue;
+      }
+      if (n.type === 'radio') {
+        drawRadio(n);
+        continue;
+      }
+      if (n.type === 'cache') {
+        drawCache(n);
         continue;
       }
       const age = G.t - n.born,
@@ -1617,6 +1812,78 @@ export function startNetzbau(stage: Stage): StageGame {
       ctx.stroke();
     }
   }
+  function pips(n: NNode, used: number, cap: number, col: string, overCol: string | null) {
+    // one dot per data the building can hand out; filled = in use
+    const pw = 7,
+      y = n.y - 27;
+    for (let i = 0; i < cap; i++) {
+      const x = n.x - ((cap - 1) * pw) / 2 + i * pw;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.8, 0, 7);
+      ctx.fillStyle = i < used ? overCol || col : C.panel2;
+      ctx.fill();
+    }
+  }
+  function popIn(n: NNode) {
+    const age = G.t - n.born;
+    return RM ? 1 : Math.min(1, age / 0.35 + 0.2);
+  }
+  function drawRadio(n: NNode) {
+    const p = popIn(n);
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.scale(p, p);
+    ctx.strokeStyle = n.ever ? C.air : C.muted;
+    ctx.fillStyle = n.ever ? C.air : C.muted;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(-8, 16);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(8, 16);
+    ctx.moveTo(-5, 8);
+    ctx.lineTo(5, 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -8, 4, 0, 7);
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    for (const r of [8, 14]) {
+      ctx.beginPath();
+      ctx.arc(0, -8, r, -Math.PI * 0.8, -Math.PI * 0.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (n.ever) pips(n, Math.min(n.air, AIR_CAP), AIR_CAP, C.air, G.air.some((e) => e.a === n && e.over > 0) ? C.bad : null);
+  }
+  function drawCache(n: NNode) {
+    const p = popIn(n);
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.scale(p, p);
+    ctx.fillStyle = n.fill > 0 ? C.cache : C.muted;
+    ctx.beginPath();
+    ctx.moveTo(-15, 15);
+    ctx.lineTo(-15, -5);
+    ctx.lineTo(0, -15);
+    ctx.lineTo(15, -5);
+    ctx.lineTo(15, 15);
+    ctx.closePath();
+    ctx.fill();
+    // shelves: as full as its copies are
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(-10, -2, 20, 5);
+    ctx.fillRect(-10, 6, 20, 5);
+    ctx.fillStyle = C.lit;
+    const f = Math.max(0, n.fill);
+    if (f > 0) {
+      ctx.fillRect(-10, 6, 20 * Math.min(1, f * 2), 5);
+      if (f > 0.5) ctx.fillRect(-10, -2, 20 * Math.min(1, (f - 0.5) * 2), 5);
+    }
+    ctx.restore();
+    if (n.fill > 0) pips(n, n.served, CACHE_CAP, C.cache, null);
+  }
   function drawDigger(x: number, y: number, left: number) {
     ctx.save();
     ctx.translate(x, y);
@@ -1733,7 +2000,7 @@ export function startNetzbau(stage: Stage): StageGame {
   // Test hook, as in the prototype.
   const W_ = window as unknown as Record<string, unknown>;
   W_.__net = {
-    cam, pick, placeSw, suggestSpot, ringSpot, reachOf, reachAB, ports, VRANGE, VPORTS, connect, removeEdge, tap, dist, RANGE, broken, cutVictims, reachable, route,
+    cam, pick, placeSw, suggestSpot, AIR_R, AIR_CAP, CACHE_CAP, ringSpot, reachOf, reachAB, ports, VRANGE, VPORTS, connect, removeEdge, tap, dist, RANGE, broken, cutVictims, reachable, route,
     toScreen: (n: Pt) => ({ x: (n.x - cam.x) * cam.s + W / 2, y: (n.y - cam.y) * cam.s + H / 2 }),
     get G() {
       return G;

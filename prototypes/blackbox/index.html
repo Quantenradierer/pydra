@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackbox</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1c1f24; --mute:#6b7280; --line:#e2e5ea;
+  --ok:#15803d; --okbg:#e7f6ec; --bad:#b91c1c; --badbg:#fdecec; --acc:#1d4ed8; --accbg:#e8eefc;
+  --newbg:#fff7d6; --box:#1f2937; --cell:#2b3646; --cellline:#3b4757; --path:#38bdf8;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14161a; --card:#1e2127; --ink:#e8eaee; --mute:#9aa1ad; --line:#2f333b;
+    --ok:#4ade80; --okbg:#173022; --bad:#f87171; --badbg:#3a1d1d; --acc:#8ab4ff; --accbg:#1d2a44;
+    --newbg:#3a3214; --box:#0b0f15; --cell:#1a2230; --cellline:#2a3546; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{max-width:480px;margin:0 auto;padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px;min-height:100dvh}
+.goal{font-size:15px}
+.goal b{color:var(--ink)}
+.stat{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.stat b{color:var(--ink)}
+.wrap{position:relative;margin:0 auto}
+.grid{display:grid;gap:0}
+.cell{background:var(--cell);border:1px solid var(--cellline);display:grid;place-items:center;padding:0}
+.cell.box0{border-radius:0}
+.cell.mark::after{content:"?";color:#fbbf24;font-weight:900;font-size:22px}
+.cell.guessing{cursor:pointer}
+.port{border:0;background:none;display:grid;place-items:center;padding:0;color:var(--mute);font-weight:800;font-size:15px;border-radius:8px}
+.port .ar{width:0;height:0;border:7px solid transparent}
+.port.T .ar{border-top-color:currentColor;margin-top:8px} .port.B .ar{border-bottom-color:currentColor;margin-bottom:8px}
+.port.L .ar{border-left-color:currentColor;margin-left:8px} .port.R .ar{border-right-color:currentColor;margin-right:8px}
+.port.used{background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.port.hit{color:var(--bad)}
+.port.hl{background:var(--newbg);color:var(--ink);outline:2px solid #f59e0b;animation:pulse 1s infinite}
+@keyframes pulse{50%{outline-color:transparent}}
+.port:disabled{cursor:default}
+.bug{width:62%;height:62%;border-radius:50%;background:#dc2626;position:relative;box-shadow:0 0 0 2px #fff3}
+.bug::before{content:"";position:absolute;left:50%;top:8%;bottom:8%;width:2px;margin-left:-1px;background:#111}
+.bug::after{content:"";position:absolute;left:22%;top:30%;width:18%;height:18%;border-radius:50%;background:#111;box-shadow:12px 6px 0 #111}
+.cell.right{background:#14532d} .cell.wrongm{background:#7f1d1d}
+svg.paths{position:absolute;left:0;top:0;pointer-events:none}
+.msg{min-height:44px;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.msg .n{font-weight:800}
+.rules{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px}
+.rules ol{margin:0;padding-left:20px}
+.rules li.new{background:var(--newbg);border-radius:4px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts button,.next{border:0;border-radius:12px;padding:14px 8px;font-weight:700;font-size:16px}
+.mode{background:var(--accbg);color:var(--acc)}
+.mode.on{background:#f59e0b;color:#1c1f24}
+.check{background:var(--ok);color:#fff}
+@media (prefers-color-scheme: dark){.check{color:#0b1a10}}
+.check:disabled{opacity:.4}
+.next{background:var(--ink);color:var(--bg)}
+.res{border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.res.good{background:var(--okbg)} .res.bad{background:var(--badbg)}
+.res .h{font-weight:800} .res.good .h{color:var(--ok)} .res.bad .h{color:var(--bad)}
+.screen{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.screen h1{margin:0;font-size:26px} .screen h2{margin:0;font-size:20px} .screen p{margin:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+@media (prefers-reduced-motion: reduce){.port.hl{animation:none}}
+@media (hover:hover){.port:not(:disabled):hover{color:var(--acc)}.acts button:not(:disabled):hover,.next:hover{filter:brightness(.95)}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+"use strict";
+const RULES = [
+  'Trifft eine Eingabe genau auf einen Fehler, bleibt sie stecken. Sie kommt nirgends raus.',
+  'Kommt sie schräg an einem Fehler vorbei, biegt sie ab: weg vom Fehler.',
+  'Liegt links und rechts schräg vor ihr je ein Fehler, prallt sie zurück und kommt da raus, wo sie reinging. Genauso, wenn ein Fehler schräg neben ihrem Eingang liegt.',
+];
+// demo: bugs visible, ports to tap in order with explanation after each
+const LEVELS = [
+  {t:'Ein Fehler', n:4, bugs:1, rules:1, target:3,
+   demo:{bugs:[[1,2]], steps:[{p:'L1', say:'Die Eingabe lief geradeaus und traf den Fehler. Sie bleibt stecken: Am Rand siehst du ein ✕.'},
+                               {p:'T0', say:'Diese Eingabe traf keinen Fehler. Sie kam auf der anderen Seite raus. Beide Enden bekommen dieselbe Zahl.'}]}},
+  {t:'Abbiegen', n:5, bugs:1, rules:2, target:4, inner:true,
+   demo:{bugs:[[2,2]], steps:[{p:'L1', say:'Der Fehler lag schräg vor ihr. Die Eingabe bog ab, weg vom Fehler, und kam oben raus.'}]}},
+  {t:'Zwei Fehler', n:5, bugs:2, rules:3, target:6,
+   demo:{bugs:[[2,1],[2,3]], steps:[{p:'T2', say:'Links und rechts schräg vor ihr lag je ein Fehler. Sie prallte zurück und kam am Eingang wieder raus: ↩.'}]}},
+  {t:'Das große Programm', n:6, bugs:3, rules:3, target:9},
+];
+const S = window.__proto = {phase:'intro', lv:0, bugs:[], probes:[], marks:[], guess:false, demo:null, demoStep:0, msg:'', result:null, totalTests:0, tries:0};
+const $=s=>document.querySelector(s), app=$('#app');
+const L=()=>LEVELS[S.lv];
+
+function portPos(id,n){ const s=id[0], i=+id.slice(1);
+  if(s==='T') return {r:-1,c:i,dr:1,dc:0}; if(s==='B') return {r:n,c:i,dr:-1,dc:0};
+  if(s==='L') return {r:i,c:-1,dr:0,dc:1}; return {r:i,c:n,dr:0,dc:-1}; }
+function portAt(r,c,n){ if(r<0) return 'T'+c; if(r>=n) return 'B'+c; if(c<0) return 'L'+r; return 'R'+r; }
+function trace(id, bugs, n, deflect){
+  const has=(r,c)=>bugs.some(b=>b[0]===r&&b[1]===c), out=(r,c)=>r<0||c<0||r>=n||c>=n;
+  let {r,c,dr,dc}=portPos(id,n); const path=[[r,c]];
+  for(let g=0; g<300; g++){
+    const nr=r+dr, nc=c+dc;
+    if(has(nr,nc)){ path.push([nr,nc]); return {type:'hit', path}; }
+    if(deflect){
+      const p1=[dc,dr], p2=[-dc,-dr];
+      const b1=has(nr+p1[0],nc+p1[1]), b2=has(nr+p2[0],nc+p2[1]);
+      if(b1||b2){
+        if(out(r,c) && path.length===1) return {type:'reflect', path, exit:id};
+        if(b1&&b2){ dr=-dr; dc=-dc; } else if(b1){ dr=-p1[0]; dc=-p1[1]; } else { dr=-p2[0]; dc=-p2[1]; }
+        continue;
+      }
+    }
+    r=nr; c=nc; path.push([r,c]);
+    if(out(r,c)){ const ex=portAt(r,c,n); return {type: ex===id?'reflect':'pass', path, exit:ex}; }
+  }
+  return {type:'hit', path};
+}
+function randomBugs(lv){
+  const l=LEVELS[lv], out=[];
+  while(out.length<l.bugs){
+    const lo=l.inner?1:0, hi=l.inner?l.n-2:l.n-1;
+    const b=[lo+Math.floor(Math.random()*(hi-lo+1)), lo+Math.floor(Math.random()*(hi-lo+1))];
+    if(!out.some(x=>x[0]===b[0]&&x[1]===b[1])) out.push(b);
+  }
+  return out;
+}
+function startLevel(){
+  const l=L(); S.probes=[]; S.marks=[]; S.guess=false; S.result=null; S.tries++;
+  if(l.demo && S.demo!==false){ S.phase='demo'; S.demoStep=0; S.bugs=l.demo.bugs; S.msg=`Hier siehst du ausnahmsweise, wo der Fehler steckt. Tippe den leuchtenden Pfeil.`; }
+  else { S.phase='play'; S.bugs=randomBugs(S.lv); S.msg='Tippe einen Pfeil am Rand. Dann schickst du eine Testeingabe ins Programm.'; }
+  render();
+}
+function cellSize(n){ return Math.min(48, Math.floor(362/(n+2))); }
+function render(){
+  if(S.phase==='intro') return renderIntro();
+  if(S.phase==='end') return renderEnd();
+  const l=L(), n=l.n, cs=cellSize(n), demo=S.phase==='demo', reveal=!!S.result||demo;
+  const used={}; S.probes.forEach((p,i)=>{ used[p.id]={p,i}; if(p.exit&&p.exit!==p.id) used[p.exit]={p,i}; });
+  const hl = demo && S.demoStep<l.demo.steps.length ? l.demo.steps[S.demoStep].p : null;
+  let cells='';
+  for(let r=-1;r<=n;r++) for(let c=-1;c<=n;c++){
+    const corner=(r<0||r>=n)&&(c<0||c>=n);
+    if(corner){ cells+='<span></span>'; continue; }
+    if(r<0||r>=n||c<0||c>=n){
+      const id=portAt(r,c,n), u=used[id];
+      let lab='<span class="ar"></span>', cls='';
+      if(u){ cls='used'; lab = u.p.type==='hit'?'✕':u.p.type==='reflect'?'↩':String(u.p.num); if(u.p.type==='hit') cls+=' hit'; }
+      const can = !u && !S.result && !S.guess && (!demo || id===hl);
+      cells+=`<button class="port ${id[0]} ${cls} ${id===hl?'hl':''}" data-p="${id}" ${can?'':'disabled'} aria-label="Test ${id}">${lab}</button>`;
+      continue;
+    }
+    const isBug=S.bugs.some(b=>b[0]===r&&b[1]===c), isMark=S.marks.some(m=>m[0]===r&&m[1]===c);
+    let cls = isMark&&!S.result?'mark':'';
+    if(S.result){ if(isMark) cls=isBug?'right':'wrongm'; else if(isBug) cls=''; }
+    cells+=`<div class="cell ${cls} ${S.guess?'guessing':''}" data-r="${r}" data-c="${c}">${reveal&&isBug?'<span class="bug"></span>':''}${S.result&&isMark&&!isBug?'<b style="color:#fca5a5">?</b>':''}</div>`;
+  }
+  const W=(n+2)*cs, ctr=([r,c])=>[(c+1.5)*cs,(r+1.5)*cs];
+  const showPaths = reveal ? S.probes : [];
+  const paths = showPaths.map(p=>`<polyline points="${p.path.map(x=>ctr(x).join(',')).join(' ')}" fill="none" stroke="var(--path)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>`).join('');
+  const goal = demo ? `Vorführung: <b>${l.t}</b>` : `Ziel: <b>Finde ${l.bugs===1?'den Fehler':'die '+l.bugs+' Fehler'}</b> mit möglichst wenig Tests.`;
+  let bottom='';
+  if(demo){
+    bottom = S.demoStep>=l.demo.steps.length ? `<button class="next" id="dn">Jetzt ist der Fehler versteckt. Los!</button>` : '';
+  } else if(S.result){
+    const r=S.result;
+    bottom = `<div class="res ${r.ok?'good':'bad'}"><div class="h">${r.ok?'Gefunden!':'Daneben.'}</div><div>${r.ok?`Du hast ${S.probes.length} Tests gebraucht. ${S.probes.length<=l.target?'Sehr gut, das Ziel war höchstens '+l.target+'.':'Gut wäre: höchstens '+l.target+'.'}`:'Rot markiert: hier war kein Fehler. Die blauen Linien zeigen, wie deine Tests wirklich gelaufen sind.'}</div></div>
+      <button class="next" id="nx">${r.ok?(S.lv<LEVELS.length-1?'Nächstes Programm':'Fertig'):'Neues Programm, neuer Versuch'}</button>`;
+  } else {
+    bottom = `<div class="acts"><button class="mode ${S.guess?'on':''}" id="md">${S.guess?'Zurück zum Testen':'Fehler markieren'}</button><button class="check" id="ck" ${S.marks.length===l.bugs?'':'disabled'}>Prüfen (${S.marks.length}/${l.bugs})</button></div>`;
+  }
+  app.innerHTML=`<div class="goal">${goal}</div>
+   ${demo?'':`<div class="stat"><span>Programm ${S.lv+1} von ${LEVELS.length}: ${l.t}</span><span>Tests: <b>${S.probes.length}</b> · gut: ≤ ${l.target}</span></div>`}
+   <div class="wrap" style="width:${W}px"><div class="grid" style="grid-template-columns:repeat(${n+2},${cs}px);grid-auto-rows:${cs}px">${cells}</div>
+   <svg class="paths" width="${W}" height="${W}">${paths}</svg></div>
+   <div class="msg">${S.msg}</div>${bottom}
+   <div class="rules"><ol>${RULES.slice(0,l.rules).map((r,i)=>`<li class="${i===l.rules-1&&S.lv>0&&(S.lv<3)?'new':''}">${r}</li>`).join('')}</ol></div>`;
+  document.querySelectorAll('.port:not(:disabled)').forEach(b=>b.onclick=()=>fire(b.dataset.p));
+  if(S.guess) document.querySelectorAll('.cell').forEach(c=>c.onclick=()=>toggleMark(+c.dataset.r,+c.dataset.c));
+  const md=$('#md'); if(md) md.onclick=()=>{ S.guess=!S.guess; S.msg=S.guess?`Tippe die Felder, wo du ${l.bugs===1?'den Fehler':'die Fehler'} vermutest. Nochmal tippen nimmt die Markierung weg.`:'Tippe einen Pfeil am Rand.'; render(); };
+  const ck=$('#ck'); if(ck) ck.onclick=check;
+  const nx=$('#nx'); if(nx) nx.onclick=()=>{ if(S.result.ok){ S.lv++; if(S.lv>=LEVELS.length){S.phase='end'; return render();} } S.demo = S.result.ok?null:false; startLevel(); };
+  const dn=$('#dn'); if(dn) dn.onclick=()=>{ S.demo=false; startLevel(); };
+}
+function fire(id){
+  const l=L(), t=trace(id, S.bugs, l.n, l.rules>=2);
+  const num = S.probes.filter(p=>p.type==='pass').length+1;
+  const p={id, ...t, num}; S.probes.push(p);
+  const where = x => ({T:'oben',B:'unten',L:'links',R:'rechts'})[x[0]];
+  const k=S.probes.length;
+  if(t.type==='hit') S.msg=`<span class="n">Test ${k}:</span> Kam nirgends raus. Die Eingabe ist direkt auf einen Fehler gestoßen.`;
+  else if(t.type==='reflect') S.msg=`<span class="n">Test ${k}:</span> Kam am selben Platz wieder raus (↩). Sie ist abgeprallt.`;
+  else S.msg=`<span class="n">Test ${k}:</span> Rein ${where(id)}, raus ${where(t.exit)} bei der <b>${num}</b>.${t.exit[0]===({T:'B',B:'T',L:'R',R:'L'})[id[0]] && t.exit.slice(1)===id.slice(1)?' Geradeaus, ohne Umweg.':' Sie hat einen Umweg genommen!'}`;
+  if(S.phase==='demo'){ S.msg = L().demo.steps[S.demoStep].say; S.demoStep++; }
+  render();
+}
+function toggleMark(r,c){
+  const i=S.marks.findIndex(m=>m[0]===r&&m[1]===c);
+  if(i>=0) S.marks.splice(i,1); else if(S.marks.length<L().bugs) S.marks.push([r,c]); else { S.marks.shift(); S.marks.push([r,c]); }
+  render();
+}
+function check(){
+  const ok = S.marks.every(m=>S.bugs.some(b=>b[0]===m[0]&&b[1]===m[1]));
+  S.result={ok}; S.guess=false; S.totalTests+=S.probes.length;
+  S.msg = ok ? 'Alle Fehler gefunden. Die blauen Linien zeigen, wie deine Tests gelaufen sind.' : 'Mindestens ein Fehler steckt woanders.';
+  render();
+}
+function renderIntro(){
+  app.innerHTML=`<div class="screen"><h1>Blackbox</h1>
+   <p class="big">Ein Programm macht Fehler. Du kannst nicht hineinschauen: Es ist eine schwarze Kiste.</p>
+   <div class="box"><p>Du kannst nur Testeingaben hineinschicken und schauen, wo sie wieder herauskommen. Daraus schließt du, wo der Fehler steckt.</p>
+   <p>Wer mit wenig Tests auskommt, ist ein guter Fehlersucher.</p></div>
+   <button class="next" id="go">Los</button></div>`;
+  $('#go').onclick=()=>{ startLevel(); };
+}
+function renderEnd(){
+  app.innerHTML=`<div class="screen"><h1>Alle Fehler gefunden</h1>
+   <p class="big">Du hast mit ${S.totalTests} Tests Fehler in Programmen gefunden, die du nie von innen gesehen hast.</p>
+   <div class="box"><b>Was steckt dahinter?</b>
+   <p>Genau so arbeiten Tester oft: Sie sehen den Code nicht, sondern schicken Eingaben hinein und vergleichen, was herauskommt, mit dem, was herauskommen sollte. Das heißt Blackbox-Test.</p>
+   <p>Jeder Test schließt Orte aus, an denen der Fehler nicht sein kann. Gute Tests sind so gewählt, dass sie möglichst viel auf einmal ausschließen.</p>
+   <p>Ein Fehler im Programm heißt übrigens „Bug“, englisch für Käfer. Ihn zu suchen und zu entfernen heißt „Debugging“.</p></div>
+   <button class="next" id="go">Nochmal spielen</button></div>`;
+  $('#go').onclick=()=>location.reload();
+}
+render();
+</script>
+</body>
+</html>

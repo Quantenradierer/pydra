@@ -1,0 +1,12 @@
+import { chromium } from '/var/home/leto/projects/pythontrainer/node_modules/playwright/index.mjs';
+const b=await chromium.launch();const errs=[];
+const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,colorScheme:process.argv[3]||'light',hasTouch:true});
+const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file://'+process.cwd()+'/index.html?level=2');
+const top=await p.$eval('.bar',e=>e.dataset.c);await p.tap(`.bar[data-c=${top}]`);await p.tap('.key[data-p=E]');
+console.log(await p.$eval('#hint',e=>e.textContent));
+const sec=await p.$$eval('.bar',x=>x[1].dataset.c);await p.tap(`.bar[data-c=${sec}]`);await p.tap('.key[data-p=N]');
+console.log(await p.$eval('#hint',e=>e.textContent));
+await p.tap('.w.near .cell');await p.waitForTimeout(500);
+console.log(await p.$eval('#hint',e=>e.textContent),'|',await p.$eval('#sugg',e=>e.textContent));
+await p.screenshot({path:process.argv[2]});console.log(errs);await b.close();

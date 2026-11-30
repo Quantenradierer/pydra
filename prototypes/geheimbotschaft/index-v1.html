@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Geheimbotschaft</title>
+<style>
+:root{--bg:#f3f1ea;--fg:#1c1c1f;--muted:#85827a;--line:#cfcabe;--panel:#fff;--panel2:#e5e1d6;--acc:#2d5bd0;--accbg:#d9e3ff;--ok:#24965a;--okbg:#d5f2e1;--bad:#d23a30;--badbg:#fbdcd8;--ci:#a0522d;--de:#7b8496;--s0:#d23a6e;--s1:#1f8fb8;--s2:#c98a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131418;--fg:#ececf0;--muted:#8d8d97;--line:#3d404a;--panel:#22242b;--panel2:#2d3038;--acc:#7d9bff;--accbg:#28345a;--ok:#4cc27a;--okbg:#173a27;--bad:#ff6a5e;--badbg:#4a2120;--ci:#e0a070;--de:#6e7890;--s0:#ff6b9c;--s1:#4fc3ea;--s2:#f2b632}}
+:root[data-theme=dark]{--bg:#131418;--fg:#ececf0;--muted:#8d8d97;--line:#3d404a;--panel:#22242b;--panel2:#2d3038;--acc:#7d9bff;--accbg:#28345a;--ok:#4cc27a;--okbg:#173a27;--bad:#ff6a5e;--badbg:#4a2120;--ci:#e0a070;--de:#6e7890;--s0:#ff6b9c;--s1:#4fc3ea;--s2:#f2b632}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;position:relative;overflow:hidden;padding:0 16px}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+#top{display:flex;align-items:center;gap:8px;padding:10px 0 2px}
+#lvl{font-size:13px;font-weight:700;color:var(--muted);flex:1}
+#tip{font-size:13px;font-weight:700;color:var(--acc);padding:6px 10px;border-radius:10px;background:var(--panel)}
+#hint{min-height:44px;font-size:16px;font-weight:600;text-align:center;padding:4px 0 6px;display:flex;align-items:center;justify-content:center}
+#hint b{color:var(--acc)}
+#hint .ci{color:var(--ci);font-family:ui-monospace,Menlo,monospace;text-transform:lowercase;font-size:18px;background:var(--panel);padding:0 5px;border-radius:5px}
+#hint .pat{font-family:ui-monospace,Menlo,monospace;letter-spacing:2px;background:var(--panel);padding:1px 6px;border-radius:6px}
+#hint .pat i{font-style:normal;color:var(--acc);text-decoration:underline}
+#msg{flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:10px 12px;padding:6px 0;min-height:0}
+.w{display:flex;gap:2px;border-radius:8px;padding:2px;transition:background .25s}
+.w.ok{background:var(--okbg)}
+.w.bad{background:var(--badbg)}
+.w.pop{animation:pop .45s}
+.w.shake{animation:sh .4s}
+@keyframes pop{40%{transform:scale(1.15)}}
+@keyframes sh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.cell{width:23px;display:flex;flex-direction:column;align-items:center;border-radius:5px}
+.cell .p{height:27px;width:100%;font-size:23px;font-weight:800;text-align:center;line-height:25px;border-bottom:2px solid var(--line)}
+.cell .c{text-transform:lowercase;font-size:13px;font-weight:700;color:var(--ci);line-height:15px;font-family:ui-monospace,Menlo,monospace}
+.cell.sel{background:var(--accbg)}
+.cell.sel .p{border-bottom-color:var(--acc)}
+.w.ok .p{color:var(--ok);border-bottom-color:transparent}
+.w.bad .p{color:var(--bad)}
+.cell.flip .p{animation:fl .35s}
+@keyframes fl{0%{transform:rotateX(90deg);opacity:0}100%{transform:none;opacity:1}}
+.cell.st0 .c{color:var(--s0)}.cell.st1 .c{color:var(--s1)}.cell.st2 .c{color:var(--s2)}
+.cell.st0 .p{border-bottom-color:var(--s0)}.cell.st1 .p{border-bottom-color:var(--s1)}.cell.st2 .p{border-bottom-color:var(--s2)}
+.punct{font-size:21px;font-weight:800;align-self:flex-start;line-height:27px;margin-left:-10px}
+.sec{background:var(--panel);border-radius:14px;padding:6px 6px 6px;margin-bottom:8px}
+.sec h3{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--muted);text-align:center;display:flex;justify-content:center;gap:6px;align-items:center}
+#tabs{display:flex;gap:6px;justify-content:center;margin-bottom:4px}
+#tabs button{font-size:13px;font-weight:800;padding:5px 12px;border-radius:10px;border:2px solid transparent;background:var(--panel2)}
+#tabs button.on{border-color:currentColor}
+#tabs .t0{color:var(--s0)}#tabs .t1{color:var(--s1)}#tabs .t2{color:var(--s2)}
+#bars{display:flex;gap:2px;align-items:flex-end;justify-content:center;height:96px}
+.bar{flex:0 1 22px;min-width:15px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;border-radius:6px;padding:0 0 2px}
+.bar i{display:block;width:70%;background:var(--ci);border-radius:3px 3px 0 0;min-height:3px;transition:height .3s}
+.bar .n{font-size:10px;color:var(--muted);line-height:12px}
+.bar .l{text-transform:lowercase;font-size:15px;font-weight:800;color:var(--ci);font-family:ui-monospace,Menlo,monospace;line-height:16px}
+.bar .g{font-size:12px;font-weight:800;line-height:14px;height:14px;color:var(--fg)}
+.bar.sel{background:var(--accbg)}
+.bar.sel i{background:var(--acc)}
+.bar.pulse{animation:pu 1.2s infinite}
+@keyframes pu{50%{background:var(--accbg)}}
+#keys{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;gap:4px;justify-content:center}
+.key{flex:0 1 36px;height:50px;border-radius:9px;background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:3px;position:relative}
+.key i{display:block;width:60%;background:var(--de);border-radius:2px 2px 0 0;margin-bottom:2px}
+.key b{font-size:17px;line-height:19px}
+.key.used{opacity:.4}
+.key.cur{background:var(--acc);color:#fff}
+.key.cur i{background:#fff8}
+.key:active{outline:2px solid var(--acc)}
+#keys.pulse .row:first-child .key:first-child{animation:kp 1.2s infinite}
+@keyframes kp{50%{outline:3px solid var(--acc)}}
+#card{position:absolute;left:12px;right:12px;bottom:14px;background:var(--panel);border-radius:18px;padding:16px 18px 18px;box-shadow:0 6px 30px #0005;text-align:center;z-index:5}
+#card h2{margin:0 0 6px;font-size:21px}
+#card p{margin:6px 0;font-size:15px}
+#card .m{color:var(--muted);font-size:13px}
+#card button{font-weight:800;font-size:18px;border-radius:14px;padding:13px 34px;margin-top:10px;background:var(--acc);color:#fff}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bar.pulse{background:var(--accbg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span id="lvl"></span><button id="tip">Tipp</button></div>
+  <div id="hint"></div>
+  <div id="msg"></div>
+  <div class="sec" id="barsec">
+    <h3 id="barh">In der Botschaft</h3>
+    <div id="tabs" class="hidden"></div>
+    <div id="bars"></div>
+  </div>
+  <div class="sec">
+    <h3>Im Deutschen · häufigste zuerst</h3>
+    <div id="keys"></div>
+  </div>
+  <div id="card" class="hidden"><h2 id="cT"></h2><div id="cB"></div><button id="cBtn"></button></div>
+</div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const ix=ch=>ch.charCodeAt(0)-65, ch=i=>A[(i%26+26)%26];
+// German letter frequencies (%)
+const DE={E:17.4,N:9.8,I:7.6,S:7.3,R:7.0,A:6.5,T:6.2,D:5.1,H:4.8,U:4.4,L:3.4,C:3.1,G:3.0,M:2.5,O:2.5,B:1.9,W:1.9,F:1.7,K:1.2,Z:1.1,P:.8,V:.7,J:.3,Y:.1,X:.1,Q:.1};
+const DEK=Object.keys(DE);
+const SC=['rot','blau','gelb'];
+
+const LEVELS=[
+ {kind:'caesar',plain:'DER SCHATZ LIEGT UNTER DER EICHE.',shift:3},
+ {kind:'sub',plain:'WIR SEHEN UNS HEUTE.',seed:7},
+ {kind:'sub',plain:'BRINGT EINE SCHAUFEL MIT. WIR GRABEN DIESE NACHT UND REDEN MIT NIEMANDEM.',seed:11},
+ {kind:'vig',plain:'DIE POLIZEI KENNT UNSEREN CODE. DESHALB WECHSELT DER SCHLUESSEL.',shifts:[7,19,12]},
+];
+
+function rng(s){return()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;}}
+function derange(seed){const r=rng(seed);for(;;){const p=[...Array(26).keys()];for(let i=25;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]];}if(p.every((v,i)=>v!==i))return p;}}
+
+let L,G;
+function load(n){
+  L=LEVELS[n];
+  const perm=L.kind==='sub'?derange(L.seed):null;
+  const cells=[];let li=0;
+  const words=[];let cur=null;
+  for(const c of L.plain){
+    if(/[A-Z]/.test(c)){
+      const p=ix(c);let e;
+      if(L.kind==='caesar')e=p+L.shift;else if(L.kind==='sub')e=perm[p];else e=p+L.shifts[li%3];
+      const cell={p:c,c:ch(e),li,s:li%3,w:null};li++;
+      if(!cur){cur={cells:[],punct:''};words.push(cur);}
+      cell.w=words.length-1;cur.cells.push(cells.length);cells.push(cell);
+    }else if(c===' '){cur=null;}
+    else if(cur)cur.punct+=c;
+  }
+  G={n,cells,words,map:{},shift:null,sh:[null,null,null],phase:L.kind==='vig'?'A':null,selC:null,selS:0,
+     prev:cells.map(()=>null),wstate:words.map(()=>''),tips:0,moves:0,done:false,wrongCaesar:0,aTries:0,last:null};
+  $('#card').classList.add('hidden');
+  autoSelect();render(true);
+}
+const streamMode=()=>G.phase==='B';
+function dec(cell){
+  if(L.kind==='caesar')return G.shift==null?null:ch(ix(cell.c)-G.shift);
+  if(streamMode()){const s=G.sh[cell.s];return s==null?null:ch(ix(cell.c)-s);}
+  return G.map[cell.c]||null;
+}
+function counts(){
+  const k={};for(const c of G.cells){if(streamMode()&&c.s!==G.selS)continue;k[c.c]=(k[c.c]||0)+1;}
+  return Object.entries(k).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+}
+function wordInfo(w){
+  const cs=G.words[w].cells.map(i=>G.cells[i]);
+  const d=cs.map(dec);const complete=d.every(x=>x);const ok=complete&&cs.every((c,j)=>d[j]===c.p);
+  return{cs,d,complete,ok};
+}
+function solved(){return G.cells.every(c=>dec(c)===c.p);}
+
+// choose what to ask next: a word with exactly one unknown letter, else the most frequent unknown letter
+function autoSelect(){
+  if(L.kind==='caesar'){G.selC=counts()[0][0];return;}
+  if(streamMode()){
+    const free=[0,1,2].find(s=>G.sh[s]==null);
+    if(free!=null)G.selS=free;
+    G.selC=counts()[0][0];return;
+  }
+  if(G.phase==='A'){G.selC=counts()[0][0];return;}
+  let best=null,bs=-1;
+  G.words.forEach((_,w)=>{
+    const{cs,complete}=wordInfo(w);if(complete)return;
+    const unk=[...new Set(cs.filter(c=>!G.map[c.c]).map(c=>c.c))];
+    if(unk.length===1){const sc=cs.length*10+G.cells.filter(c=>c.c===unk[0]).length;if(sc>bs){bs=sc;best=unk[0];}}
+  });
+  if(best){G.selC=best;return;}
+  const f=counts().find(([c])=>!G.map[c]);G.selC=f?f[0]:null;
+}
+
+function tapCipher(c,s){
+  if(G.done)return;
+  if(streamMode()&&s!=null&&s!==G.selS){G.selS=s;}
+  G.selC=c;render();
+}
+function tapStream(s){if(G.done)return;G.selS=s;G.selC=counts()[0][0];render();}
+function tapPlain(p){
+  if(G.done||!G.selC)return;
+  const c=G.selC;G.moves++;G.last={c,p};
+  if(L.kind==='caesar'){G.shift=(ix(c)-ix(p)+26)%26;}
+  else if(streamMode()){G.sh[G.selS]=(ix(c)-ix(p)+26)%26;}
+  else{
+    for(const k in G.map)if(G.map[k]===p)delete G.map[k];G.map[c]=p;
+  }
+  after();
+}
+function tip(){
+  if(G.done)return;
+  if(G.phase==='A'){G.aTries=9;revealVig();return;}
+  G.tips++;
+  if(L.kind==='caesar'){G.shift=L.shift;}
+  else if(streamMode()){G.sh[G.selS]=L.shifts[G.selS];}
+  else{
+    let c=G.selC;
+    if(!c||G.map[c]===G.cells.find(x=>x.c===c).p){const f=counts().find(([k])=>G.map[k]!==G.cells.find(x=>x.c===k).p);c=f&&f[0];}
+    if(!c)return;const p=G.cells.find(x=>x.c===c).p;
+    for(const k in G.map)if(G.map[k]===p)delete G.map[k];G.map[c]=p;G.selC=c;
+  }
+  after();
+}
+function after(){
+  if(L.kind==='caesar'&&!solved())G.wrongCaesar++;
+  if(solved()){G.done=true;G.selC=null;render();setTimeout(win,RM?150:900);return;}
+  if(G.phase==='A'){G.aTries++;render();if(G.aTries>=2)setTimeout(revealVig,RM?200:1100);else{autoSelectNextA();render();}return;}
+  if(L.kind!=='caesar'&&!(G.last&&badWordWith(G.last.c)))autoSelect();
+  render();
+}
+function badWordWith(c){if(streamMode()||L.kind==='caesar')return null;for(let w=0;w<G.words.length;w++){const i=wordInfo(w);if(i.complete&&!i.ok&&i.cs.some(x=>x.c===c))return i;}return null;}
+function autoSelectNextA(){const f=counts().find(([c])=>!G.map[c]);G.selC=f?f[0]:null;}
+function revealVig(){
+  if(G.phase!=='A')return;
+  card('Warum passt nichts?',
+   `<p>Hier wechselt der Schlüssel <b>bei jedem Buchstaben</b>: der 1., 2. und 3. Buchstabe sind verschieden verschoben, dann geht es von vorn los.</p><p>Darum ist dasselbe Zeichen mal ein E, mal etwas anderes, und die Balken werden flach.</p><p class="m">Färben wir die Buchstaben in drei Farben. Jede Farbe ist wieder so einfach wie Botschaft 1.</p>`,
+   'Einfärben',()=>{G.phase='B';G.map={};G.selS=0;G.selC=counts()[0][0];G.prev=G.cells.map(()=>null);render(true);});
+}
+
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const WIN=[
+ ['Geknackt!','<p>Jeder Buchstabe war um <b>3 Stellen</b> verschoben (A wird D, B wird E …).</p><p>Ein einziger richtiger Buchstabe verrät alle anderen.</p>'],
+ ['Geknackt!','<p>Diesmal hatte jeder Buchstabe einen <b>eigenen</b> Ersatz. Das E hat sich trotzdem verraten.</p><p class="m">Den Rest erledigen die Wörter: aus SEHE_ wird SEHEN.</p>'],
+ ['Geknackt!','<p>Je länger die Botschaft, desto genauer passen ihre Balken zu denen des Deutschen.</p><p>Lange Nachrichten verraten sich selbst.</p>'],
+ ['Geknackt!','<p>Ein wechselnder Schlüssel macht die Balken flach. Weil er sich nach 3 Buchstaben wiederholt, war es trotzdem dreimal Botschaft 1.</p><p>Moderne Verschlüsselung (wie das Schloss im Browser) mischt so gründlich, dass die Balken <b>immer</b> flach bleiben. Zählen hilft dann nicht mehr.</p>'],
+];
+function win(){
+  const [t,b]=WIN[G.n];
+  const m=`<p class="m">${G.moves} Versuch${G.moves===1?'':'e'}${G.tips?` · ${G.tips} Tipp${G.tips>1?'s':''}`:' · ohne Tipp'}</p>`;
+  const last=G.n===LEVELS.length-1;
+  card(t,b+m,last?'Noch mal von vorn':'Nächste Botschaft',()=>load(last?0:G.n+1));
+}
+function card(t,b,btn,fn){
+  $('#cT').textContent=t;$('#cB').innerHTML=b;$('#cBtn').textContent=btn;
+  $('#cBtn').onclick=()=>{$('#card').classList.add('hidden');fn();};
+  $('#card').classList.remove('hidden');
+}
+
+function hint(){
+  if(G.done)return'<b>Geknackt!</b>';
+  const sel=G.selC;
+  if(L.kind==='caesar'){
+    if(G.shift==null)return`<span><span class="ci">${sel}</span> kommt am häufigsten vor. Welcher deutsche Buchstabe ist das wohl?</span>`;
+    return'Kein Wort passt. Probier einen anderen Buchstaben für den höchsten Balken.';
+  }
+  if(G.phase==='A'){
+    if(G.aTries===0)return'Neue Botschaft. Fang wieder beim höchsten Balken an.';
+    return'Hm. Kein einziges Wort wird lesbar …';
+  }
+  if(streamMode()){
+    const nm=SC[G.selS];
+    if(G.sh.every(x=>x!=null))return'Eine Farbe stimmt noch nicht. Probier dort den zweithöchsten Balken.';
+    return`<span>Nur die <b style="color:var(--s${G.selS})">${nm}en</b> Buchstaben: Welcher ist das E?</span>`;
+  }
+  // substitution
+  const bad=G.words.map((_,w)=>w).filter(w=>{const i=wordInfo(w);return i.complete&&!i.ok;});
+  const bw=sel&&badWordWith(sel);
+  if(bw&&G.map[sel])return`<span><span class="pat">${bw.d.join('')}</span> ergibt keinen Sinn. Ein Buchstabe darin stimmt nicht.</span>`;
+  if(bad.length)return'Ein rotes Wort ergibt keinen Sinn. Tipp einen Buchstaben darin an und ändere ihn.';
+  if(Object.keys(G.map).length===0)return'Jetzt hat jeder Buchstabe seinen eigenen Ersatz. Fang beim höchsten Balken an.';
+  if(!sel)return'Wähle einen Buchstaben in der Botschaft.';
+  // pattern hint: a word containing sel with few unknowns
+  let best=null,bu=99;
+  G.words.forEach((_,w)=>{const{cs,complete}=wordInfo(w);if(complete||!cs.some(c=>c.c===sel))return;
+    const u=new Set(cs.filter(c=>!G.map[c.c]).map(c=>c.c)).size;if(u<bu||(u===bu&&cs.length>best.length)){bu=u;best=cs;}});
+  if(best&&bu<=2){
+    const pat=best.map(c=>c.c===sel?'<i>?</i>':(G.map[c.c]||'·')).join('');
+    return`<span>Welcher Buchstabe fehlt? <span class="pat">${pat}</span></span>`;
+  }
+  return`<span>Was könnte <span class="ci">${sel}</span> sein? Vergleiche die Balken.</span>`;
+}
+
+function render(fresh){
+  $('#lvl').textContent=`Botschaft ${G.n+1} von ${LEVELS.length}`+(G.phase==='B'?' · drei Farben':'');
+  $('#tip').textContent=G.phase==='A'?'Warum?':'Tipp';
+  // message
+  const msg=$('#msg');msg.innerHTML='';
+  G.words.forEach((wd,w)=>{
+    const inf=wordInfo(w);
+    const el=document.createElement('div');el.className='w';
+    let st=inf.ok?'ok':inf.complete&&L.kind!=='caesar'&&!(G.phase==='A')?'bad':'';
+    if(L.kind==='caesar'&&inf.complete&&!inf.ok)st='bad';
+    if(G.phase==='A'&&inf.complete&&!inf.ok)st='bad';
+    if(st)el.classList.add(st);
+    if(st!==G.wstate[w]&&!fresh){if(st==='ok')el.classList.add('pop');if(st==='bad')el.classList.add('shake');}
+    G.wstate[w]=st;
+    wd.cells.forEach(i=>{
+      const c=G.cells[i],d=dec(c);
+      const b=document.createElement('button');b.className='cell';b.dataset.i=i;
+      if(streamMode())b.classList.add('st'+c.s);
+      if(c.c===G.selC&&(!streamMode()||c.s===G.selS))b.classList.add('sel');
+      if(d!==G.prev[i]&&d&&!fresh)b.classList.add('flip');
+      G.prev[i]=d;
+      b.innerHTML=`<span class="p">${d||''}</span><span class="c">${c.c}</span>`;
+      b.onclick=()=>tapCipher(c.c,c.s);
+      el.appendChild(b);
+    });
+    msg.appendChild(el);
+    if(wd.punct){const p=document.createElement('span');p.className='punct';p.textContent=wd.punct;msg.appendChild(p);}
+  });
+  // stream tabs
+  const tabs=$('#tabs');tabs.classList.toggle('hidden',!streamMode());
+  if(streamMode()){tabs.innerHTML='';[0,1,2].forEach(s=>{const b=document.createElement('button');b.className='t'+s+(s===G.selS?' on':'');b.dataset.s=s;b.textContent=SC[s][0].toUpperCase()+SC[s].slice(1)+(G.sh[s]!=null?' ✓':'');b.onclick=()=>tapStream(s);tabs.appendChild(b);});}
+  $('#barh').textContent=streamMode()?`In der Botschaft · nur ${SC[G.selS]}`:'In der Botschaft';
+  // bars
+  const cs=counts(),mx=cs[0][1];const bars=$('#bars');bars.innerHTML='';
+  cs.forEach(([c,n],k)=>{
+    const b=document.createElement('button');b.className='bar';b.dataset.c=c;
+    if(c===G.selC)b.classList.add('sel');
+    if(k===0&&c===G.selC&&G.moves===0)b.classList.add('pulse');
+    let g='';const any=G.cells.find(x=>x.c===c&&(!streamMode()||x.s===G.selS));g=dec(any)||'';
+    if(G.phase==='A')g=G.map[c]||'';
+    b.innerHTML=`<span class="g">${g}</span><i style="height:${Math.round(n/mx*52)}px"></i><span class="n">${n}</span><span class="l">${c}</span>`;
+    b.onclick=()=>tapCipher(c,streamMode()?G.selS:null);
+    bars.appendChild(b);
+  });
+  // keys
+  const keys=$('#keys');keys.innerHTML='';
+  const used=new Set(L.kind==='sub'||G.phase==='A'?Object.values(G.map):[]);
+  const curP=G.selC?dec(G.cells.find(x=>x.c===G.selC&&(!streamMode()||x.s===G.selS))||{}):null;
+  [DEK.slice(0,9),DEK.slice(9,18),DEK.slice(18)].forEach(r=>{
+    const row=document.createElement('div');row.className='row';
+    r.forEach(p=>{const b=document.createElement('button');b.className='key';b.dataset.p=p;
+      if(used.has(p))b.classList.add('used');
+      if(p===curP&&G.selC)b.classList.add('cur');
+      b.innerHTML=`<i style="height:${Math.max(2,Math.round(DE[p]/17.4*24))}px"></i><b>${p}</b>`;
+      b.onclick=()=>tapPlain(p);row.appendChild(b);});
+    keys.appendChild(row);
+  });
+  keys.classList.toggle('pulse',G.n===0&&G.moves===0);
+  $('#hint').innerHTML=hint();
+}
+$('#tip').onclick=tip;
+
+const Q=new URLSearchParams(location.search);
+window.__geheim={get G(){return G},get L(){return L},load,solved};
+load(Math.max(0,Math.min(LEVELS.length-1,(+Q.get('level')||1)-1)));
+})();
+</script>
+</body>
+</html>

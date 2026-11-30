@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Netzbau</title>
+<style>
+:root{--bg:#f4f2ec;--fg:#1d1d1f;--muted:#77756f;--line:#bdb8ad;--ok:#2f9e5a;--warn:#c98a00;--bad:#d6382f;--dc:#3456c8;--panel:#ffffff;--panel2:#e9e6de}
+@media (prefers-color-scheme:dark){:root{--bg:#141519;--fg:#ececf0;--muted:#9696a0;--line:#454852;--ok:#4cc27a;--warn:#f0b429;--bad:#ff5d52;--dc:#8299ff;--panel:#23252c;--panel2:#2e3139}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;position:relative}
+#hud{display:flex;gap:14px;align-items:center;padding:12px 16px 4px;font-variant-numeric:tabular-nums}
+#time{font-size:22px;font-weight:700;min-width:52px}
+.cab{display:flex;flex-direction:column;line-height:1.1}
+.cab b{font-size:18px}
+.cab small{color:var(--muted);font-size:12px}
+.stau{flex:1;display:flex;flex-direction:column;gap:3px}
+.stau small{color:var(--muted);font-size:12px}
+.bar{height:10px;border-radius:5px;background:var(--panel2);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--bad);border-radius:5px;transition:width .2s}
+#hint{min-height:40px;padding:4px 16px 0;font-size:14px;color:var(--fg)}
+#hint b{color:var(--bad)}
+#cv{flex:1;width:100%;display:block;touch-action:manipulation}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 82%,transparent);padding:16px}
+.card{background:var(--panel);border-radius:16px;padding:22px 20px;max-width:340px;width:100%;box-shadow:0 6px 30px #0003;text-align:center}
+.card h1{margin:0 0 10px;font-size:24px}
+.card p{margin:8px 0;color:var(--fg)}
+.card .m{color:var(--muted);font-size:14px}
+button{font:inherit;font-weight:700;font-size:17px;border:0;border-radius:12px;padding:12px 28px;margin-top:12px;background:var(--dc);color:#fff;cursor:pointer}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div id="time">0:00</div>
+    <div class="cab"><b id="cables">5 Kabel</b><small id="deliv">+2 in 20 s</small></div>
+    <div class="stau"><small>Stau</small><div class="bar"><i id="meter"></i></div></div>
+  </div>
+  <div id="hint"></div>
+  <canvas id="cv"></canvas>
+  <div class="ov" id="start">
+    <div class="card">
+      <h1>Netzbau</h1>
+      <p>Häuser wollen Daten aus dem Rechenzentrum.</p>
+      <p>Verbinde sie mit Kabeln.</p>
+      <p class="m">Wird der Stau zu groß, ist das Spiel vorbei.</p>
+      <button id="go">Los</button>
+    </div>
+  </div>
+  <div class="ov hidden" id="end">
+    <div class="card">
+      <h1 id="endT">Netz überlastet</h1>
+      <p id="endTime"></p>
+      <p class="m" id="endStats"></p>
+      <p id="endWhy"></p>
+      <button id="again">Noch mal</button>
+    </div>
+  </div>
+</div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Q=new URLSearchParams(location.search);
+const SPEED=+(Q.get('speed')||1);
+let W=390,H=600;
+const C={};
+function readColors(){const s=getComputedStyle(document.documentElement);for(const k of['bg','fg','muted','line','ok','warn','bad','dc','panel','panel2'])C[k]=s.getPropertyValue('--'+k).trim();}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);
+function resize(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;const d=devicePixelRatio||1;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);}
+addEventListener('resize',resize);
+
+// ---------- tuning ----------
+const RANGE=150;           // how far one cable reaches
+const CAP=[0,4,8];         // capacity per cable level
+const START_CABLES=5, DELIV_EVERY=15, DELIV_N=3;
+const GRACE=10;            // seconds a new house waits before its data counts as stuck
+const DIG_FIRST=55, DIG_WARN=6, DIG_BROKEN=18;
+const STUCK_RATE=0.7, DECAY=1.5;
+
+let G=null, last=0, running=false;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+function newGame(){
+  resize();readColors();
+  G={t:0,nodes:[],edges:[],cables:START_CABLES,meter:0,sel:null,nid:1,
+     nextSpawn:6,nextDC:110,nextDeliv:DELIV_EVERY,nextDig:DIG_FIRST,dig:null,
+     toast:null,over:false,stats:{houses:0,digs:0,ok:0},seen:{},hint:'',flash:[],
+     peakOffline:0,lastStuck:{over:0,off:0}};
+  G.nodes.push({id:0,type:'dc',x:W/2,y:H*0.5,demand:0,born:0});
+  spawn(true);spawn(true);
+  route();
+}
+
+function spawn(near){
+  const dc=G.nodes[0];
+  const maxR=near?RANGE*0.85:Math.min(RANGE*0.9+G.t*2.2,Math.max(W,H));
+  let best=null;
+  for(let i=0;i<300;i++){
+    const a=rnd(0,Math.PI*2),r=rnd(70,maxR);
+    const p={x:dc.x+Math.cos(a)*r,y:dc.y+Math.sin(a)*r*1.15};
+    if(p.x<26||p.x>W-26||p.y<26||p.y>H-30)continue;
+    let md=1e9;for(const n of G.nodes)md=Math.min(md,dist(n,p));
+    if(md<58||md>RANGE*0.95)continue;
+    // prefer farther-out spots with two possible neighbours (room for a second path)
+    let nb=0;for(const n of G.nodes)if(dist(n,p)<=RANGE*0.95)nb++;
+    const sec=v=>Math.floor((Math.atan2(v.y-dc.y,v.x-dc.x)+Math.PI)/(Math.PI/3))%6;
+    let crowd=0;for(const n of G.nodes)if(n!==dc&&sec(n)===sec(p))crowd++;
+    const s=rnd(0,100)+(nb>=2?35:0)+dist(dc,p)*0.15-crowd*30;
+    if(!best||s>best.s)best={...p,s};
+  }
+  if(!best)return;
+  const town=!near&&G.t>110&&Math.random()<0.3;
+  G.nodes.push({id:G.nid++,type:town?'town':'house',x:best.x,y:best.y,demand:town?3:1,born:G.t,pop:1});
+  G.stats.houses++;
+}
+
+function spawnDC(){
+  if(G.nodes.filter(n=>n.type==='dc').length>=3)return;
+  let best=null;
+  for(let i=0;i<400;i++){
+    const p={x:rnd(55,W-55),y:rnd(40,H-50)};
+    let md=1e9,nb=0,dd=1e9;
+    for(const n of G.nodes){const d=dist(n,p);md=Math.min(md,d);if(d<=RANGE*0.95)nb++;if(n.type==='dc')dd=Math.min(dd,d);}
+    if(md<60||nb<2)continue;
+    const sc=dd+nb*25;
+    if(!best||sc>best.sc)best={...p,sc};
+  }
+  if(!best)return;
+  G.nodes.push({id:G.nid++,type:'dc',x:best.x,y:best.y,demand:0,born:G.t});
+  toast('Neues Rechenzentrum! Häuser in der Nähe können ihre Daten auch von hier holen.',4200,'good');
+}
+function suggest(lost,cut){ // a cable that would have saved one of the lost houses
+  const dcs=G.nodes.filter(n=>n.type==='dc'),on=new Set(dcs),q=[...dcs];
+  while(q.length){const u=q.pop();for(const e of G.edges){if(broken(e)||(e.a!==u&&e.b!==u))continue;const v=other(e,u);if(!on.has(v)){on.add(v);q.push(v);}}}
+  let best=null;
+  for(const a of lost)for(const b of on){const d=dist(a,b);if(d>RANGE||edgeBetween(a,b))continue;if(!best||d<best.d)best={a,b,d};}
+  return best&&{a:best.a,b:best.b,until:cut.brokenUntil};
+}
+function edgeBetween(a,b){return G.edges.find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));}
+const broken=e=>e.brokenUntil>G.t;
+const other=(e,n)=>e.a===n?e.b:e.a;
+
+function path(src,ok){ // Dijkstra from node src to dc; returns array of edges or null
+  let target=null; const d=new Map(), prev=new Map(), done=new Set();
+  d.set(src,0);
+  while(true){
+    let u=null,du=1e18;
+    for(const [n,v] of d)if(!done.has(n)&&v<du){u=n;du=v;}
+    if(!u)return null;
+    if(u.type==='dc'){target=u;break;}
+    done.add(u);
+    for(const e of G.edges){
+      if(e.a!==u&&e.b!==u)continue;
+      if(broken(e)||!ok(e))continue;
+      const v=other(e,u),nd=du+e.len;
+      if(!d.has(v)||nd<d.get(v)){d.set(v,nd);prev.set(v,e);}
+    }
+  }
+  const out=[];let n=target;
+  while(n!==src){const e=prev.get(n);out.push(e);n=other(e,n);}
+  return out;
+}
+
+function route(){
+  for(const e of G.edges){e.used=0;e.over=0;}
+  const hs=G.nodes.filter(n=>n.type!=='dc');
+  let maxD=0;
+  for(const h of hs){h.ok=0;h.stuck=0;h.offline=false;h.waiting=false;h.blame=new Set();maxD=Math.max(maxD,h.demand);}
+  let over=0,off=0;
+  for(let k=1;k<=maxD;k++)for(const h of hs){
+    if(h.demand<k)continue;
+    const free=path(h,e=>e.used<e.cap);
+    if(free){for(const e of free)e.used++;h.ok++;continue;}
+    const any=path(h,()=>true);
+    if(any){
+      for(const e of any)if(e.used>=e.cap){e.over++;h.blame.add(e);}
+      h.stuck++;over++;
+    }else if(G.t-h.born<GRACE){h.waiting=true;}
+    else{h.stuck++;h.offline=true;off++;}
+  }
+  // hop distance for packet direction
+  const dcs=G.nodes.filter(n=>n.type==='dc'),hop=new Map(dcs.map(n=>[n,0])),q=[...dcs];
+  while(q.length){const u=q.shift();for(const e of G.edges){if(broken(e)||(e.a!==u&&e.b!==u))continue;const v=other(e,u);if(!hop.has(v)){hop.set(v,hop.get(u)+1);q.push(v);}}}
+  for(const e of G.edges){const ha=hop.get(e.a)??99,hb=hop.get(e.b)??99;e.dir=ha<=hb?1:-1;}
+  G.lastStuck={over,off};
+  return over+off*2.5;
+}
+
+function toast(msg,ms=3200,kind=''){G.toast={msg,until:performance.now()+ms,kind};}
+
+// ---------- input ----------
+cv.addEventListener('pointerdown',ev=>{
+  if(!running||G.over)return;
+  const r=cv.getBoundingClientRect(),p={x:ev.clientX-r.left,y:ev.clientY-r.top};
+  let hit=null,hd=34;
+  for(const n of G.nodes){const d=dist(n,p);if(d<hd){hd=d;hit=n;}}
+  if(!hit){G.sel=null;return;}
+  if(!G.sel){G.sel=hit;return;}
+  if(G.sel===hit){G.sel=null;return;}
+  connect(G.sel,hit);
+});
+function connect(a,b){
+  const hit=b;
+  if(dist(a,b)>RANGE){toast('Zu weit. Ein Kabel reicht nur bis zum Kreis.');G.sel=b;return;}
+  const e=edgeBetween(a,b);
+  if(e&&broken(e)){toast('Das Kabel wird gerade repariert.');G.sel=null;return;}
+  if(e&&e.level>=2){toast('Dicker geht nicht. Bau einen zweiten Weg.');G.sel=null;return;}
+  if(G.cables<=0){toast('Keine Kabel mehr. Warte auf die Lieferung.');G.sel=null;return;}
+  G.cables--;
+  if(e){e.level++;e.cap=CAP[e.level];G.flash.push({e,t:performance.now()});toast('Dickeres Kabel: passt jetzt '+e.cap+' statt '+CAP[e.level-1]+'.',2200);}
+  else{const ne={a,b,level:1,cap:CAP[1],len:dist(a,b),used:0,over:0,brokenUntil:0,dir:1};G.edges.push(ne);G.flash.push({e:ne,t:performance.now()});}
+  G.sel=null;G.seen.built=true;
+  route();return true;
+}
+
+// ---------- loop ----------
+function step(dt){
+  G.t+=dt;
+  if(G.t>=G.nextDC){spawnDC();G.nextDC=G.t+110;}
+  if(G.t>=G.nextSpawn){spawn(false);G.nextSpawn=G.t+Math.max(6,11-G.t/45);}
+  for(const n of G.nodes){
+    if(n.type==='house'){const age=G.t-n.born;n.demand=age>120?3:age>55?2:1;}
+    if(n.type==='town'){const age=G.t-n.born;n.demand=age>90?5:age>45?4:3;}
+  }
+  if(G.t>=G.nextDeliv){G.cables+=DELIV_N;G.nextDeliv+=DELIV_EVERY;toast('Lieferung: +'+DELIV_N+' Kabel',1800,'good');}
+  // excavator
+  if(!G.dig&&G.t>=G.nextDig){
+    const cand=G.edges.filter(e=>!broken(e)&&e.used>0);
+    if(cand.length){
+      let tot=0;for(const e of cand)tot+=e.used+1;
+      let r=Math.random()*tot,pick=cand[0];
+      for(const e of cand){r-=e.used+1;if(r<=0){pick=e;break;}}
+      G.dig={e:pick,at:G.t+DIG_WARN};
+    }else G.nextDig=G.t+5;
+  }
+  if(G.dig&&G.t>=G.dig.at){
+    const e=G.dig.e;
+    const before=new Set(G.nodes.filter(n=>n.offline));
+    e.brokenUntil=G.t+DIG_BROKEN;G.stats.digs++;
+    route();
+    const lost=G.nodes.filter(n=>n.offline&&!before.has(n));
+    if(lost.length){G.ghost=suggest(lost,e);toast('Bagger! Kabel kaputt. '+lost.length+(lost.length===1?' Haus ist':' Häuser sind')+' offline: kein zweiter Weg.',4500,'bad');for(const n of lost)n.cut=G.t;}
+    else{toast('Bagger! Kabel kaputt. Alle bleiben online: es gibt einen zweiten Weg.',4000,'good');G.stats.ok++;}
+    G.dig=null;G.nextDig=G.t+Math.max(16,rnd(24,32)-G.t/20);
+  }
+  for(const e of G.edges)if(e.brokenUntil&&e.brokenUntil<=G.t&&!e.fixed){e.fixed=true;}
+  const stuck=route();
+  G.meter=Math.max(0,Math.min(100,G.meter+(stuck*STUCK_RATE-DECAY)*dt));
+  G.peakOffline=Math.max(G.peakOffline,G.lastStuck.off);
+  if(G.meter>=100)gameOver();
+}
+
+function gameOver(){
+  G.over=true;running=false;
+  const {over,off}=G.lastStuck;
+  G.dig=null;G.sel=null;G.ghost=null;updateHud();
+  let best=0;try{best=+localStorage.getItem('netzbau-best')||0;if(G.t>best)localStorage.setItem('netzbau-best',G.t);}catch(e){}
+  $('#endTime').textContent='Dein Netz hielt '+fmt(G.t)+'. '+(G.t>best?(best?'Neuer Rekord!':''):'Rekord: '+fmt(best)+'.');
+  $('#endStats').textContent=G.stats.houses+' Häuser · '+G.stats.digs+' Bagger, davon '+G.stats.ok+' ohne Ausfall';
+  $('#endWhy').textContent=off>over?'Am Ende waren viele Häuser offline: sie hatten nur einen Weg.':'Am Ende waren die Kabel zu voll: zu viele Daten auf zu wenigen Wegen.';
+  setTimeout(()=>$('#end').classList.remove('hidden'),700);
+  draw();
+}
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+
+function updateHud(){
+  $('#time').textContent=fmt(G.t);
+  $('#cables').textContent=G.cables+(G.cables===1?' Kabel':' Kabel');
+  $('#deliv').textContent='+'+DELIV_N+' in '+Math.ceil(G.nextDeliv-G.t)+' s';
+  $('#meter').style.width=G.meter+'%';
+  let h='';
+  const overE=G.edges.find(e=>e.over>0);
+  if(G.dig)h='<b>Bagger!</b> Dieses Kabel reißt gleich. Haben die Häuser dahinter einen zweiten Weg?';
+  else if(G.ghost&&!G.sel)h='<b>Offline!</b> Das gestrichelte Kabel wäre ein zweiter Weg gewesen. Bau es jetzt, oder warte auf die Reparatur.';
+  else if(!G.seen.built&&!G.sel)h='Tippe ein Haus an, dann das Rechenzentrum.';
+  else if(G.sel)h='Jetzt einen zweiten Ort im Kreis antippen. Schon verbunden? Dann wird das Kabel dicker.';
+  else if(overE&&!G.seen.upg){h='<b>Rot</b> = Kabel zu voll, Daten stecken fest. Tippe beide Enden an für ein dickeres Kabel, oder bau einen zweiten Weg.';}
+  else if(G.lastStuck.off&&G.t<90)h='<b>Grau</b> = offline. Dieses Haus hat keinen Weg zum Rechenzentrum.';
+  else if(G.edges.length<6&&G.nodes.some(n=>n.waiting))h='Ein neues Haus wartet. Bevor sein Ring leer ist, braucht es ein Kabel.';
+  else h='';
+  if(G.edges.some(e=>e.level>1))G.seen.upg=true;
+  if(h!==G.hint){G.hint=h;$('#hint').innerHTML=h;}
+}
+
+// ---------- drawing ----------
+function draw(){
+  const now=performance.now();
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  const blink=RM?1:(Math.sin(now/130)>0?1:0);
+  // range
+  if(G.sel){
+    ctx.save();ctx.setLineDash([5,6]);ctx.strokeStyle=C.dc;ctx.globalAlpha=.55;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(G.sel.x,G.sel.y,RANGE,0,7);ctx.stroke();
+    ctx.globalAlpha=.07;ctx.fillStyle=C.dc;ctx.fill();ctx.restore();
+  }
+  // edges
+  for(const e of G.edges){
+    const {a,b}=e,br=broken(e);
+    const ratio=e.used/e.cap;
+    let col=e.over>0?C.bad:ratio>=1?C.warn:e.used>0?C.ok:C.line;
+    const w=e.level>1?8:3.5;
+    ctx.save();ctx.lineCap='round';
+    if(br){
+      col=C.bad;ctx.setLineDash([3,6]);ctx.globalAlpha=.6;
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      ctx.strokeStyle=col;ctx.lineWidth=w*.7;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;
+      // repair timer
+      const left=(e.brokenUntil-G.t)/DIG_BROKEN;
+      ctx.fillStyle=C.panel;ctx.beginPath();ctx.arc(mx,my,11,0,7);ctx.fill();
+      ctx.strokeStyle=C.muted;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(mx,my,11,-Math.PI/2,-Math.PI/2+Math.PI*2*left);ctx.stroke();
+      ctx.strokeStyle=C.bad;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(mx-4,my-4);ctx.lineTo(mx+4,my+4);ctx.moveTo(mx+4,my-4);ctx.lineTo(mx-4,my+4);ctx.stroke();
+      ctx.restore();continue;
+    }
+    const digging=G.dig&&G.dig.e===e;
+    if(e.level>1){ // double cable look
+      ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      ctx.strokeStyle=C.bg;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    }else{
+      ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    }
+    // build flash
+    const f=G.flash.find(f=>f.e===e);
+    if(f&&!RM){const k=(now-f.t)/500;if(k<1){ctx.globalAlpha=1-k;ctx.strokeStyle=C.dc;ctx.lineWidth=w+8*(1-k);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.globalAlpha=1;}}
+    // packets
+    const n=e.used+e.over;
+    if(n>0){
+      const [s,t]=e.dir>0?[a,b]:[b,a];
+      for(let i=0;i<n;i++){
+        let fr=(i+.5)/n;
+        if(!RM)fr=((now/1000)*(60/e.len)*(e.over>0?.35:1)+i/n)%1;
+        if(i>=e.used)fr=RM?fr:Math.min(fr,.15+i*0.02); // stuck packets pile up at the start
+        const x=s.x+(t.x-s.x)*fr,y=s.y+(t.y-s.y)*fr;
+        ctx.fillStyle=i>=e.used?C.bad:C.bg;
+        ctx.beginPath();ctx.arc(x,y,i>=e.used?3.2:2.2,0,7);ctx.fill();
+        if(i>=e.used){ctx.strokeStyle=C.bg;ctx.lineWidth=1;ctx.stroke();}
+      }
+    }
+    if(digging){
+      ctx.setLineDash([6,6]);ctx.lineDashOffset=RM?0:-now/40;ctx.strokeStyle=blink?C.warn:C.fg;ctx.lineWidth=w+5;ctx.globalAlpha=.85;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      drawDigger((a.x+b.x)/2,(a.y+b.y)/2,(G.dig.at-G.t)/DIG_WARN);
+    }
+    // load label when full or over
+    if(!digging&&e.over>0){
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      const txt=(e.used+e.over)+'/'+e.cap;
+      ctx.font='700 12px system-ui,sans-serif';const tw=ctx.measureText(txt).width+12;
+      ctx.fillStyle=e.over>0?C.bad:C.warn;roundRect(mx-tw/2,my-10,tw,20,10);ctx.fill();
+      ctx.fillStyle=e.over>0?'#fff':'#1d1d1f';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,mx,my+.5);
+    }
+    ctx.restore();
+  }
+  G.flash=G.flash.filter(f=>now-f.t<600);
+  if(G.ghost&&(G.ghost.until<=G.t||edgeBetween(G.ghost.a,G.ghost.b)||!G.ghost.a.offline))G.ghost=null;
+  if(G.ghost){const {a,b}=G.ghost;ctx.save();ctx.setLineDash([7,6]);ctx.lineDashOffset=RM?0:-now/50;ctx.strokeStyle=C.dc;ctx.lineWidth=3;ctx.globalAlpha=.4+.4*blink;
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.fillStyle=C.dc;ctx.beginPath();ctx.arc(mx,my,10,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='800 15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+',mx,my+1);}
+  // nodes
+  for(const n of G.nodes){
+    const sel=G.sel===n;
+    if(G.sel&&!sel&&dist(G.sel,n)<=RANGE){ctx.strokeStyle=C.dc;ctx.lineWidth=2;ctx.globalAlpha=.5;ctx.beginPath();ctx.arc(n.x,n.y,n.type==='dc'?28:20,0,7);ctx.stroke();ctx.globalAlpha=1;}
+    if(sel){ctx.strokeStyle=C.dc;ctx.lineWidth=3;ctx.beginPath();ctx.arc(n.x,n.y,n.type==='dc'?30:22,0,7);ctx.stroke();}
+    if(n.type==='dc'){drawDC(n);continue;}
+    const off=n.offline;
+    const age=G.t-n.born;
+    const pop=RM?1:Math.min(1,age/0.35);
+    ctx.save();ctx.translate(n.x,n.y);ctx.scale(pop,pop);
+    const col=off?C.muted:C.fg;
+    if(n.type==='town'){drawHouse(-7,3,11,col,off);drawHouse(7,3,11,col,off);drawHouse(0,-5,13,col,off);}
+    else drawHouse(0,0,15,col,off);
+    ctx.restore();
+    // waiting ring
+    if(n.waiting){
+      const left=1-age/GRACE;
+      ctx.strokeStyle=C.warn;ctx.lineWidth=3;ctx.beginPath();ctx.arc(n.x,n.y,17,-Math.PI/2,-Math.PI/2+Math.PI*2*left);ctx.stroke();
+    }
+    // demand pips: green = arrives, red = stuck
+    const tot=n.demand,pw=7;
+    const y=n.y-(n.type==='town'?24:21);
+    for(let i=0;i<tot;i++){
+      const x=n.x-(tot-1)*pw/2+i*pw;
+      ctx.beginPath();ctx.arc(x,y,2.8,0,7);
+      ctx.fillStyle=n.waiting?C.muted:(i<n.ok?C.ok:C.bad);ctx.fill();
+    }
+    if(off){ // offline badge
+      const bx=n.x+13,by=n.y+10;
+      ctx.fillStyle=C.bad;ctx.beginPath();ctx.arc(bx,by,7.5,0,7);ctx.fill();
+      ctx.fillStyle='#fff';ctx.font='800 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',bx,by+.5);
+    }
+  }
+  // toast
+  if(G.toast&&now<G.toast.until){
+    const t=G.toast;ctx.font='600 14px system-ui,sans-serif';
+    const lines=wrap(t.msg,W-60);const h=lines.length*19+16;
+    const alpha=RM?1:Math.min(1,(t.until-now)/300);
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle=t.kind==='bad'?C.bad:t.kind==='good'?C.ok:C.panel;
+    roundRect(16,H-h-14,W-32,h,12);ctx.fill();
+    ctx.fillStyle=t.kind?'#fff':C.fg;ctx.textAlign='center';ctx.textBaseline='middle';
+    lines.forEach((l,i)=>ctx.fillText(l,W/2,H-h-14+8+9.5+i*19));
+    ctx.globalAlpha=1;
+  }
+}
+function wrap(s,maxW){const w=s.split(' '),out=[];let cur='';for(const x of w){const t=cur?cur+' '+x:x;if(ctx.measureText(t).width>maxW&&cur){out.push(cur);cur=x;}else cur=t;}out.push(cur);return out;}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawHouse(x,y,s,col,off){
+  ctx.fillStyle=col;ctx.beginPath();
+  ctx.moveTo(x-s/2,y+s/2);ctx.lineTo(x-s/2,y-s*0.05);ctx.lineTo(x,y-s/2);ctx.lineTo(x+s/2,y-s*0.05);ctx.lineTo(x+s/2,y+s/2);ctx.closePath();ctx.fill();
+  ctx.fillStyle=C.bg;ctx.fillRect(x-s*0.12,y+s*0.12,s*0.24,s*0.38);
+}
+function drawDC(n){
+  ctx.fillStyle=C.dc;roundRect(n.x-17,n.y-20,34,40,6);ctx.fill();
+  ctx.fillStyle=C.bg;for(let i=0;i<3;i++){ctx.fillRect(n.x-11,n.y-13+i*10,22,3);ctx.beginPath();ctx.arc(n.x+8,n.y-11.5+i*10+5,1.6,0,7);ctx.fill();}
+  ctx.fillStyle=C.muted;ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('Rechenzentrum',n.x,n.y+24);
+}
+function drawDigger(x,y,left){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle=C.warn;ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();
+  ctx.strokeStyle=C.fg;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,15,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0,left));ctx.stroke();
+  // tiny excavator: body, arm, bucket
+  ctx.fillStyle='#1d1d1f';ctx.fillRect(-9,1,10,5);ctx.fillRect(-7,-4,6,5);
+  ctx.strokeStyle='#1d1d1f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(6,-7);ctx.lineTo(9,2);ctx.stroke();
+  ctx.fillRect(6,1,5,3);
+  ctx.restore();
+}
+
+function frame(ts){
+  const dt=Math.min(0.1,(ts-last)/1000)*SPEED;last=ts;
+  if(running){step(dt);updateHud();}
+  if(G)draw();
+  requestAnimationFrame(frame);
+}
+$('#go').onclick=()=>{$('#start').classList.add('hidden');newGame();running=true;updateHud();};
+$('#again').onclick=()=>{$('#end').classList.add('hidden');newGame();running=true;updateHud();};
+newGame();updateHud();
+requestAnimationFrame(t=>{last=t;frame(t);});
+window.__net={connect,dist,RANGE,broken,get G(){return G},route,step:(s)=>{for(let i=0;i<s*20;i++)if(running)step(.05);updateHud();draw();},pause:()=>{running=false},resume:()=>{running=!G.over}};
+})();
+</script>
+</body>
+</html>

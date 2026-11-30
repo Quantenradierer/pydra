@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fünf Leitungen</title>
+<style>
+:root{--bg:#f3f1ec;--fg:#1c1c20;--muted:#6f6c66;--line:#c6c0b4;--panel:#ffffff;--panel2:#e8e4da;--L:#d4600f;--R:#2a5fc8;--D:#8a3fc8;--ok:#23904d;--bad:#d2372e;--warn:#b77800;--warnbg:#fff1c9;--kbg:#efe2fb;--cipher:#56535e;--sh:#0002;--paper:#fbf5e4;--water:#cfe3f5}
+@media (prefers-color-scheme:dark){:root{--bg:#131418;--fg:#ececf0;--muted:#9a9aa4;--line:#474a54;--panel:#22242b;--panel2:#2d3038;--L:#ff9447;--R:#7ea5ff;--D:#c490ff;--ok:#4cc27a;--bad:#ff6157;--warn:#f0b429;--warnbg:#4a3b10;--kbg:#3b2a52;--cipher:#b4b1be;--sh:#0006;--paper:#2b2820;--water:#1d3448}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;position:relative;overflow:hidden}
+#top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 0 14px;font-size:13px;color:var(--muted);font-weight:700;min-height:30px}
+#top button{border:0;background:none;color:var(--muted);font-weight:800;font-size:13px;padding:6px 4px;min-height:30px}
+/* scene */
+#scene{position:relative;height:92px;flex:none}
+.wire{position:absolute;left:13%;right:13%;top:42px;height:4px;border-radius:2px;background:var(--line)}
+.node{position:absolute;top:20px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none}
+.node i{font-style:normal;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:17px;color:#fff;box-shadow:0 2px 8px var(--sh)}
+.node small{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.node.L{left:13%}.node.L i{background:var(--L)}
+.node.R{left:87%}.node.R i{background:var(--R)}
+.node.D{left:50%}.node.D i{background:var(--D);border-radius:14px;font-size:15px}
+.node.got i{animation:pop .4s}
+@keyframes pop{50%{transform:scale(1.18)}}
+#env{position:absolute;left:0;top:0;width:40px;height:28px;pointer-events:none;opacity:0;z-index:2}
+#env.show{opacity:1}
+#env svg{width:40px;height:28px;display:block;filter:drop-shadow(0 2px 4px var(--sh))}
+#env .bg{fill:var(--panel)}
+#env .st{stroke:var(--muted)}#env.L .st{stroke:var(--L)}#env.R .st{stroke:var(--R)}
+#env.wait::before{content:"";position:absolute;inset:-12px;border-radius:14px;border:3px solid var(--D);animation:ring 1s infinite}
+@keyframes ring{0%{transform:scale(.85);opacity:1}100%{transform:scale(1.25);opacity:0}}
+/* strip */
+#strip{flex:none;padding:0 10px}
+.slots{display:flex;gap:6px}
+.slot{flex:1;min-width:0;background:var(--panel2);border-radius:12px;padding:4px 8px 5px;display:flex;flex-direction:column;line-height:1.15;border:2px solid transparent}
+.slot small{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.slot b{font-size:14.5px;color:var(--muted)}
+.slot.ok b{color:var(--ok)}
+.slot.pop{animation:pop .45s}
+#task{padding:6px 14px 2px;font-size:13.5px;font-weight:700;color:var(--muted);min-height:20px;flex:none}
+#task b{color:var(--fg)}
+/* log */
+#log{flex:1;overflow-y:auto;padding:4px 0 10px;scroll-behavior:smooth}
+.b{max-width:88%;margin:7px 10px;padding:6px 11px 8px;border-radius:14px;background:var(--panel);border-left:5px solid var(--L);box-shadow:0 1px 3px var(--sh);position:relative}
+.b.R{margin-left:auto;border-left:0;border-right:5px solid var(--R)}
+.b.X{border-left-color:var(--muted)}
+.b .who{font-size:11.5px;color:var(--muted);font-weight:800}
+.b .tx{font-size:16px;line-height:1.4;margin-top:1px;word-break:break-word}
+.b.cur{outline:3px solid var(--D);outline-offset:1px}
+.b.okflash{animation:okf .7s}
+@keyframes okf{0%{background:var(--ok)}100%{}}
+.b .tag{font-size:12px;color:var(--muted);margin-top:4px;font-weight:600}
+.b .tag.d{color:var(--D)}.b .tag.bad{color:var(--bad)}.b .tag.ok{color:var(--ok)}
+.b.Z{margin-left:auto;margin-right:auto;border-left:0;border-top:4px solid var(--D);max-width:84%;text-align:center}
+.b.Z .tx{font-size:15px}
+.b.Z.ev{border-top-color:var(--warn)}
+.b.tap{cursor:pointer;outline:2px dashed var(--D);outline-offset:2px}
+.b.no,.w.no,.opt.no{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.05em;color:var(--cipher);font-size:15px}
+.w.cand{border-bottom:3px dotted var(--warn);background:var(--warnbg);border-radius:4px;cursor:pointer;padding:0 2px}
+.w.hit{background:var(--ok);color:#fff;border-radius:4px;padding:0 3px}
+.w.no{color:var(--bad);display:inline-block}
+.idle .w.cand,.idle .opt.main,.idle .b.tap{animation:wg 1s infinite}
+@keyframes wg{50%{box-shadow:0 0 0 3px var(--D)}}
+/* panel */
+#hint{min-height:44px;padding:6px 16px 4px;font-size:15px;font-weight:700;text-align:center;flex:none;display:flex;align-items:center;justify-content:center}
+#hint.flash{animation:hf .5s}
+@keyframes hf{0%{transform:scale(1.05)}}
+#panel{flex:none;background:var(--panel2);border-radius:18px 18px 0 0;padding:8px 10px calc(12px + env(safe-area-inset-bottom));min-height:84px}
+#plabel{font-size:13.5px;font-weight:800;color:var(--muted);text-align:center;margin-bottom:6px}
+#plabel b{color:var(--fg)}
+#chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:stretch}
+#chips.col{flex-direction:column;gap:6px}
+.opt{min-height:46px;padding:7px 14px;border-radius:13px;border:2px solid var(--D);background:var(--panel);font-weight:800;font-size:15px;text-align:center}
+.opt.main{background:var(--D);color:#fff}
+.opt.soft{border-color:var(--line)}
+.opt.dis{opacity:.45;border-style:dashed}
+.opt small{display:block;font-size:11.5px;color:var(--muted);font-weight:700}
+.opt.main small{color:#fffc}
+#chips.col .opt{text-align:left}
+#chips.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.opt.cell{min-height:40px;padding:3px 1px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:800;letter-spacing:.02em;border-color:var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.opt.cell small{font-family:system-ui,sans-serif;font-size:10px}
+.b.past{opacity:.92}
+.opt.sel{box-shadow:0 0 0 3px var(--panel2),0 0 0 5px var(--D)}
+#toast{position:absolute;left:50%;top:205px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:20px;font-weight:800;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none;z-index:5}
+#toast.on{opacity:1}
+#ov{position:absolute;inset:0;background:#0006;display:flex;align-items:flex-end;z-index:9;overflow-y:auto}
+#ov.hidden{display:none}
+.card{margin:12px;width:100%;background:var(--panel);border-radius:20px;padding:18px;box-shadow:0 6px 30px #0005;text-align:center}
+.card h2{margin:0 0 6px;font-size:22px}
+.card p{margin:6px 0;font-size:15.5px}
+.card .m{color:var(--muted);font-size:14px}
+.card .talk{text-align:left;margin:10px 0 4px;font-size:14.5px;border-top:1px solid var(--line);padding-top:8px}
+.card .talk div{margin:4px 0}
+.card .talk b.L{color:var(--L)}.card .talk b.R{color:var(--R)}.card .talk b.X{color:var(--muted)}
+.card .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.card .go{font-weight:800;font-size:18px;border:0;border-radius:14px;padding:13px 30px;background:var(--D);color:#fff}
+.card .go2{font-weight:800;font-size:15px;border:2px solid var(--line);border-radius:14px;padding:11px 18px;background:var(--panel)}
+.pick{display:flex;flex-direction:column;gap:9px;margin-top:10px}
+.story{display:block;width:100%;text-align:left;border:2px solid var(--line);border-radius:16px;background:var(--panel2);padding:11px 14px}
+.story b{font-size:17px;display:block}
+.story span{font-size:13.5px;color:var(--muted);font-weight:600}
+.story.orig{background:none;border-style:dashed;text-align:center}
+.story.orig b{font-size:14.5px}
+a.story{color:inherit;text-decoration:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#log{scroll-behavior:auto}}
+/* STORY CSS */
+.ico{width:1em;height:1em;vertical-align:-.15em}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+/* -- Postkarten -- */
+.b.pc{background:var(--paper);border-radius:6px 6px 6px 6px;background-image:repeating-linear-gradient(var(--paper) 0 23px,color-mix(in srgb,var(--line) 45%,transparent) 23px 24px)}
+.stamp{float:right;margin:0 0 4px 8px;border:2px dashed var(--muted);border-radius:50%;width:66px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:8.5px;font-weight:800;color:var(--muted);transform:rotate(-8deg);line-height:1.05}
+.stamp b{font-size:17px;color:var(--fg)}
+.sw.tw{outline:2px solid var(--warn);background:var(--warnbg);border-radius:4px}
+.mono b{color:var(--ok);font-weight:900}
+.mono b.gs{color:var(--bad);text-decoration:underline wavy}
+.mono b.nw{display:inline-block;animation:pop .5s}
+.opt.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:52px;padding:6px 8px;gap:2px}
+.opt.bar i{display:block;width:22px;background:var(--D);border-radius:4px 4px 0 0}
+.opt.bar b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px}
+.ruler{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;align-items:center;margin-top:4px;color:var(--fg)}
+.ruler small{font-size:11px;color:var(--muted);font-weight:800}
+.ruler span{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.18em;font-size:15px;font-weight:700;word-break:break-all}
+.ruler b.rep0{color:var(--D)}.ruler b.rep1{color:var(--L)}
+.envl{text-align:left;font-size:14.5px;line-height:1.35;border:2px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--panel2)}
+.envl small{color:var(--muted);font-weight:800;font-size:11px;text-transform:uppercase}
+.envl .meta{font-size:12.5px;color:var(--muted);font-weight:700}
+.b.tap .envl{border-color:var(--D)}
+/* -- Fässer -- */
+.map{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:0 0 22px}
+.pl{background:var(--panel2);border-radius:9px;padding:3px 2px 4px;text-align:center;line-height:1.05;position:relative;min-height:40px}
+.pl b{display:block;font-size:14px}
+.pl small{font-size:9.5px;font-weight:800;color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis}
+.pl.p2{background:var(--water)}
+.pl.p5{outline:2px solid var(--ok);outline-offset:-2px}
+.pl.pol{outline:2px solid var(--R);outline-offset:-2px}
+.pl.dest{outline:3px solid var(--D);outline-offset:-3px;background:var(--kbg)}
+.pin{position:absolute;left:50%;top:-8px;transform:translateX(-50%);background:var(--D);color:#fff;font-size:9px;font-weight:800;border-radius:6px;padding:0 4px;white-space:nowrap;z-index:2}
+.cop{position:absolute;left:50%;top:-7px;transform:translateX(-50%);background:var(--R);color:#fff;font-size:9px;font-weight:800;border-radius:6px;padding:0 4px}
+.truck{position:absolute;bottom:0;transform:translateX(-50%);font-size:11px;font-weight:800;background:var(--fg);color:var(--bg);border-radius:7px;padding:1px 6px;white-space:nowrap;transition:left 1.2s ease-in-out;z-index:1}
+.map.two{padding-bottom:42px}.map.two .truck.tJ{bottom:20px}.truck.tR{background:var(--muted)}
+.truck em{font-style:normal;font-weight:600;opacity:.8}
+.dig{display:inline-flex;flex-direction:column;align-items:center;vertical-align:top;line-height:1;background:var(--kbg);border-radius:5px;padding:2px 3px;margin:0 1px;color:var(--fg);font-weight:800}
+.dig small{font-size:9px;font-family:system-ui,sans-serif;letter-spacing:0;color:var(--D);margin-top:1px}
+.dig.moved{background:var(--D);color:#fff}.dig.moved small{color:#fffc}
+.blks{display:flex;gap:5px;flex-wrap:wrap}
+.blk{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.04em;border:2px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 5px;color:var(--cipher);min-height:38px}
+.blk.sel{border-color:var(--D);box-shadow:0 0 0 2px var(--D)}
+.blk.moved{border-color:var(--ok);color:var(--fg)}
+.arch{display:flex;flex-direction:column;gap:5px}
+.arow{background:var(--panel);border-radius:10px;padding:4px 6px 6px;text-align:left}
+.arow small{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px}
+.arow div{display:flex;gap:5px}
+.arow .blk{flex:1;font-size:12px;padding:5px 2px}
+.row2{display:flex;gap:7px;margin-top:2px}.row2 .opt{flex:1;text-align:center!important}
+.hdr{display:block;width:100%;text-align:left;border:2px dashed var(--D);background:var(--kbg);border-radius:8px;padding:5px 8px;font-size:14.5px;margin:2px 0 5px}
+.hdr small{float:right;color:var(--D);font-weight:800;font-size:12px;margin-top:2px}
+.sealed{border:2px solid var(--ok);border-radius:8px;padding:4px 7px;display:flex;flex-direction:column;gap:2px}
+.sealed .seal{color:var(--ok);font-weight:800;font-size:12.5px}
+.sealed small{font-size:11px;color:var(--muted);font-weight:700}
+.b.dropped{opacity:.4;text-decoration:line-through}
+
+.chain{display:flex;align-items:center;justify-content:center;gap:2px;margin:0 0 6px;color:var(--fg)}
+.chain div{display:flex;flex-direction:column;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:2px 7px;min-width:52px}
+.chain div b{font-size:22px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.chain div small{font-size:10px;font-weight:800;color:var(--muted)}
+.chain div.me{border-color:var(--D)}.chain div.moved{background:var(--kbg)}
+.chain div.ok{border-color:var(--ok)}.chain div.ok b{color:var(--ok)}.chain div.bad b{color:var(--bad)}
+.chain i{font-style:normal;font-weight:900;font-size:14px;display:flex;flex-direction:column;align-items:center;color:var(--D);min-width:40px}
+.chain i small{font-size:9.5px;color:var(--muted);font-weight:800}
+/* -- shared: you speak -- */
+.b.D{margin-left:auto;margin-right:auto;border-left:0;border-bottom:4px solid var(--D);max-width:80%}
+.big{font-size:22px;color:var(--fg);font-variant-numeric:tabular-nums}
+/* -- Losung -- */
+.nb{text-align:left;display:inline-block;min-width:70%}
+.nbh{font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.nb div:not(.nbh){display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px;align-items:baseline;font-size:14.5px;border-top:1px dashed var(--line);padding:2px 0}
+.nb small{font-size:11px;color:var(--muted);font-weight:700;min-width:0}
+.nb span{color:var(--muted)}
+.b.Z small.m{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.nb div.eq{display:grid;grid-template-columns:62px auto 12px 22px 12px 1fr;gap:4px;align-items:baseline;font-size:15px;border-top:1px dashed var(--line);padding:3px 0}
+.eq small{font-size:11px;color:var(--muted);font-weight:800}
+.eq .gz{display:inline-block;text-align:center;border:2px dashed var(--D);border-radius:6px;font-weight:900;color:var(--D);min-width:22px}
+.eq .gz.hitn{border-style:solid;background:var(--ok);border-color:var(--ok);color:#fff}
+.eq.now{background:var(--warnbg);border-radius:6px}
+#chips.grid .opt.main{grid-column:1/-1}
+.sand{display:inline-block;color:var(--warn);font-size:18px}
+/* -- Postkarten: Woche -- */
+.week{text-align:left;font-size:14px;line-height:1.3}
+.week div{border-top:1px dashed var(--line);padding:3px 0}
+.week .m{color:var(--muted);font-size:13px}
+.week small{color:var(--muted);font-weight:800;font-size:11.5px;display:inline-block;min-width:24px}
+/* -- Goldmaske / Übergabe -- */
+.kring{font-size:12.5px;font-weight:800;color:var(--muted);padding:3px 4px 0;display:flex;gap:6px;align-items:center}
+.kring b{background:var(--kbg);color:var(--D);border-radius:6px;padding:0 6px}
+.w.kcand{background:var(--kbg);outline:2px dotted var(--D);border-radius:4px;cursor:pointer;padding:0 2px;color:var(--D);font-weight:900}
+.idle .w.kcand{animation:wg 1s infinite}
+.w.khit{background:var(--D);color:#fff;border-radius:4px;padding:0 3px}
+.w.ed{cursor:pointer;border-radius:4px}
+.w.ed.can{border-bottom:3px dotted var(--D);background:var(--kbg);padding:0 2px}
+.w.ed.sel{background:var(--D);color:#fff}
+.idle .w.ed.can{animation:wg 1s infinite}
+.sl{font-size:12.5px;font-weight:800;margin-top:3px;border-top:1px dashed var(--line);padding-top:2px}
+.sl.ok{color:var(--ok)}.sl.bad{color:var(--bad)}
+.lk{display:inline-flex;align-items:center;gap:5px;border:2px solid currentColor;border-radius:10px;padding:3px 9px;font-size:14px}
+.lk .ico{width:20px;height:20px}.lk small{font-weight:700;opacity:.8}
+.lk.L{color:var(--L)}.lk.R{color:var(--R)}.lk.D{color:var(--D)}.lk.X{color:var(--muted)}
+.kiste{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kiste .kb{display:inline-block;background:var(--warnbg);border:2px solid var(--warn);border-radius:6px;padding:2px 10px;font-weight:800;color:var(--fg)}
+.kiste .mono{color:var(--fg)}
+.pad{display:inline-flex;gap:3px;vertical-align:middle}
+.pad i{display:block;width:26px;height:16px;border-radius:3px;background:var(--cipher);opacity:.75}
+.padt{font-size:13.5px}
+.opt.padopt{display:flex;align-items:center;gap:8px}
+.opt.padopt .pad i{background:var(--D)}
+/* STORY CSS END */
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span id="stg"></span><button data-m="menu">Geschichten</button></div>
+  <div id="scene">
+    <div class="wire"></div>
+    <div class="node L"><i></i><small></small></div>
+    <div class="node D"><i>DU</i><small></small></div>
+    <div class="node R"><i></i><small></small></div>
+    <div id="env"></div>
+  </div>
+  <div id="strip"></div>
+  <div id="task"></div>
+  <div id="log"></div>
+  <div id="hint"></div>
+  <div id="panel"><div id="plabel"></div><div id="chips"></div></div>
+  <div id="toast"></div>
+  <div id="ov" class="hidden"></div>
+</div>
+<script>
+// ================= engine =================
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Q=new URLSearchParams(location.search);
+const SPEED=+(Q.get('speed')||1);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>s.toUpperCase().replace(/Ä/g,'AE').replace(/Ö/g,'OE').replace(/Ü/g,'UE').replace(/ß/g,'SS').replace(/[^A-Z0-9]/g,'');
+const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
+const junk=(n,seed,set='ABCDEFGHIJKLMNOPQRSTUVWXYZ')=>{const r=mul(seed);let s='';for(let i=0;i<n;i++)s+=set[Math.floor(r()*set.length)];return s;};
+const STORIES={},ORDER=[];
+class Abort extends Error{}
+class Fail extends Error{constructor(t,x){super(t);this.t=t;this.x=x;}}
+const fail=(t,x)=>{throw new Fail(t,x);};
+let RUN=0,G={act:0},waitRes=null,waitF=null,cardRes=null;
+const app=$('#app'),logEl=$('#log'),plabel=$('#plabel'),chips=$('#chips'),ov=$('#ov'),env=$('#env'),hintEl=$('#hint');
+const sleep=ms=>{const t=RUN;return new Promise((res,rej)=>setTimeout(()=>t===RUN?res():rej(new Abort()),ms/SPEED));};
+const later=(fn,ms)=>{const t=RUN;setTimeout(()=>{if(t===RUN)fn();},ms/SPEED);};
+const ICON={
+ env:'<svg viewBox="0 0 40 28"><rect class="bg st" x="2" y="2" width="36" height="24" rx="4" stroke-width="3"/><path class="st" d="M3 4l17 12L37 4" fill="none" stroke-width="3"/></svg>',
+ lock:'<svg class="ico" viewBox="0 0 24 24"><path d="M8 11V7.5a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10.5" width="15" height="11" rx="2.5" fill="currentColor"/></svg>',
+ open:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 9V5.5a4 4 0 0 1 8 0V6" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10.5" width="15" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
+ key:'<svg class="ico" viewBox="0 0 24 24"><circle cx="7" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M11 12h10M17.5 12v4M21 12v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
+};
+
+// ---- input: everything tappable carries data-k; one waiter at a time ----
+document.addEventListener('click',e=>{
+  const m=e.target.closest('[data-m]');if(m){menuTap(m.dataset.m);return;}
+  const b=e.target.closest('[data-k]');if(!b||!waitRes||b.classList.contains('dis'))return;
+  const k=b.dataset.k;if(waitF&&!waitF(k))return;
+  const r=waitRes;waitRes=null;waitF=null;G.act=performance.now();app.classList.remove('idle');r(k);
+});
+function waitK(f,ms){const t=RUN;G.act=performance.now();return new Promise(res=>{let done=0;waitF=f||null;waitRes=k=>{if(done||t!==RUN)return;done=1;res(k);};
+  if(ms)setTimeout(()=>{if(done||t!==RUN)return;done=1;waitRes=null;waitF=null;res(null);},ms/SPEED);});}
+setInterval(()=>app.classList.toggle('idle',!!waitRes&&performance.now()-G.act>7000/Math.min(SPEED,4)),400);
+
+// ---- panel, hint, toast ----
+function say(label){plabel.innerHTML=label||'';chips.className='';chips.innerHTML='';}
+function opts(label,os,o={}){plabel.innerHTML=label;chips.className=o.cls||(o.col?'col':'');chips.innerHTML=os.map(x=>`<button class="opt ${x.c||''}" data-k="${x.k}">${x.h}</button>`).join('');}
+async function pick(label,os,o={}){opts(label,os,o);return waitK(k=>os.some(x=>x.k===k)||(o.also&&o.also(k)),o.ms);}
+function shake(el){if(!el)return;el.classList.remove('no');void el.offsetWidth;el.classList.add('no');}
+function shakeK(k){shake(chips.querySelector(`[data-k="${k}"]`));}
+function setHint(t){hintEl.innerHTML=t||'';hintEl.classList.remove('flash');void hintEl.offsetWidth;if(t)hintEl.classList.add('flash');}
+let toastT=0;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1900/Math.min(SPEED,2));}
+
+// ---- scene ----
+const NM=w=>(G.nodes[w]||{n:w}).n;
+function renderNodes(){for(const w of['L','R']){const n=G.nodes[w];$(`.node.${w} i`).textContent=n.i;$(`.node.${w} small`).textContent=n.n;}$('.node.D small').textContent=G.nodes.D||'';}
+function npos(w){const W=$('#scene').clientWidth;return w==='X'?{x:W*.5,y:-24}:{x:W*{L:.13,D:.5,R:.87}[w],y:43};}
+function envAt(w){const p=npos(w);env.style.transition='none';env.style.transform=`translate(${p.x-20}px,${p.y-14}px)`;void env.offsetWidth;}
+async function envTo(w,ms){const p=npos(w);env.style.transition=RM?'none':`transform ${ms/SPEED}ms ease-in-out`;env.style.transform=`translate(${p.x-20}px,${p.y-14}px)`;await sleep(RM?40:ms+40);}
+function blink(w){const n=$('.node.'+w);if(!n)return;n.classList.remove('got');void n.offsetWidth;n.classList.add('got');}
+function scrollEnd(){later(()=>{logEl.scrollTop=logEl.scrollHeight;},30);}
+
+// ---- bubbles ----
+function bubble(from,html,o={}){
+  const to=o.to||(from==='L'?'R':'L');
+  const el=document.createElement('div');el.className=`b ${from} ${o.cls||''}`;
+  el.innerHTML=`<div class="who">${o.who||`${esc(NM(from))} → ${esc(NM(to))}`}</div><div class="tx">${html}</div>`;
+  logEl.appendChild(el);scrollEnd();
+  return{el,from,to,tx:el.querySelector('.tx'),set(h){this.tx.innerHTML=h;},
+    tag(t,c){let e=el.querySelector(':scope>.tag');if(!e){e=document.createElement('div');el.appendChild(e);}e.className='tag '+(c||'');e.innerHTML=t;scrollEnd();},
+    flash(){el.classList.remove('okflash');void el.offsetWidth;el.classList.add('okflash');}};
+}
+function rec(from,html,o={}){const b=bubble(from,html,{...o,cls:((o.cls||'')+' past').trim()});return b;}
+function sys(html,o={}){const el=document.createElement('div');el.className='b Z'+(o.ev?' ev':'');el.innerHTML=`<div class="who">${o.who||''}</div><div class="tx">${html}</div>`;if(!o.who)el.querySelector('.who').remove();logEl.appendChild(el);scrollEnd();return el;}
+const readT=b=>650+20*b.tx.textContent.length;
+// a message flies from the sender to you; o.hold keeps it with you until deliver()
+async function msg(from,html,o={}){
+  const to=o.to||(from==='L'?'R':'L');
+  env.innerHTML=ICON.env;env.className='show '+from;
+  envAt(from);blink(from);await envTo('D',o.fast?320:560);
+  const b=bubble(from,html,{...o,to});
+  if(o.hold){env.classList.add('wait');b.el.classList.add('cur');return b;}
+  await deliver(b,o.read);return b;
+}
+async function deliver(b,read){
+  b.el.classList.remove('cur');env.classList.remove('wait');
+  if(b.to!=='D'){env.className='show '+b.from;await envTo(b.to,440);blink(b.to);}
+  env.className='';
+  const r=read===undefined?readT(b):read;if(r)await sleep(r);
+}
+async function pause(ms){await sleep(ms);}
+const wordsHTML=s=>s.split(/(\s+)/).map(t=>/^\s*$/.test(t)?t:`<span class="w" data-n="${norm(t)}">${esc(t)}</span>`).join('');
+// tap the yellow word: the player reads the clue himself
+async function clue(q,cands,ans,no={}){
+  const A=[].concat(ans);
+  for(const w of $$('#log .w'))if(cands.includes(w.dataset.n)){w.classList.add('cand');w.dataset.k='w:'+w.dataset.n;}
+  setHint(q);say('Tippe das gelbe Wort an.');
+  for(;;){const k=await waitK(k=>k.startsWith('w:'));const n=k.slice(2);
+    if(A.includes(n))break;
+    $$(`#log .w[data-n="${n}"]`).forEach(shake);setHint(no[n]||'Lies genau.');}
+  for(const w of $$('#log .w.cand')){w.classList.remove('cand');delete w.dataset.k;}
+  for(const w of $$('#log .w'))if(A.includes(w.dataset.n))w.classList.add('hit');
+  setHint('');say('');
+}
+function redraw(){$('#strip').innerHTML=G.S.strip?G.S.strip(G.V):'';}
+function setSlot(k,v){G.V[k]=v;redraw();const s=$(`.slot[data-s="${k}"]`);if(s){s.classList.add('pop');}}
+
+// ---- flow: picker, story intro, stages, cards ----
+function card(html,btns=[['go','Weiter']]){
+  ov.innerHTML=`<div class="card">${html}<div class="btns">${btns.map(([k,t],i)=>`<button class="${i?'go2':'go'}" data-m="c:${k}">${t}</button>`).join('')}</div></div>`;
+  ov.classList.remove('hidden');ov.scrollTop=0;return new Promise(r=>{cardRes=k=>{ov.classList.add('hidden');cardRes=null;r(k);};});
+}
+function menuTap(m){
+  if(m.startsWith('c:')){if(cardRes)cardRes(m.slice(2));return;}
+  if(m==='menu'){picker();return;}
+  if(m.startsWith('s:'))startStory(m.slice(2),0);
+}
+function talkHTML(S,talk){return`<div class="talk">${talk.map(([w,t])=>{const n=S.nodes[w];return`<div><b class="${n?w:'X'}">${esc(n?n.n:w)}:</b> ${esc(t)}</div>`;}).join('')}</div>`;}
+function picker(){
+  RUN++;cardRes=null;waitRes=null;env.className='';
+  ov.innerHTML=`<div class="card"><h2>Fünf Leitungen</h2><p class="m">Du sitzt in der Leitung zwischen zwei Leuten. Fünf Fälle, je fünf Stufen.</p><div class="pick">${
+    ORDER.map(id=>{const S=STORIES[id];return`<button class="story" data-m="s:${id}"><b>${S.title}</b><span>${S.blurb}</span></button>`;}).join('')
+  }<a class="story orig" href="index.html"><b>Der Originalfall: In der Leitung (14 Stufen)</b></a></div></div>`;
+  ov.classList.remove('hidden');
+}
+async function startStory(id,si){
+  RUN++;const t=RUN;G.sid=id;G.S=STORIES[id];G.nodes=G.S.nodes;
+  if(!si){await card(`<h2>${G.S.title}</h2>${G.S.intro}`,[['go','Los geht’s']]);if(t!==RUN)return;}
+  runStage(si||0);
+}
+async function runStage(si){
+  RUN++;const t=RUN,S=G.S,ST=S.stages[si];G.si=si;G.V=S.init(si);G.nodes=Object.assign({},S.nodes,ST.nodes||{});
+  waitRes=null;logEl.innerHTML='';env.className='';say('');setHint('');
+  $('#stg').textContent=`${S.short} · ${si+1}/${S.stages.length} · ${ST.t}`;
+  $('#task').innerHTML=ST.goal;renderNodes();redraw();
+  let out;
+  try{await sleep(350);out=await ST.run(G.V);await sleep(700);}
+  catch(e){
+    if(e instanceof Abort||t!==RUN)return;
+    if(e instanceof Fail){await card(`<h2>${esc(e.t)}</h2><p>${e.x}</p>`,[['go','Nochmal']]);if(t===RUN)runStage(si);return;}
+    console.error(e);throw e;
+  }
+  if(t!==RUN)return;
+  const last=si===S.stages.length-1;
+  const k=await card(`<h2>${last?'Fall gelöst!':`Stufe ${si+1} geschafft`}</h2>${out?`<p>${out}</p>`:''}<p class="m">${ST.lesson}</p>${ST.talk?talkHTML(S,ST.talk):''}`,
+    last?[['menu','Andere Geschichte'],['again','Nochmal spielen']]:[['go',`Weiter: ${S.stages[si+1].t}`]]);
+  if(t!==RUN)return;
+  if(!last)runStage(si+1);else if(k==='again')startStory(G.sid,0);else picker();
+}
+window.__g={get st(){return{sid:G.sid,si:G.si,wait:!!waitRes,ov:!ov.classList.contains('hidden'),ovT:ov.querySelector('h2')?.textContent||'',ovP:[...ov.querySelectorAll('p')].map(p=>p.textContent).join(' / '),
+  label:plabel.textContent,cur:$('.b.cur')?.textContent||'',last:$$('#log .b').pop()?.textContent||'',hint:hintEl.textContent,keys:$$('#app [data-k]').map(e=>e.dataset.k),V:G.V};}};
+</script>
+<script>
+// ================= Geschichte 1: Postkarten (Kryptoanalyse von Hand) =================
+(()=>{
+const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const caesar=(s,k)=>s.replace(/[A-Z]/g,c=>AZ[((c.charCodeAt(0)-65+k)%26+26)%26]);
+const SUBK='QWERTZUIOPASDFGHJKLYXCVBNM';
+const subE=c=>SUBK[c.charCodeAt(0)-65];
+const vig=(s,key,dir=1)=>{let i=0;return s.replace(/[A-Z]/g,c=>{const k=key.charCodeAt(i++%key.length)-65;return AZ[((c.charCodeAt(0)-65+dir*k)%26+26)%26];});};
+const mono=s=>`<span class="mono">${esc(s)}</span>`;
+const stamp=(day,d)=>`<span class="stamp">KIRCHDORF<b>${day}</b>${d}</span>`;
+const envl=(to,from,what,kg)=>`<div class="envl"><div><small>An:</small> <b>${to}</b></div><div><small>Von:</small> ${from}</div><div class="meta">${what} · ${kg}</div><div class="meta">${ICON.lock} zugeklebt, Inhalt verschlüsselt</div></div>`;
+STORIES.post={
+ title:'Die Postkarten',short:'Postkarten',
+ blurb:'Zwei alte Gauner haben Omas Bild. Du trägst die Post aus und knackst ihre Geheimschriften.',
+ intro:`<p>Vor 40 Jahren haben Otto und Bruno deiner Oma Hilde ihr liebstes Bild gestohlen: <b>»Der blaue Kahn«</b>. Jetzt wollen sie es verkaufen.</p><p>Die beiden schreiben sich Postkarten. Und du trägst im Dorf die Post aus: Jede Karte geht durch deine Hände.</p><p class="m">Finde den Kahn, bevor er verkauft ist.</p>`,
+ nodes:{L:{n:'Otto',i:'O'},R:{n:'Bruno',i:'B'},D:'Post'},
+ init:si=>({hide:'?',buyer:'?'}),
+ strip:V=>`<div class="slots"><div class="slot${V.hide!=='?'?' ok':''}" data-s="hide"><small>Wo ist der Kahn?</small><b>${V.hide}</b></div><div class="slot${V.buyer!=='?'?' ok':''}" data-s="buyer"><small>Wer kauft?</small><b>${V.buyer}</b></div></div>`,
+ stages:[
+ {t:'Durchprobieren',goal:'<b>Oma:</b> Wo versteckt Otto meinen Kahn?',
+  lesson:'Verschieben hat nur 25 mögliche Schlüssel. Wer sie alle durchprobiert, liest jede Karte. (Das heißt Brute Force: einfach alles ausprobieren.)',
+  talk:[['R','Der Küster sagt, jemand war im Glockenturm!'],['L','Hab den Kahn gerade noch rausgeholt. Unser Verschieben ist zu einfach.'],['R','Dann ein gemischtes Alphabet: Jeder Buchstabe bekommt einen eigenen Ersatz, kreuz und quer. Das sind mehr Schlüssel, als es Sandkörner gibt.']],
+  async run(V){
+   setHint('Otto und Bruno schreiben sich Postkarten. Jede geht durch deine Hände.');say('Lies mit.');
+   await msg('L',wordsHTML('LIEBER BRUNO, OMAS ENKEL FRAGT IM DORF NACH DEM BLAUEN KAHN. ICH TRAUE DER POST NICHT MEHR.'),{cls:'pc'});
+   await msg('R',wordsHTML('LIEBER OTTO, DANN SCHREIBEN WIR VERSCHOBEN: JEDER BUCHSTABE RUECKT EIN PAAR STELLEN WEITER. WIE WEIT, WEISST DU JA.'),{cls:'pc'});
+   setHint('Ab jetzt verschieben sie. Wie weit, schreibt keiner.');
+   const P='LIEBER BRUNO, DER KAHN STEHT JETZT IM GLOCKENTURM DER KIRCHE. DA GEHT NIEMAND HOCH.',K=7;
+   const b=await msg('L',mono(caesar(P,K)),{cls:'pc',hold:1});
+   setHint('Die Karte liegt bei dir. Dreh die Buchstaben zurück, bis du lesen kannst.');
+   let n=0;
+   while(n!==K){
+    const k=await pick(`Zurückgedreht um <b>${n}</b> ${n===1?'Stelle':'Stellen'}. Es gibt nur 25 Möglichkeiten.`,[{k:'m',h:'◀ eine weniger',c:'soft'},{k:'p',h:'eine mehr ▶',c:'main'}]);
+    n=(n+(k==='p'?1:25))%26;b.set(mono(caesar(P,K-n)));
+    if(n&&n!==K)setHint(n<4?'Noch Salat. Weiter drehen.':'Noch nichts? Dreh weiter. Irgendwann muss es passen.');
+   }
+   say('');b.set(wordsHTML(P));b.flash();b.tag(`um ${K} zurückgedreht: lesbar!`,'ok');toast('Lesbar!');
+   await sleep(500);
+   await clue('Wo ist der Kahn? Tippe das gelbe Wort an.',['GLOCKENTURM','KIRCHE'],'GLOCKENTURM',{KIRCHE:'Genauer: Wo in der Kirche?'});
+   setSlot('hide','Glockenturm');
+   await deliver(b,300);
+   setHint('Bruno antwortet. Du kennst die 7 jetzt.');
+   const R='GUT. NACH OSTERN SUCHE ICH EINEN KAEUFER.';
+   const r=await msg('R',mono(caesar(R,K)),{cls:'pc',read:0});
+   await sleep(500);r.set(wordsHTML(R));r.flash();r.tag('mit 7 zurückgedreht','ok');await sleep(readT(r));
+   return 'Du steigst mit Oma Hilde in den Glockenturm. Da steht er, der blaue Kahn! Doch bevor ihr den Pfarrer holt, ist Otto schneller.';
+  }},
+ {t:'Häufigkeit',goal:'<b>Oma:</b> Wo ist der Kahn jetzt?',
+  lesson:'Ein gemischtes Alphabet hat riesig viele Schlüssel. Aber jeder Buchstabe hat immer denselben Ersatz: Wie oft er vorkommt und in welchen Wortmustern, verrät ihn. (Häufigkeitsanalyse, bekannt seit über 1000 Jahren.)',
+  talk:[['L','Meine Schwester sagt, jemand hat in der Scheune geschnüffelt!'],['R','Das E ist immer derselbe Buchstabe. Daran hat er uns erkannt.'],['L','Dann nehmen wir ein Schlüsselwort. Der erste Buchstabe rückt so weit, wie der erste Buchstabe des Worts sagt, der zweite wie der zweite, und so weiter.'],['R','Dann ist E jedes Mal etwas anderes. Zählen nützt ihm nichts mehr.']],
+  async run(V){
+   const P1='LIEBER OTTO, WO STEHT DER KAHN JETZT?';
+   const P2='LIEBER BRUNO, DER KAHN STEHT IN DER SCHEUNE MEINER SCHWESTER, HINTER DEN STROHBALLEN. DORT SUCHT IHN KEINER.';
+   const K=new Set();let T='';
+   const sub=P=>'<span class="mono">'+P.split(/(\s+)/).map(w=>/^\s*$/.test(w)?w:`<span class="sw${norm(w)===T?' tw':''}">${[...w].map(c=>/[A-Z]/.test(c)?(K.has(c)?`<b>${c.toLowerCase()}</b>`:subE(c)):esc(c)).join('')}</span>`).join('')+'</span>';
+   setHint('Neu: ein gemischtes Alphabet. Durchprobieren geht nicht mehr.');say('Lies mit.');
+   const b1=await msg('R',sub(P1),{cls:'pc'});
+   const b2=await msg('L',sub(P2),{cls:'pc',hold:1});
+   const re=()=>{b1.set(sub(P1));b2.set(sub(P2));};
+   setHint('Jeder Buchstabe hat einen festen Ersatz. Fang mit dem häufigsten an.');
+   const cnt={};for(const c of(P1+P2).replace(/[^A-Z]/g,''))cnt[c]=(cnt[c]||0)+1;
+   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top[0][1];
+   const bars=top.slice().sort((a,b)=>subE(a[0]).localeCompare(subE(b[0]))).map(([p,n])=>({k:'f:'+p,c:'bar',h:`<i style="height:${Math.round(n/mx*38)+6}px"></i><b>${subE(p)}</b><small>${n}×</small>`}));
+   for(;;){const k=await pick('So oft kommen diese Geheimbuchstaben vor. Im Deutschen ist <b>E</b> der häufigste Buchstabe. Welcher steht hier für E?',bars);
+    if(k==='f:E')break;shakeK(k);const p=k.slice(2);setHint(`${subE(p)} kommt nur ${cnt[p]}-mal vor. E ist der häufigste.`);}
+   K.add('E');re();b2.flash();toast('Alle E aufgedeckt!');
+   T='DER';re();
+   setHint('Jetzt die kurzen Wörter. Das markierte steht gleich dreimal da.');
+   for(;;){const k=await pick('Drei Buchstaben, in der Mitte ein E, dreimal auf den Karten. Welches Wort ist das?',['DEN','WER','DER','DEM'].map(w=>({k:'g:'+w,h:w})));
+    if(k==='g:DER')break;shakeK(k);const w=k.slice(2);setHint(w==='DEN'?'DEN steht auch auf der Karte: weiter hinten, mit einem anderen letzten Zeichen. Das markierte ist ein anderes Wort.':w==='WER'?'WER passt ins Muster. Aber was steht dreimal in zwei kurzen Karten? Das häufigste Wort im Deutschen.':'DEM passt ins Muster. Aber was steht dreimal in zwei kurzen Karten? Das häufigste Wort im Deutschen.');}
+   for(const c of'DR')K.add(c);T='IN';re();b2.flash();toast('d und r stehen jetzt überall!');
+   setHint('Noch ein kurzes Wort: zwei Buchstaben, kein E.');
+   for(;;){const k=await pick('Welches Zweierwort ist markiert? (»… steht ?? der Scheune …«)',['AN','ES','IN','UM'].map(w=>({k:'g:'+w,h:w})));
+    if(k==='g:IN')break;shakeK(k);const w=k.slice(2);setHint(w==='ES'?'E hat schon sein Zeichen. Hier steht keins.':w==='AN'?'Möglich. Aber dann hieße das Wort am Ende »a?n«. Gibt es nicht.':'»um der« klingt falsch. Und »u?n« am Ende gibt es nicht.');}
+   for(const c of'IN')K.add(c);T='IHN';re();b2.flash();
+   setHint('Jetzt steht am Ende »i?n«.');
+   for(;;){const k=await pick('Welches Wort ist das?',['IHR','INN','IHN'].map(w=>({k:'g:'+w,h:w})));
+    if(k==='g:IHN')break;shakeK(k);const w=k.slice(2);setHint(w==='IHR'?'Das r ist schon aufgedeckt. Hier steht es nicht.':'Das n ist schon aufgedeckt. In der Mitte steht ein anderes Zeichen.');}
+   K.add('H');T='SCHEUNE';re();b2.flash();
+   setHint('Jetzt das lange Wort. Was fehlt, ergänzt du wie beim Galgenmännchen.');
+   for(;;){const k=await pick('Welches Wort passt auf das markierte?',['SCHUPPEN','KELLER','SCHEUNE','GARAGE'].map(w=>({k:'g:'+w,h:w})));
+    if(k==='g:SCHEUNE')break;shakeK(k);const w=k.slice(2);setHint(w.length!==7?`${w} hat ${w.length} Buchstaben. Das markierte Wort hat 7.`:'Zähl nach.');}
+   for(const c of'SCU')K.add(c);T='';re();b2.flash();
+   setHint('Den Rest errätst du jetzt leicht …');say('');
+   for(const c of Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]))if(!K.has(c)){K.add(c);re();await sleep(110);}
+   b1.set(wordsHTML(P1));b2.set(wordsHTML(P2));b2.tag('ganz geknackt','ok');
+   await clue('Wo steht der Kahn? Tippe das gelbe Wort an.',['SCHEUNE','SCHWESTER','STROHBALLEN'],'SCHEUNE',{SCHWESTER:'Bei der Schwester, ja. Aber wo genau?',STROHBALLEN:'Hinter den Strohballen, ja. Aber wo liegen die?'});
+   setSlot('hide','Scheune');
+   await deliver(b2,300);
+   const R='GUT. DER KAEUFER MELDET SICH NACH OSTERN.';
+   const r=await msg('R',sub(R),{cls:'pc',read:0});
+   await sleep(500);r.set(wordsHTML(R));r.flash();r.tag('mit deinem Alphabet gelesen','ok');await sleep(readT(r));
+   return 'Oma Hildes Freundin wohnt neben der Scheune. Sie schaut nach: Der Kahn ist da! Doch am nächsten Morgen ist er weg.';
+  }},
+ {t:'Die Anrede',goal:'<b>Oma:</b> Wohin hat Otto den Kahn gebracht?',
+  lesson:'Feste Floskeln verraten den Schlüssel: Wer weiß, was an einer Stelle steht, rechnet ihn einfach aus. (Bekannter Klartext. So wurde auch die Enigma geknackt: Jeden Morgen kam ein »Wetterbericht«.)',
+  talk:[['R','Am Bootshaus waren Leute! Er kennt das Schlüsselwort.'],['L','Keine Anrede mehr. Und jede Woche ein neues Wort.'],['R','Und wie sagen wir uns das neue Wort, ohne es zu schreiben?'],['L','Ganz einfach: Das Wort ist immer der Wochentag, an dem die Karte gestempelt wird. Darauf kommt keiner.']],
+  async run(V){
+   const KEY='UHR';
+   const P1='LIEBER OTTO, HAST DU IHN SCHON WEGGEBRACHT?';
+   const P2='LIEBER BRUNO, JA. ER LIEGT IM BOOTSHAUS AM SEE, UNTER DER GRAUEN PLANE.';
+   setHint('Neu: ein Schlüsselwort. Jeder Buchstabe rückt anders weit.');say('Lies mit.');
+   const b1=await msg('R',mono(vig(P1,KEY)),{cls:'pc'});
+   const b2=await msg('L',mono(vig(P2,KEY)),{cls:'pc',hold:1});
+   setHint('Zählen hilft nicht mehr. Aber: Wie fing bisher jede Karte an?');
+   const C=vig(P2,KEY).replace(/[^A-Z]/g,'');
+   for(;;){
+    const k=await pick('Was steht vermutlich am Anfang dieser Karte?',[{k:'c:HALLO BRUNO',h:'HALLO BRUNO'},{k:'c:LIEBER BRUNO',h:'LIEBER BRUNO'},{k:'c:DER KAHN',h:'DER KAHN'}]);
+    const g=k.slice(2).replace(/[^A-Z]/g,''),d=[...g].map((c,i)=>AZ[(C.charCodeAt(i)-c.charCodeAt(0)+26)%26]).join('');
+    const ok=k==='c:LIEBER BRUNO';
+    const dd=ok?d.match(/.{1,3}/g).map((x,i)=>`<b class="rep${i%2}">${x}</b>`).join(''):esc(d);
+    b2.tag(`<div class="ruler"><small>Karte</small><span>${C.slice(0,g.length)}</span><small>vermutet</small><span>${g}</span><small>Abstand</small><span>${dd}</span></div>`,'');
+    if(ok)break;
+    shakeK(k);setHint('Der Abstand ist Salat, kein Muster. Die Vermutung stimmt nicht.');
+   }
+   setHint('Der Abstand wiederholt sich: U H R, U H R … Das Schlüsselwort ist UHR!');
+   await pick('Gefunden: <b>UHR</b>',[{k:'open',h:'Karte mit UHR öffnen',c:'main'}]);
+   say('');b2.set(wordsHTML(P2));b2.flash();b2.tag('mit UHR geöffnet','ok');
+   await sleep(500);b1.set(wordsHTML(P1));b1.flash();b1.tag('auch Brunos Karte: mit UHR geöffnet','ok');
+   await sleep(600);
+   await clue('Wo ist der Kahn jetzt? Tippe das gelbe Wort an.',['BOOTSHAUS','SEE','PLANE'],'BOOTSHAUS',{SEE:'Am See, ja. Aber wo da?',PLANE:'Unter der Plane, ja. Aber wo liegt die?'});
+   setSlot('hide','Bootshaus');
+   await deliver(b2,800);
+   return 'Ihr radelt zum Bootshaus am See. Unter der grauen Plane: nur ein Abdruck im Staub. Otto war schneller.';
+  }},
+ {t:'Der Stempel',goal:'<b>Oma:</b> Wo hängt mein Kahn jetzt?',
+  lesson:'Ein Schlüssel, den jeder von außen ablesen kann, ist kein Schlüssel. Das Verfahren darf jeder kennen. Der Schlüssel muss zufällig sein und darf nur bei den beiden liegen.',
+  talk:[['L','Der Wirt sagt, Hilde war im Saal!'],['R','Schluss mit Postkarten. Am Stammtisch würfeln wir ein langes Schlüsselwort aus. Das geht nie durch die Post.'],['L','Und ab jetzt nur noch Briefe, im Umschlag. Dann sieht keiner mehr was.']],
+  async run(V){
+   const P1='WO HAST DU IHN HINGEBRACHT?',K1='DIENSTAG';
+   const P2='ER HAENGT IM GASTHAUS LINDE, IM SAAL UEBER DEM KLAVIER. ZWISCHEN DEN HIRSCHBILDERN FAELLT ER NICHT AUF.',K2='MITTWOCH';
+   setHint('Keine Anrede mehr. Und jede Woche ein neues Schlüsselwort.');say('Lies mit.');
+   const b1=await msg('R',stamp('DI','14.04.')+mono(vig(P1,K1)),{cls:'pc'});
+   const b2=await msg('L',stamp('MI','15.04.')+mono(vig(P2,K2)),{cls:'pc',hold:1});
+   setHint('Otto sagte: Das Wort steht auf jeder Karte. Darauf kommt keiner …');
+   const no={KIRCHDORF:'Der Ort steht auf jeder Karte gleich. Das Wort soll aber wechseln.',DIENSTAG:'Dienstag steht auf Brunos Karte. Schau auf Ottos Stempel.',OSTERN:'Ostern steht nirgends drauf.'};
+   for(;;){
+    const k=await pick('Welches Schlüsselwort probierst du an Ottos Karte?',['KIRCHDORF','DIENSTAG','OSTERN','MITTWOCH'].map(w=>({k:'k:'+w,h:w})));
+    const w=k.slice(2);if(w===K2)break;
+    shakeK(k);b2.set(stamp('MI','15.04.')+mono(vig(vig(P2,K2),w,-1)));b2.tag(`mit ${w}: nur Salat`,'bad');setHint(no[w]);
+    await sleep(1300);b2.set(stamp('MI','15.04.')+mono(vig(P2,K2)));b2.tag('');
+   }
+   say('');b2.set(stamp('MI','15.04.')+wordsHTML(P2));b2.flash();b2.tag('mit MITTWOCH geöffnet','ok');
+   await sleep(500);b1.set(stamp('DI','14.04.')+wordsHTML(P1));b1.flash();b1.tag('Brunos Karte: mit DIENSTAG geöffnet','ok');
+   await sleep(600);
+   await clue('Wo hängt der Kahn? Tippe das gelbe Wort an.',['GASTHAUS','LINDE','SAAL','KLAVIER'],['LINDE','GASTHAUS'],{SAAL:'Welcher Saal?',KLAVIER:'Über dem Klavier, ja. Aber wo steht das?'});
+   setSlot('hide','Gasthaus Linde');
+   await deliver(b2,800);
+   return 'Im Saal der Linde hängt der blaue Kahn zwischen zwölf Hirschen. Aber der Wirt ist Ottos Schwager. Als ihr mit der Polizei wiederkommt, ist die Wand leer.';
+  }},
+ {t:'Umschläge',goal:'<b>Oma:</b> Wem verkauft er ihn? Und wie kommt der Kahn dahin?',
+  lesson:'Verschlüsselung versteckt den Inhalt. Wer wem schreibt, wann, wie oft und wie viel, bleibt sichtbar. Oft verrät das genug. (Das nennt man Metadaten.)',
+  talk:[['L','Woher wusste Hilde das? Unsere Briefe kann keiner lesen!'],['R','Musste sie auch nicht. Auf dem Paket stand alles drauf.']],
+  async run(V){
+   setHint('Jetzt Briefe im Umschlag, mit einem Schlüssel vom Stammtisch. Lesen kannst du nichts mehr.');say('Sieh dir die Umschläge an.');
+   await msg('L',envl('Bruno','Otto','Brief','20 g'),{who:'Brief'});
+   setHint('Aber die Umschläge siehst du.');
+   await msg('L',envl('Auktionshaus Kessler, Hamburg','Otto','Brief','20 g'),{to:'X',who:'Brief nach Hamburg'});
+   await msg('X',envl('Otto','Auktionshaus Kessler, Hamburg','großer Umschlag, Aufdruck »Katalog«','300 g'),{to:'L',who:'Brief aus Hamburg'});
+   await msg('R',envl('Otto','Bruno','Brief','20 g'),{who:'Brief'});
+   await msg('L',envl('Auktionshaus Kessler, Hamburg','Otto','Brief, Einschreiben','20 g'),{to:'X',who:'Brief nach Hamburg'});
+   setHint('Mit wem schreibt Otto auf einmal so oft?');
+   for(;;){const k=await pick('Wem will Otto den Kahn verkaufen?',[{k:'b',h:'Bruno'},{k:'p',h:'dem Pfarrer'},{k:'k',h:'Auktionshaus Kessler'}]);
+    if(k==='k')break;shakeK(k);setHint(k==='b'?'Bruno ist sein Komplize. Wem schreibt Otto neuerdings?':'Dem Pfarrer schreibt Otto gar nicht.');}
+   setSlot('buyer','Auktionshaus Kessler');
+   setHint('Montag. Otto gibt drei Pakete auf. Sie liegen bei dir.');say('Die Pakete kommen …');
+   const P=[['Bruno','Paket, flach, 70 × 90 cm','4 kg'],['Auktionshaus Kessler, Hamburg','Päckchen, 20 × 15 cm','300 g'],['Auktionshaus Kessler, Hamburg','Paket, flach, 70 × 90 cm, »Vorsicht Glas«','4 kg']];
+   const bs=[];for(const [to,w,kg] of P)bs.push(await msg('L',envl(to,'Otto',w,kg),{to:'D',who:'Paket',read:300}));
+   bs.forEach((b,i)=>{b.el.dataset.k='p:'+i;b.el.classList.add('tap');});
+   setHint('Welches Paket ist der Kahn? Tippe es an.');say('Tippe ein Paket an.');
+   for(;;){const k=await waitK(k=>k.startsWith('p:'));const i=+k.slice(2);if(i===2)break;
+    shake(bs[i].el);setHint(i===0?'Groß und flach wie ein Bild, ja. Aber wer kauft?':'An den Käufer, ja. Aber passt der Kahn da rein?');}
+   bs.forEach(b=>{b.el.classList.remove('tap');delete b.el.dataset.k;});bs[2].flash();bs[2].tag('Paketnummer notiert','ok');say('');
+   await sleep(900);
+   return 'Oma Hilde ruft beim Auktionshaus an und nennt die Paketnummer. Das Auktionshaus fragt nach der Herkunft und holt die Polizei. Der blaue Kahn hängt wieder über Omas Sofa. (Im Paket an Bruno war nur ein leerer Rahmen, zur Ablenkung.)';
+  }}
+ ]};
+ORDER.push('post');
+})();
+</script>
+
+<script>
+// ================= Geschichte 2: Die Fässer (ändern, ohne zu lesen) =================
+(()=>{
+const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const PL=['','Hof','Fluss','Wald','Kiesgrube','Wertstoffhof','Tankstelle'];
+const plN=p=>PL[p]?`Platz ${p} (${PL[p]})`:`Platz ${p} (gibt es nicht)`;
+const xp=p=>(p-1)*100/6+100/12;
+const xl=p=>`clamp(48px,${xp(p)}%,calc(100% - 48px))`;
+// one-time pad: every letter and digit gets its own secret shift; digits stay digits
+function otp(plain,seed){const r=mul(seed);return[...plain].map(c=>{if(c===' ')return{c:' '};const k=Math.floor(r()*26);
+  if(/[0-9]/.test(c))return{d:+c,k:k%10};return{c:AZ[(c.charCodeAt(0)-65+k)%26]};});}
+// show it; turn[i] = how far you turned digit number i (counted from the left)
+function otpHTML(e,turn=[],labels=[]){let di=0;return'<span class="mono">'+e.map(x=>{if(x.d===undefined)return esc(x.c);const i=di++;const v=(x.d+x.k+(turn[i]||0))%10;
+  return labels[i]?`<span class="dig${turn[i]?' moved':''}">${v}<small>${labels[i]}</small></span>`:String(v);}).join('')+'</span>';}
+const blk=s=>junk(8,hash(s+'#blk'),AZ+'0123456789');
+async function truckTo(id,p,ms=1300){G.V.tr[id].p=p;const el=$('#t'+id);if(el)el.style.left=xl(p);await sleep(RM?200:ms);}
+function setLoad(id,f){G.V.tr[id].f=f;const el=$('#t'+id+' em');if(el)el.textContent=f?f+' Fässer':'leer';}
+STORIES.fass={
+ title:'Die Fässer',short:'Fässer',
+ blurb:'Eine Firma kippt Giftmüll in den Fluss. Du kannst ihren Funk nicht lesen, aber ändern.',
+ intro:`<p>Die Firma Kroll soll Giftmüll entsorgen. Doch nachts kippt Fahrer Jonas die Fässer heimlich in den Fluss. Chefin Mara funkt ihm, wohin er fahren soll.</p><p>Du bist beim Naturschutz und hast den Funkmast an der Straße angezapft: Jeder Funkspruch läuft durch dein Gerät, bevor er ankommt.</p><p class="m">Sorg dafür, dass kein Fass mehr im Fluss landet.</p>`,
+ nodes:{L:{n:'Mara',i:'M'},R:{n:'Jonas',i:'J'},D:'Funk'},
+ init:si=>({tr:si===3?{J:{p:1,f:4},R:{p:1,f:0}}:{J:{p:1,f:4}},pol:si===4?2:0}),
+ strip:V=>`<div class="map${Object.keys(V.tr).length>1?' two':''}">${PL.slice(1).map((n,i)=>`<div class="pl p${i+1}${V.pol===i+1?' pol':''}${V.dest===i+1?' dest':''}"><b>${i+1}</b><small>${n}</small>${V.pol===i+1?'<span class="cop">Polizei</span>':''}${V.dest===i+1?'<span class="pin">Jonas’ Ziel</span>':''}</div>`).join('')}${
+   Object.entries(V.tr).map(([id,t])=>`<span class="truck t${id}" id="t${id}" style="left:${xl(t.p)}">${id==='J'?'Jonas':'Rudi'} <em>${t.f?t.f+' Fässer':'leer'}</em></span>`).join('')}</div>`,
+ stages:[
+ {t:'Ziffer drehen',goal:'<b>Ziel:</b> Jonas soll zum <b>Wertstoffhof (5)</b>, nicht zum Fluss.',
+  lesson:'Verschlüsselung versteckt, was drinsteht. Sie hält niemanden davon ab, daran zu drehen. Wer weiß, was an einer Stelle steht, ändert es gezielt, ohne den Schlüssel je zu sehen: Was er dazuzählt, kommt beim Empfänger mit an.',
+  talk:[['R','Wertstoffhof? Da stand der Pförtner. Ich musste alle Fässer abgeben!'],['L','Ich hab Platz 2 gefunkt!'],['R','Bei mir kam 5 an. Vielleicht Rauschen.'],['L','Dann hängen wir eine Summe an: Platz plus Fässer. Kippt eine Ziffer, passt die Summe nicht mehr.']],
+  async run(V){
+   const e=otp('AUFTRAG PLATZ 2',4242);
+   const x=e.filter(q=>q.d!==undefined).pop(),C=(x.d+x.k)%10;
+   V.dest=2;redraw();
+   sys('Bisher fuhr Jonas jede Nacht zum <b>Fluss (2)</b>. Gleich funkt Mara ihm den Platz für heute.',{ev:1});
+   await sleep(1100);
+   let t=0;
+   const b=await msg('L',otpHTML(e,[0],['Platz']),{hold:1,fast:1});
+   const sg=n=>(n<0?'−':'+')+Math.abs(n);
+   const chain=()=>{const p=2+t;return`<div class="chain"><div><small>Mara</small><b>2</b></div><i>+?<small>Maras Gerät</small></i><div class="me${t?' moved':''}"><small>du drehst</small><b>${sg(t)}</b></div><i>−?<small>Jonas’ Gerät</small></i><div class="${p===5?'ok':PL[p]?'':'bad'}"><small>Jonas liest</small><b>${p}</b></div></div>`;};
+   const setDest=p=>{V.dest=p;redraw();};
+   setHint('<span>Maras Gerät zählt eine <b>geheime Zahl</b> dazu, Jonas’ Gerät zieht sie wieder ab. Dreh die Ziffer im Funk mal eins weiter.</span>');
+   let first=1;
+   for(;;){const p=2+t;
+    const k=await pick(`${chain()}Jonas fährt zu: <b>${plN(p)}</b>`,[{k:'m',h:'Ziffer −1',c:'soft'+(t<=-2?' dis':'')},{k:'p',h:'Ziffer +1',c:'soft'+(t>=7?' dis':'')},{k:'send',h:'Abschicken ▶',c:'main'}],{col:0});
+    if(k==='send'){
+     if(p===5)break;shakeK(k);
+     setHint(p===2?'Jonas würde wie immer zum Fluss fahren. Dreh die Ziffer weiter: +1 heißt einen Platz weiter.':!PL[p]?`Platz ${p} gibt es nicht. Der Wertstoffhof ist Platz 5.`:`Jonas würde zu ${plN(p)} fahren. Der Wertstoffhof ist Platz 5.`);continue;}
+    t+=k==='p'?1:-1;b.set(otpHTML(e,[(t+10)%10],['Platz']));setDest(2+t);
+    const q=2+t;
+    if(q===5)setHint('Wertstoffhof! Die geheime Zahl kommt dazu und geht wieder weg. Übrig bleibt nur dein Dreh. Schick ab.');
+    else if(first){first=0;setHint(`Im Funk steht jetzt ${(C+t+10)%10} statt ${C}, und Jonas liest ${q} statt 2. Die geheime Zahl hebt sich auf, dein ${sg(t)} bleibt übrig.`);}
+    else setHint(q<5?`Noch ${5-q} weiter bis zum Wertstoffhof.`:`${q-5} zu weit. Dreh zurück.`);
+   }
+   say('');setHint('');await deliver(b,300);
+   await msg('R',`<span class="mono">${junk(10,57)}</span>`,{read:400});
+   V.dest=0;redraw();
+   await truckTo('J',5);setLoad('J',0);
+   sys('Am Wertstoffhof wartet der Pförtner. Er nimmt alle Fässer an und schreibt sie auf.',{ev:1});await sleep(1600);
+   return 'Du hast die Platz-Ziffer um 3 weitergedreht. Maras Gerät zählte die geheime Zahl dazu, Jonas’ Gerät zog sie ab, dein +3 blieb übrig. Die geheime Zahl kennst du bis heute nicht.';
+  }},
+ {t:'Prüfsumme',goal:'<b>Ziel:</b> Wieder zum <b>Wertstoffhof (5)</b>. Aber jetzt rechnet Jonas’ Gerät nach.',
+  lesson:'Eine Prüfsumme fängt Rauschen und Tippfehler. Wer absichtlich ändert, rechnet sie einfach mit. Gegen Fälscher hilft nur ein Siegel, für das man einen geheimen Schlüssel braucht.',
+  talk:[['L','Schon wieder Wertstoffhof? Und die Summe stimmte?'],['R','Alles stimmte.'],['L','Das ist kein Rauschen. Da dreht einer an unseren Ziffern. Ab jetzt eine Blockchiffre: Je 8 Zeichen werden zusammen verschlüsselt. Ändert einer ein Zeichen, wird der ganze Block Salat.'],['R','Und das Datum kommt mit rein. Dann kann keiner alte Aufträge nochmal schicken.']],
+  async run(V){
+   setHint('Du drehst wieder Ziffern im Funk. Neu: Am Ende steht die Summe aus Platz und Fässern. Jonas’ Gerät rechnet nach.');say('Hör mit.');
+   sys('Jonas lädt vier Fässer.',{ev:1});await sleep(1200);
+   let tries=0;
+   for(;;){
+    const e=otp('PLATZ 2 FAESSER 4 SUMME 6',777+tries*31);let np=0,ns=0;
+    const b=await msg('L',otpHTML(e,[0,0,0],['Platz','','Summe']),{hold:1});
+    setHint(tries?'Mara schickt den Auftrag nochmal.':'Was drinsteht, weißt du: Platz 2, Fässer 4, Summe 6.');
+    for(;;){const p=(2+np)%10,s=(6+ns)%10,ok=(p+4)%10===s;
+     const k=await pick(`Jonas liest: <b>${plN(p)}</b>, Summe <b>${s}</b><br>Sein Gerät rechnet: ${p} + 4 = ${p+4} ${ok?'<span class="ok">✓ passt</span>':'<span class="bad">✗ passt nicht</span>'}`,
+      [{k:'pm',h:'Platz −1',c:'soft'},{k:'pp',h:'Platz +1',c:'soft'},{k:'sm',h:'Summe −1',c:'soft'},{k:'sp',h:'Summe +1',c:'soft'},{k:'send',h:'Abschicken ▶',c:'main'}]);
+     if(k==='send'){if(PL[p])break;shakeK(k);setHint('Diesen Platz gibt es nicht.');continue;}
+     if(k[0]==='p')np=(np+(k[1]==='p'?1:9))%10;else ns=(ns+(k[1]==='p'?1:9))%10;
+     b.set(otpHTML(e,[np,0,ns],['Platz','','Summe']));
+    }
+    const p=(2+np)%10,s=(6+ns)%10;say('');await deliver(b,300);
+    if((p+4)%10!==s){tries++;const r=await msg('R',`<span class="mono">${junk(12,tries+90)}</span>`,{read:0});r.tag('Jonas’ Gerät: Summe passt nicht! Bitte nochmal.','bad');
+     if(tries>=2)fail('Mara wird misstrauisch','Zweimal kam die Summe kaputt an. Mara ruft Jonas an. Ändere die Summe gleich mit, dann merkt sein Gerät nichts.');
+     setHint('Die Summe passte nicht. Jonas’ Gerät hat es gemerkt.');await sleep(1800);continue;}
+    await msg('R',`<span class="mono">${junk(10,p+50)}</span>`,{read:400});
+    await truckTo('J',p);setLoad('J',0);
+    if(p===2)fail('Die Fässer sind im Fluss','Die Summe passte, aber der Platz war noch 2. Dreh Platz und Summe.');
+    if(p!==5)fail('Falscher Platz',`Jonas fährt zu ${plN(p)} und kippt die Fässer dort ab.`);
+    sys('Wertstoffhof. Der Pförtner schreibt wieder alles auf.',{ev:1});await sleep(1500);
+    return 'Die Summe hast du einfach mitgedreht. Jonas’ Gerät hat nachgerechnet und »passt« gesagt.';
+   }
+  }},
+ {t:'Blöcke tauschen',goal:'<b>Ziel:</b> Jonas soll um <b>9 Uhr</b> zum <b>Wertstoffhof (5)</b>. Nachts hat der zu.',
+  lesson:'Gleicher Block, gleicher Geheimtext. Wer weiß, was alte Blöcke bedeuten, baut daraus neue Aufträge, ganz ohne Schlüssel. (In echt heißt das ECB-Modus. Gute Verfahren mischen jeden Block mit dem vorigen.)',
+  talk:[['R','Um neun am Wertstoffhof. Der Pförtner hat wieder alles aufgeschrieben.'],['L','Den Auftrag hab ich nie geschickt!'],['L','Ab jetzt kommt unter jeden Auftrag ein Siegel. Den Schlüssel dafür kennen nur unsere Geräte.'],['Rudi','Und ich fahr ab jetzt den zweiten Wagen. Dann geht’s schneller.']],
+  async run(V){
+   const ARCH=[{cap:'Montag: Jonas fuhr um 9 Uhr zum Wertstoffhof (5).',b:['DATUM 12','PLATZ 5','UHR 9']},
+    {cap:'Dienstag: um 11 Uhr zur Tankstelle (6).',b:['DATUM 13','PLATZ 6','UHR 11']},
+    {cap:'Heute früh: um 9 Uhr zur Kiesgrube (4).',b:['DATUM 14','PLATZ 4','UHR 9']}];
+   const NOW=['DATUM 14','PLATZ 2','UHR 2'];
+   setHint('Neu: Je 8 Zeichen werden als ein Block verschlüsselt.');say('');
+   sys('Du hast alle Aufträge dieser Woche aufgezeichnet. Und du hast gesehen, wohin Jonas danach fuhr.',{ev:1});await sleep(1400);
+   const arch=()=>`<div class="arch">${ARCH.map((a,r)=>`<div class="arow"><small>${a.cap}</small><div>${a.b.map((x,c)=>`<button class="blk" data-k="a:${r}:${c}">${blk(x)}</button>`).join('')}</div></div>`).join('')}</div>`;
+   let tries=0;
+   for(;;){
+    const cur=NOW.slice();let sel=-1;
+    const view=()=>`<div class="blks">${cur.map((x,i)=>`<button class="blk${sel===i?' sel':''}${x!==NOW[i]?' moved':''}" data-k="s:${i}">${blk(x)}</button>`).join('')}</div>`;
+    const b=await msg('L',view(),{hold:1,who:'Mara → Jonas, heute Nacht'});
+    setHint(tries?'Mara schickt den Auftrag nochmal.':'Vergleich die Blöcke. Fällt dir was auf?');
+    const panel=()=>{plabel.innerHTML=sel<0?'Deine Aufnahmen. Tippe oben einen Block an, den du ersetzen willst.':`Block ${sel+1} ist gewählt. Welcher Block aus den Aufnahmen soll dorthin?`;
+     chips.className='col';chips.innerHTML=arch()+`<div class="row2"><button class="opt soft" data-k="reset">zurücksetzen</button><button class="opt main" data-k="send">Abschicken ▶</button></div>`;};
+    panel();
+    for(;;){const k=await waitK();
+     if(k==='send')break;
+     if(k==='reset'){for(let i=0;i<3;i++)cur[i]=NOW[i];sel=-1;}
+     else if(k[0]==='s'){sel=+k.slice(2);}
+     else if(k[0]==='a'){const[,r,c]=k.split(':').map(Number);if(sel<0){setHint('Tippe erst oben im Auftrag den Block an, der weg soll.');shake(b.el);continue;}cur[sel]=ARCH[r].b[c];sel=-1;}
+     b.set(view());panel();
+    }
+    say('');await deliver(b,300);
+    const date=cur[0],pl=cur[1],tm=cur[2];
+    const sense=date.startsWith('DATUM')&&pl.startsWith('PLATZ')&&tm.startsWith('UHR');
+    if(!sense||date!=='DATUM 14'){tries++;const r=await msg('R',`<span class="mono">${junk(12,tries+300)}</span>`,{read:0});
+     r.tag(!sense?'Jonas: »Der Auftrag ergibt keinen Sinn. Nochmal?«':`Jonas: »Alter Auftrag vom ${date.slice(6)}.? Weg damit.«`,'bad');
+     setHint(!sense?'Datum, Platz, Uhrzeit: Jeder Block hat seinen festen Platz.':'Das Datum muss von heute sein.');
+     if(tries>=3)fail('Mara wird misstrauisch','Dreimal kam Unsinn an. Mara funkt nichts mehr. Lass das Datum von heute stehen und tausch nur, was du ändern willst.');
+     await sleep(1900);continue;}
+    const p=+pl.slice(6),h=+tm.slice(4);
+    await msg('R',`<span class="mono">${junk(10,p*13+h)}</span>`,{read:400});
+    await truckTo('J',p);setLoad('J',0);
+    if(p===5&&h!==9)fail('Der Wertstoffhof hat zu',`Um ${h} Uhr nachts ist dort keiner. Jonas wartet kurz und kippt die Fässer dann doch in den Fluss. Tausch auch die Uhrzeit.`);
+    if(p===2)fail('Die Fässer sind im Fluss','Der Platz-Block war noch der alte. Tausch ihn gegen einen, der »Wertstoffhof« heißt.');
+    if(p!==5)fail('Falscher Platz',`Jonas fährt zu ${plN(p)} und kippt die Fässer dort ab.`);
+    sys('9 Uhr, Wertstoffhof. Der Pförtner schreibt alles auf.',{ev:1});await sleep(1500);
+    return 'Aus drei echten Blöcken hast du einen neuen Auftrag gebaut. Datum von heute, Platz und Uhrzeit vom Montag.';
+   }
+  }},
+ {t:'Die Adresse',goal:'<b>Ziel:</b> Die vollen Fässer dürfen nicht in den Fluss.',nodes:{R:{n:'Jonas, Rudi',i:'J+R'}},
+  lesson:'Das Siegel schützt nur, was darunter steht. Die Adresse stand außerhalb. Ein echter Auftrag beim Falschen ist auch ein Angriff. Darum gehört alles unters Siegel: Empfänger, Datum, Nummer.',
+  talk:[['Rudi','Ich stand am Fluss. Ohne ein einziges Fass.'],['R','Und ich hab die vollen Fässer zum Wertstoffhof gebracht. Stand so im Auftrag, mit Siegel!'],['L','Er hat die Adressen vertauscht. Ab jetzt steht alles unterm Siegel.'],['L','Morgen Nacht kippen wir alles auf einmal. Diesmal kann er nichts mehr ändern.']],
+  async run(V){
+   setHint('Neu: Unter jedem Auftrag ein Siegel. Den Auftrag kannst du nicht mehr ändern.');say('Hör mit.');
+   sys('Am Hof: Jonas lädt vier Fässer auf Wagen 1. Rudi fährt Wagen 2, leer.',{ev:1});await sleep(1800);
+   const to=[1,2],body=[junk(22,601),junk(26,602)];
+   const ord=i=>`<button class="hdr" data-k="h:${i}">An: <b>Wagen ${to[i]}</b> (${to[i]===1?'Jonas':'Rudi'}) <small>ändern</small></button><div class="sealed"><span class="mono">${body[i]}</span><span class="seal">✦ Siegel passt</span><small>vom Siegel geschützt</small></div>`;
+   const b0=await msg('L',ord(0),{hold:1,who:'Mara, Auftrag 1'});
+   const b1=await msg('L',ord(1),{hold:1,who:'Mara, Auftrag 2'});
+   b0.el.classList.add('cur');
+   setHint('Lesen kannst du die Aufträge nicht. Aber die Adresse steht außerhalb des Siegels.');
+   for(;;){const k=await pick('Wagen 1 ist beladen, Wagen 2 leer. Tippe eine Adresse an, um sie zu ändern.',[{k:'send',h:'Beide abschicken ▶',c:'main'}],{also:k=>k[0]==='h'});
+    if(k==='send')break;const i=+k.slice(2);to[i]=3-to[i];b0.set(ord(0));b1.set(ord(1));}
+   say('');b1.to='R';await deliver(b0,200);await deliver(b1,300);
+   if(to[0]===to[1])fail('Das fällt auf',`Wagen ${to[0]} bekommt zwei Aufträge, der andere keinen. Rudi fragt bei Mara nach, und sie schickt alles nochmal. Vertausch die beiden Adressen.`);
+   const who=to[0]===1?'J':'R',other=who==='J'?'R':'J';
+   sys(`Auftrag 1 hieß: »Fahr zum Fluss und kipp alles.« Auftrag 2: »Fahr zum Wertstoffhof und hol leere Fässer.«`,{ev:1});await sleep(1800);
+   await Promise.all([truckTo(who,2),truckTo(other,5)]);
+   if(who==='J'){setLoad('J',0);fail('Die Fässer sind im Fluss','Jonas hat die Fässer und bekam den Auftrag für den Fluss. Tausch die Adressen: Dann fährt der volle Wagen zum Wertstoffhof.');}
+   setLoad('J',0);sys('Rudi steht leer am Fluss. Jonas gibt am Wertstoffhof vier Fässer ab.',{ev:1});await sleep(1500);
+   return 'Beide Aufträge waren echt, mit passendem Siegel. Sie kamen nur beim Falschen an.';
+  }},
+ {t:'Verschlucken',goal:'<b>Ziel:</b> Am Fluss wartet die Polizei. Jonas muss hinfahren.',
+  lesson:'Siegel und Schlüssel schützen, was ankommt. Ob etwas ankommt, entscheidet die Leitung. Wer in der Mitte sitzt, kann immer etwas verschlucken. Dagegen hilft nur, Bestätigungen zu erwarten und misstrauisch zu werden, wenn sie fehlen.',
+  talk:[['L','Ich hab dir doch gefunkt, du sollst umdrehen!'],['R','Bei mir kam nichts an. Kein Wort.'],['L','Und das Siegel? Der Schlüssel?'],['R','Die schützen nur, was ankommt.']],
+  async run(V){
+   setHint('Jetzt ist alles versiegelt, auch die Adresse. Ändern kannst du nichts mehr.');say('Hör mit.');
+   sys('Letzte Nacht. Jonas fährt mit zwölf Fässern los, zum Fluss. Dort wartet heimlich die Polizei.',{ev:1});setLoad('J',12);await sleep(1800);
+   let drops=0,pos=1;
+   const step=async(len,seed,kind)=>{
+    const b=await msg('L',`<span class="mono">${junk(len,seed)}</span>`,{hold:1});
+    b.tag(`${len} Zeichen, verschlüsselt und versiegelt`);
+    if(kind==='beat'&&!drops&&pos===1)setHint('Lesen und ändern kannst du nichts. Aber durchlassen musst du auch nichts.');
+    const k=await pick('Diesen Funkspruch …',[{k:'pass',h:'durchlassen ▶',c:'soft'},{k:'drop',h:'verschlucken ✕',c:'soft'}]);
+    say('');
+    if(k==='drop'){b.el.classList.add('dropped');b.el.classList.remove('cur');env.className='';b.tag('verschluckt: kam nie an','d');await sleep(700);return false;}
+    await deliver(b,500);return true;
+   };
+   const beat=async seed=>{
+    const ok=await step(9,seed,'beat');
+    if(!ok){drops++;
+     const r=await msg('R',`<span class="mono">${junk(9,seed+5)}</span>`,{read:0});r.tag('kurz, kam gleich danach');
+     if(drops>=2)fail('Jonas hält an','Schon wieder fehlte ein kurzer Funkspruch. Jonas hält an und ruft Mara an. Die kurzen kommen regelmäßig: Lebenszeichen. Lass sie durch.');
+     setHint('Jonas hat sofort zurückgefragt. Das war wohl nur ein Lebenszeichen.');await sleep(1600);
+    }else{await msg('R',`<span class="mono">${junk(9,seed+7)}</span>`,{read:400});}
+    pos+=.25;await truckTo('J',pos,900);
+   };
+   await beat(701);await beat(702);
+   sys('Maras Telefon klingelt. Sie hört zu und wird blass.',{ev:1});await sleep(1700);
+   setHint('');
+   if(await step(31,703,'abort')){
+    await msg('R',`<span class="mono">${junk(9,709)}</span>`,{read:300});
+    await truckTo('J',1,1400);
+    fail('Jonas dreht um','Der lange Funkspruch direkt nach dem Anruf war eine Warnung. Jonas ist umgekehrt. Diesmal verschluckst du ihn.');
+   }
+   setHint('Mara wartet auf Antwort. Es kommt keine …');pos+=.25;await truckTo('J',pos,900);await sleep(600);
+   if(await step(27,704,'abort')){
+    await msg('R',`<span class="mono">${junk(9,710)}</span>`,{read:300});
+    await truckTo('J',1,1400);
+    fail('Jonas dreht um','Mara hat ihre Warnung nochmal geschickt, und du hast sie durchgelassen. Jonas ist umgekehrt.');
+   }
+   setHint('');await truckTo('J',2,1100);
+   sys('Jonas öffnet das erste Fass. Da gehen die Scheinwerfer an: Umweltpolizei.',{ev:1});await sleep(1700);
+   return 'Die Firma Kroll muss den Fluss reinigen lassen, auf eigene Kosten. Mara hat zweimal gewarnt. Angekommen ist nichts.';
+  }}
+ ]};
+ORDER.push('fass');
+})();
+</script>
+
+<script>
+// ================= Geschichte 3: Das Losungswort (sich ausweisen) =================
+(()=>{
+const dots=n=>'●'.repeat(n)+'○'.repeat(5-n);
+// you speak: the bubble starts at the ferry and flies to the gate (or to Veit)
+async function mine(html,o={}){
+  const to=o.to||'R';
+  const b=bubble('D',html,{who:o.who||'Hans → Torwache',to,cls:'me'});
+  env.innerHTML=ICON.env;env.className='show D';envAt('D');await envTo(to,480);blink(to);env.className='';
+  await sleep(o.read??650);return b;
+}
+const ask=(t,o={})=>msg('R',t,{to:'D',who:'Torwache → Hans',...o});
+const book=rows=>`<div class="nb"><div class="nbh">Dein Notizbuch</div>${rows.map(([a,b,c])=>`<div><small>${c||''}</small><b>${a}</b><span>→</span><b>${b}</b></div>`).join('')}</div>`;
+STORIES.los={
+ title:'Das Losungswort',short:'Losung',
+ blurb:'Raubritter Kuno hat die Stadtkasse. Du bringst die Stadtwache über den Fluss und an seinem Torwächter vorbei.',
+ intro:`<p>Raubritter Kuno hat die Stadtkasse von Mühlbach geraubt und in seine Burg am Fluss geschafft.</p><p>Du bist die Fährfrau. Wer zur Burg will, fährt mit deiner Fähre und muss am Tor sagen, wer er ist. Du hörst jedes Wort.</p><p class="m">Bring fünf Leute der Stadtwache in die Burg, einen pro Nacht.</p>`,
+ nodes:{L:{n:'Veit',i:'V'},R:{n:'Torwache',i:'W'},D:'Fähre'},
+ init:si=>({know:'?',inside:si}),
+ strip:V=>`<div class="slots"><div class="slot${V.know!=='?'?' ok':''}" data-s="know"><small>Du weißt</small><b>${V.know}</b></div><div class="slot${V.inside?' ok':''}" data-s="inside"><small>Stadtwache in der Burg</small><b>${dots(V.inside)}</b></div></div>`,
+ stages:[
+ {t:'Die Losung',goal:'<b>Hauptmann:</b> Bring Hans durchs Tor. Er trägt den Kittel eines Boten.',
+  lesson:'Eine Losung, die laut gerufen wird, hört jeder, der danebensteht. Und morgen gilt sie genauso. Ein festes Passwort ist nur so geheim wie der Weg, den es nimmt.',
+  talk:[['R','Heute Nacht war ein Fremder im Hof. Er kannte die Losung!'],['L','Dann hat einer zugehört. Ab jetzt ruft keiner mehr die Losung.'],['R','Sondern?'],['L','Du rufst eine Zahl. Ich rechne mit Kunos Geheimzahl und rufe das Ergebnis. Die Geheimzahl selbst sagt keiner laut.']],
+  async run(V){
+   setHint('Gestern Nacht, am Tor. Hör zu.');
+   sys('Gestern Nacht hast du Kunos Boten Veit übergesetzt. Am Tor hast du gehört:',{ev:1});
+   await sleep(700);
+   rec('R',wordsHTML('HALT! WER DA? DIE LOSUNG!'),{who:'Torwache → Veit, gestern'});
+   await sleep(800);
+   rec('L',wordsHTML('VEIT, KUNOS BOTE. DIE LOSUNG IST EISVOGEL.'),{who:'Veit → Torwache, gestern'});
+   await clue('Veit hat die Losung verraten. Tippe sie an, dann merkst du sie dir.',['VEIT','KUNOS','BOTE','EISVOGEL'],'EISVOGEL',
+    {VEIT:'Das ist sein Name. Die Losung sagt er danach.',KUNOS:'Kuno ist sein Herr. Die Losung sagt er danach.',BOTE:'Das ist sein Beruf. Die Losung sagt er danach.'});
+   setSlot('know','Losung: EISVOGEL');
+   await sleep(350);
+   rec('R',wordsHTML('EISVOGEL. STIMMT. TRITT EIN.'),{who:'Torwache → Veit, gestern'});
+   await sleep(1100);
+   sys('Heute Nacht steigt Hans von der Stadtwache auf deine Fähre, im Kittel eines Boten.',{ev:1});
+   await sleep(1000);
+   const q=await ask(wordsHTML('HALT! WER DA? DIE LOSUNG!'),{who:'Torwache → Hans',hold:1});
+   setHint('Hans flüstert: »Was soll ich rufen?«');
+   for(;;){
+    const k=await pick('Hans ruft:',[{k:'c:name',h:'»Hans, Stadtwache!«',c:'soft'},{k:'c:veit',h:'»Veit, Kunos Bote!«',c:'soft'},{k:'c:los',h:'»EISVOGEL!«',c:'soft'}],{col:1});
+    if(k==='c:los')break;shakeK(k);
+    setHint(k==='c:name'?'Dann ist Hans gleich wieder draußen, oder schlimmer. Die Wache will die Losung.':'Den Namen glaubt die Wache nur mit der Losung. Die kennst du doch.');
+   }
+   say('');setHint('');await deliver(q,0);
+   await mine(wordsHTML('EISVOGEL!'));
+   await ask(wordsHTML('STIMMT. TRITT EIN.'),{read:500});
+   setSlot('inside',1);toast('Hans ist drin!');
+   return 'Hans versteckt sich im Stall. Eine Losung, und schon ist er drin.';
+  }},
+ {t:'Die Rechnung',goal:'<b>Hauptmann:</b> Heute bringst du Grete durchs Tor.',
+  lesson:'Die Zahl der Wache wechselt jede Nacht. Aber aus Frage und Antwort rechnet jeder Zuhörer die Geheimzahl zurück. Eine gute Antwort darf nichts über das Geheimnis verraten.',
+  talk:[['R','Schon wieder ein Fremder im Hof!'],['L','Plus sieben war zu leicht. Kuno hat jetzt ein Losungsbuch: Zu jedem Fragewort gehört ein Antwortwort.'],['R','Und die passen nicht zusammen?'],['L','Kein bisschen. Da rechnet keiner was zurück.']],
+  async run(V){
+   const eq=(d,a,b,cls='')=>`<div class="eq ${cls}"><small>${d}</small><span>${a}</span><span>+</span><span class="gz">?</span><span>=</span><b>${b}</b></div>`;
+   const nb=sys(`<div class="nb"><div class="nbh">Dein Notizbuch: Was am Tor gerufen wurde</div>${eq('Montag','Wache: 4','Veit: 11')}${eq('Dienstag','Wache: 9','Veit: 16')}${eq('Heute','Wache: 6','Grete: ?','now')}</div><small class="m">Die Wache ruft eine Zahl. Veit zählt Kunos Geheimzahl dazu und ruft das Ergebnis.</small>`);
+   const q=await ask('ZAHL: <b>6</b>',{who:'Torwache → Grete',hold:1,fast:1});
+   setHint('Grete flüstert: »Was soll ich rufen?« Schau ins Notizbuch.');
+   for(;;){
+    const k=await pick('Grete ruft:',[11,12,13,16].map(n=>({k:'n:'+n,h:String(n),c:'soft cell'})),{cls:'grid'});
+    const n=+k.slice(2);if(n===13)break;shakeK(k);
+    setHint(n===11?'11 rief Veit am Montag, auf die 4. Heute ruft die Wache 6.':n===16?'16 gehörte zur 9 am Dienstag. Heute ruft die Wache 6.':'4 + ? = 11. Die Geheimzahl ist 7. Und 6 + 7?');
+   }
+   for(const g of nb.querySelectorAll('.gz')){g.textContent='7';g.classList.add('hitn');}
+   nb.querySelector('.now b').textContent='Grete: 13';
+   say('');setHint('');await deliver(q,0);
+   await mine('<b>13</b>',{who:'Grete → Torwache'});
+   await ask('STIMMT. TRITT EIN.',{who:'Torwache → Grete',read:500});
+   setSlot('know','Geheimzahl: +7');setSlot('inside',2);toast('Grete ist drin!');
+   return 'Die Geheimzahl hat nie einer laut gesagt. Du hast sie aus zwei Nächten zurückgerechnet: 11 − 4 = 7.';
+  }},
+ {t:'Das Losungsbuch',goal:'<b>Hauptmann:</b> Heute bringst du Jakob durchs Tor.',
+  lesson:'Ein Losungsbuch mit wenigen Fragen ist schnell abgeschrieben. Wer lange genug mitschreibt, wartet einfach auf eine Frage, die er kennt. Jede Frage darf nur ein einziges Mal vorkommen.',
+  talk:[['R','Der Fremde kannte die Antwort auf SALZ!'],['L','Er hat mitgeschrieben. Ab jetzt kommt keine Frage zweimal.'],['L','Kuno hat mir eine Drehscheibe gegeben. Du rufst eine Nummer, die es noch nie gab. Ich drehe die Scheibe und lese die Antwort ab.'],['R','Ohne Scheibe kann also keiner antworten. Auch nicht, wer alles mitschreibt.']],
+  async run(V){
+   const NB=[['MOND','KESSEL'],['BRUNNEN','HABICHT'],['EICHE','LATERNE'],['SALZ','GLOCKE'],['ROSS','NEBEL']];
+   setHint('Neu: Kunos Losungsbuch. Zu jedem Fragewort gehört ein Antwortwort, ohne Rechnung.');
+   sys(book(NB.map(([a,b])=>[a,b]))+'<small class="m">Eine Woche lang am Tor mitgeschrieben.</small>');
+   sys('Jakob von der Stadtwache steigt auf deine Fähre. Es ist windig.',{ev:1});
+   const QS=['WOLKE','SALZ','FEUER','MOND'];let qi=0,again=0;
+   for(;;){
+    const Q=QS[qi];const known=NB.find(r=>r[0]===Q);
+    await ask(`${qi?'DANN EINE ANDERE: ':''}LOSUNGSBUCH: <b>${Q}</b>?`,{who:'Torwache → Jakob',fast:!qi,read:qi?undefined:400});
+    if(!qi)setHint('Steht die Frage in deinem Notizbuch? Wenn nicht: Der Wind ist laut …');
+    const k=await pick('Was ruft Jakob?',[...NB.map(([,b])=>({k:'a:'+b,h:b})),{k:'re',h:'»Wie bitte? Der Wind!«',c:'soft'}]);
+    say('');
+    if(k==='re'){again++;await mine('WIE BITTE? DER WIND!',{who:'Jakob → Torwache'});
+     if(again>=3){await ask('DREIMAL WIE BITTE? WACHE!',{who:'Torwache → Jakob'});fail('Die Wache wird misstrauisch','Dreimal »Wie bitte?« ist zu oft. Frag nur nach, solange die Frage nicht im Notizbuch steht.');}
+     qi=Math.min(qi+1,QS.length-1);continue;}
+    const a=k.slice(2);await mine(a+'!',{who:'Jakob → Torwache'});
+    if(!known||known[1]!==a){await ask('FALSCH! WACHE!',{who:'Torwache → Jakob',read:600});
+     fail('Alarm am Tor',known?`Auf ${Q} gehört ${known[1]}. Schau ins Notizbuch.`:`${Q} steht nicht in deinem Notizbuch. Da hilft nur raten. Lass die Wache lieber eine andere Frage stellen.`);}
+    break;
+   }
+   await ask('STIMMT. TRITT EIN.',{who:'Torwache → Jakob',read:500});
+   setSlot('know','5 von 12 Fragen');setSlot('inside',3);toast('Jakob ist drin!');
+   return 'Zwölf Fragen hat das Buch. Fünf hattest du. Du musstest nur warten, bis eine davon kam.';
+  }},
+ {t:'Weiterreichen',goal:'<b>Hauptmann:</b> Heute bringst du Mia durchs Tor.',
+  lesson:'Frage und Antwort beweisen nur: Irgendwo gibt es einen, der die Antwort kennt. Nicht, dass er vor dem Tor steht. Und Veit hat nie geprüft, wer ihn fragt. (Der Trick heißt Relay: Weiterreichen.)',
+  talk:[['R','Mia hat ewig gebraucht für die Antwort. Und eine Stunde später stand Veit selbst vor dem Tor!'],['L','Einer trägt meine Antworten hin und her. Ab jetzt drehst du eine Sanduhr um, wenn du fragst. Wer nicht antwortet, bevor der Sand durch ist, bleibt draußen.'],['R','Bis zum anderen Ufer und zurück schafft das keiner.']],
+  async run(V){
+   setHint('Neu: Jede Nacht eine neue Nummer. Die Antwort kennt nur Veits Drehscheibe.');
+   sys(book([['NUMMER 37','804','gestern']])+'<small class="m">Die Wache rief eine Nummer, Veit drehte an seiner Scheibe und rief die Antwort.</small>');
+   sys('Heute Nacht, dichter Nebel. Mia steht schon am Tor. Veit wartet am anderen Ufer am Steg, du bist mit der Fähre dazwischen.',{ev:1});
+   const q=await ask('NUMMER <b>38</b>?',{who:'Torwache → Mia',hold:1,fast:1});
+   setHint('Mia hat keine Scheibe. Was jetzt?');
+   let k;
+   for(;;){
+    k=await pick('Was tust du?',[{k:'old',h:'Mia ruft 804, die Antwort von gestern',c:'soft'},{k:'guess',h:'Mia soll raten',c:'soft'},{k:'veit',h:'Mia hält hin, du fährst zu Veit',c:'soft'}],{col:1});
+    if(k==='veit')break;
+    say('');await deliver(q,0);
+    if(k==='old'){await mine('<b>804</b>!',{who:'Mia → Torwache'});await ask('804 WAR GESTERN! WACHE!',{who:'Torwache → Mia',read:500});
+     fail('Alarm am Tor','804 gehörte zu Nummer 37. Heute ist es 38, und die Antwort darauf kennt nur Veits Scheibe. Wer hat die Scheibe?');}
+    await mine('ÄH … 500?',{who:'Mia → Torwache'});await ask('FALSCH! WACHE!',{who:'Torwache → Mia',read:500});
+    fail('Alarm am Tor','Tausend Möglichkeiten, Mia hatte keine Chance. Wer kennt die Antwort? Und wer ist mit der Fähre gleich bei ihm?');
+   }
+   say('');q.el.classList.remove('cur');env.className='';
+   await mine('MOMENT! MIR IST DIE LATERNE AUSGEGANGEN …',{who:'Mia → Torwache',read:400});
+   sys('Du stakst zum anderen Ufer. Veit sieht im Nebel kaum die eigene Hand.',{ev:1});await sleep(900);
+   setHint('Veit gibt seine Antwort nur der Wache. Aber sehen kann er im Nebel niemanden.');
+   for(;;){
+    k=await pick('Wie bringst du Veit zum Antworten?',[{k:'ask',h:'»Veit, was ist die Antwort auf 38?«',c:'soft'},{k:'call',h:'Wie die Wache rufen: »NUMMER 38?«',c:'soft'}],{col:1});
+    say('');
+    if(k==='call')break;
+    await mine('VEIT, WAS IST DIE ANTWORT AUF 38?',{to:'L',who:'Du → Veit'});
+    await msg('L','WAS GEHT DICH DAS AN, FÄHRFRAU?',{to:'D',who:'Veit → dir',read:500});
+    fail('Veit wird misstrauisch','Der Fährfrau verrät Veit nichts. Aber er antwortet jedem, der wie die Wache fragt. Und im Nebel sieht er nicht, wer ruft.');
+   }
+   await mine('NUMMER <b>38</b>?',{to:'L',who:'Du, mit Wachenstimme → Veit'});
+   sys('Veit dreht an seiner Scheibe.',{ev:1});await sleep(700);
+   await msg('L','<b>271</b>.',{to:'D',who:'Veit → »Wache«',read:500});
+   setSlot('know','Nummer 38: 271');
+   sys('Veit wartet am Steg auf »Tritt ein«. Du stakst leise zurück zum Tor.',{ev:1});await sleep(1200);
+   await mine('<b>271</b>!',{who:'Mia → Torwache'});
+   await ask('STIMMT. TRITT EIN.',{who:'Torwache → Mia',read:500});
+   setSlot('inside',4);toast('Mia ist drin!');
+   return 'Mia kennt keine Scheibe und keine Geheimzahl. Sie hat nur gesagt, was Veit gesagt hat.';
+  }},
+ {t:'Die Sanduhr',goal:'<b>Hauptmann:</b> Heute bringst du Paul durchs Tor. Dann holen wir die Kasse.',
+  lesson:'Eine Prüffrage muss neu sein und darf sich nicht vorhersagen lassen. Wer die nächste Frage kennt, holt sich die Antwort vorher ab. Dann hilft auch keine Sanduhr. (In echt nimmt man dafür eine Zufallszahl, die es nur einmal gibt.)',
+  talk:[['R','Paul hat sofort geantwortet. Schneller als jeder Fährmann!'],['L','Und mich hat im Nebel einer nach Nummer 42 gefragt. Ich dachte, das warst du.'],['R','Ich hab doch einfach weitergezählt. 39, 40, 41, 42 …'],['L','Weitergezählt. Dann wusste er die Nummer ja schon vorher.']],
+  async run(V){
+   sys(book([['NUMMER 38','271','Freitag'],['NUMMER 39','233','Samstag'],['NUMMER 40','871','Sonntag'],['NUMMER 41','064','Montag']]));
+   sys('Dienstag, früher Abend. Wieder Nebel. Veit sitzt allein auf deiner Fähre. Paul geht erst später zum Tor.',{ev:1});
+   setHint('Neu: Die Wache dreht eine Sanduhr um. Für den Weg zu Veit reicht der Sand nicht. Frag ihn also jetzt, wie die Wache. Aber welche Nummer kommt heute dran?');
+   const N=await pick('Du rufst mit Wachenstimme: »NUMMER …?«',[39,41,42,50].map(n=>({k:'n:'+n,h:'NUMMER '+n,c:'soft'})));
+   const num=+N.slice(2),ANS={39:'233',41:'064',42:'458',50:'912'};
+   say('');await mine(`NUMMER <b>${num}</b>?`,{to:'L',who:'Du (als Wache) → Veit'});
+   sys('Veit dreht an seiner Scheibe.',{ev:1});await sleep(700);
+   await msg('L',`<b>${ANS[num]}</b>.`,{to:'D',who:'Veit → »Wache«',read:500});
+   setSlot('know',`Nummer ${num}: ${ANS[num]}`);
+   sys('Du setzt Veit im Nebel am falschen Steg ab. Bis er den Weg findet, ist es Morgen. Dann bringst du Paul zum Tor.',{ev:1});await sleep(1500);
+   const q=await ask('NUMMER <b>42</b>? <span class="sand">⧗</span> DER SAND LÄUFT!',{who:'Torwache → Paul',hold:1,read:0});
+   setHint('Die Sanduhr läuft. Was ruft Paul?');
+   const ch=['233','871','064',num===39||num===41?'615':ANS[num]];
+   const k=await pick('Was ruft Paul?',[...ch.sort().map(x=>({k:'a:'+x,h:x,c:'soft'})),{k:'stall',h:'»Moment …«',c:'soft'},{k:'row',h:'Zu Veit fahren',c:'soft'}]);
+   say('');await deliver(q,0);
+   if(k==='row'){sys('Du stakst los. Auf halbem Weg ist der Sand durch.',{ev:1});await sleep(900);await ask('ZU SPÄT! WACHE!',{who:'Torwache → Paul',read:500});
+    fail('Der Sand ist durch','Hin und her dauert zu lange. Die Antwort musst du schon haben, wenn die Wache fragt.');}
+   if(k==='stall'){await mine('MOMENT …',{who:'Paul → Torwache'});await ask('DER SAND IST DURCH. WACHE!',{who:'Torwache → Paul',read:500});
+    fail('Der Sand ist durch','Hinhalten geht nicht mehr. Die Antwort musst du schon haben, wenn die Wache fragt.');}
+   const a=k.slice(2);await mine(`<b>${a}</b>!`,{who:'Paul → Torwache'});
+   if(num!==42||a!==ANS[42]){await ask('FALSCH! WACHE!',{who:'Torwache → Paul',read:500});
+    fail('Alarm am Tor',num!==42?'Die Wache zählt weiter: 38, 39, 40, 41 … Welche Nummer kommt heute dran? Frag Veit genau die.':'Das war die Antwort auf eine andere Nummer.');}
+   await ask('STIMMT. TRITT EIN.',{who:'Torwache → Paul',read:500});
+   setSlot('inside',5);toast('Alle fünf sind drin!');
+   return 'Um Mitternacht öffnen Hans, Grete, Jakob, Mia und Paul das Tor von innen. Die Stadtkasse fährt mit deiner Fähre nach Mühlbach zurück. Kuno sitzt im Turm und wundert sich.';
+  }}
+ ]};
+ORDER.push('los');
+})();
+</script>
+
+<script>
+// ================= Geschichte 5 und 6: Die Goldmaske / Die Übergabe (aus dem Originalfall) =================
+(()=>{
+const AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const sh=(s,k)=>s.replace(/[A-Z]/g,c=>AZ[((c.charCodeAt(0)-65+k)%26+26)%26]);
+const mono=s=>`<span class="mono">${esc(s)}</span>`;
+// three old tricks: d = how you read it, e = how they write it
+const TR={rev:{n:'rückwärts lesen',d:s=>[...s].reverse().join('')},atb:{n:'A und Z tauschen, B und Y …',d:s=>s.replace(/[A-Z]/g,c=>AZ[90-c.charCodeAt(0)])},p1:{n:'jeden Buchstaben eins zurück',d:s=>sh(s,-1)}};
+const TE={rev:TR.rev.d,atb:TR.atb.d,p1:s=>sh(s,1)};
+const sealOf=(s,k)=>hash(k+'|'+norm(s))%90+10;
+const pwKey=w=>hash('pw'+w)%25+1;
+const NUMW={DREI:3,ELF:11,VIER:4};
+const NAME={L:'Fuchs',R:'Rabe',D:'dein'};
+// a message with key k (number), or k=null: nobody can read it but them (no key for you)
+function mbody(m){
+ const V=G.V,can=m.k&&V.keys.includes(m.k);
+ let h=m.open?wordsHTML(m.plain):mono(m.k?sh(m.plain,m.k):junk(m.plain.replace(/[^A-Z]/g,'').length,hash(m.plain)));
+ if(m.seal){const ok=m.k&&sealOf(m.plain,m.k)===m.sv||!m.k&&!m.edited;h+=`<div class="sl ${ok?'ok':'bad'}">Siegel ${m.sv} ${ok?'✓ passt':'✗ passt nicht zum Text'}</div>`;}
+ return h;
+}
+function rend(m){m.b.set(mbody(m));}
+async function km(from,plain,k,o={}){
+ const V=G.V,m={plain,k,seal:!!o.seal,open:false};if(m.seal)m.sv=sealOf(plain,k);
+ if(o.past){m.b=rec(from,mbody(m),{who:o.who,to:o.to});(V.ms=V.ms||[]).push(m);
+  if(k&&V.keys.includes(k)){m.open=true;rend(m);m.b.tag(`${ICON.key} mit Schlüssel ${k} gelesen`,'d');}else if(k)m.b.tag(`${ICON.lock} verschlüsselt, Schlüssel ?`);return m;}
+ m.b=await msg(from,mbody(m),{hold:1,fast:o.fast,who:o.who,to:o.to});
+ (V.ms=V.ms||[]).push(m);
+ if(k&&V.keys.includes(k)){await sleep(RM?60:350);m.open=true;rend(m);m.b.tag(`${ICON.key} mit Schlüssel ${k} gelesen`,'d');}
+ else if(k)m.b.tag(`${ICON.lock} verschlüsselt, Schlüssel ?`);
+ if(!o.hold)await deliver(m.b,o.read??(m.open?650+18*plain.length:450));
+ return m;
+}
+// tap the purple number: the key goes on your ring, and every message locked with it opens
+async function takeKey(word,q){
+ const k=NUMW[word];
+ for(const w of $$('#log .w'))if(w.dataset.n===word){w.classList.add('kcand');w.dataset.k='key:'+word;}
+ setHint(q);say(`Tippe den Schlüssel an.`);
+ await waitK(x=>x.startsWith('key:'));
+ for(const w of $$('#log .w.kcand')){w.classList.remove('kcand');delete w.dataset.k;w.classList.add('khit');}
+ G.V.keys.push(k);redraw();toast(`Schlüssel ${k}!`);say('');
+ for(const m of G.V.ms)if(m.k===k&&!m.open){m.open=true;rend(m);m.b.tag(`${ICON.key} mit Schlüssel ${k} geöffnet`,'ok');m.b.flash();}
+ setHint('');await sleep(900);
+}
+// change words in a message you hold. alts: {WORD:[replacements]}. o.reseal: button to recompute the seal; o.auto: seal recomputed at once
+async function editMsg(m,o){
+ let sel=-1;const ws=m.plain.split(' ');const core=w=>norm(w);
+ const slots={};ws.forEach((w,i)=>{if(o.alts[core(w)])slots[i]=[core(w),...o.alts[core(w)]];});
+ const draw=()=>{let h=ws.map((w,i)=>`<span class="w ed${slots[i]?' can':''}${sel===i?' sel':''}" data-k="e:${i}:${core(w)}">${esc(w)}</span>`).join(' ');
+  m.plain=ws.join(' ');
+  if(m.seal){const ok=sealOf(m.plain,m.k)===m.sv;h+=`<div class="sl ${ok?'ok':'bad'}">Siegel ${m.sv} ${ok?'✓ passt':'✗ passt nicht zum Text'}</div>`;}
+  m.b.set(h);};
+ for(;;){
+  draw();
+  let os;
+  if(sel>=0){os=slots[sel].filter(x=>x!==core(ws[sel])).map(x=>({k:'a:'+x,h:x,c:'soft'})).concat([{k:'back',h:'doch nicht',c:'soft'}]);
+   opts(`Statt <b>${esc(ws[sel])}</b> schreibst du:`,os);}
+  else{os=(o.extra||[]).concat([{k:'send',h:o.send||'Abschicken ▶',c:'main'}]);
+   opts(o.label||'Tippe oben ein Wort an, um es zu ändern.',os);}
+  const k=await waitK(k=>k.startsWith('e:')||os.some(x=>x.k===k));
+  if(k.startsWith('e:')){const i=+k.split(':')[1];
+   if(!slots[i]){shake($(`#log [data-k="${k}"]`));setHint(o.no||'Dieses Wort hilft dir nicht.');continue;}
+   sel=i;continue;}
+  if(k==='back'){sel=-1;continue;}
+  if(k.startsWith('a:')){ws[sel]=ws[sel].replace(/[A-ZÄÖÜ0-9]+/,k.slice(2));sel=-1;m.edited=1;
+   if(o.auto){m.plain=ws.join(' ');m.sv=sealOf(m.plain,m.k);if(m.seal)toast(`Siegel neu gerechnet: ${m.sv}`);}continue;}
+  if(k==='reseal'){m.plain=ws.join(' ');m.sv=sealOf(m.plain,m.k);toast(`Neues Siegel: ${m.sv}`);setHint('Mit Schlüssel 4 hast du das Siegel neu gerechnet. Rabes Gerät kommt auf dieselbe Zahl.');continue;}
+  if(k==='send'){m.plain=ws.join(' ');const h=o.check&&o.check(m.plain,m);if(h){shakeK('send');setHint(h);continue;}break;}
+  if(o.on){const r=await o.on(k,m);if(r==='done')break;}
+ }
+ say('');
+ m.open=false;rend(m);m.b.tag(`${ICON.lock} neu verschlüsselt mit ${m.k===G.V.pw?'Passwort KRONE':'Schlüssel '+m.k}`,'d');await sleep(RM?100:450);
+ return m.plain;
+}
+// you write a whole new message in someone's name
+async function rewrite(m,lab,list,right,no){
+ for(;;){const k=await pick(lab,list.map((x,i)=>({k:'x:'+i,h:`»${x}«`,c:'soft'})),{col:1});
+  const i=+k.slice(2);if(i===right){m.plain=list[i].toUpperCase().replace(/Ä/g,'AE').replace(/Ö/g,'OE').replace(/Ü/g,'UE');break;}
+  shakeK(k);setHint(no[i]||'Das passt nicht.');}
+ say('');m.open=false;m.edited=1;rend(m);m.b.tag(`von dir geschrieben, mit Schlüssel ${m.k} verschlüsselt`,'d');m.b.flash();await sleep(500);
+}
+const sm=(s,k)=>`<div class="slots">${s.map(([key,l])=>`<div class="slot${G.V[key]&&G.V[key]!=='?'?' ok':''}" data-s="${key}"><small>${l}</small><b>${G.V[key]||'?'}</b></div>`).join('')}</div>`;
+const ringH=V=>V.keys&&V.keys.length?`<div class="kring">${ICON.key} Deine Schlüssel: ${V.keys.map(k=>`<b>${k===V.pw?'KRONE':k}</b>`).join(' ')}</div>`:'';
+
+// ---------------- Die Goldmaske ----------------
+STORIES.mask={
+ title:'Die Goldmaske',short:'Goldmaske',
+ blurb:'Zwei Diebe planen einen Museumscoup. Sie verschlüsseln immer besser, und du knackst es immer wieder. Der Originalfall, Teil 1.',
+ intro:`<p>Fuchs und Rabe planen einen Einbruch ins Stadtmuseum. Sie schreiben sich Nachrichten, und jede läuft durch deine Leitung.</p><p>Du arbeitest für die <b>Zentrale</b> der Polizei. Sie stellt Wachen auf, sobald du etwas herausfindest. Das merken die beiden und schützen sich Stück für Stück besser.</p><p class="m">Finde heraus, was sie vorhaben. Später lenkst du sie in die Falle.</p>`,
+ nodes:{L:{n:'Fuchs',i:'F'},R:{n:'Rabe',i:'R'},D:'Leitung'},
+ init:si=>({keys:si>=2?[3,11,4]:[],tricks:[],ms:[],was:si>0?'Goldmaske':'?',wie:'?',wann:'?',wo:'?',F:'?',R:'?'}),
+ strip:V=>{const si=G.si;return sm(si===0?[['was','Was?'],['wie','Wie rein?']]:si===1?[['wann','Wann?'],['wo','Treffpunkt danach?']]:[['F','Fuchs glaubt'],['R','Rabe glaubt']])+ringH(V);},
+ stages:[
+ {t:'Geheimschrift',goal:'<b>Zentrale:</b> Was wollen die beiden stehlen? Und wie kommen sie ins Museum?',
+  lesson:'Ein geheimer Trick schützt nur, bis ihn einer durchschaut. Dann ist alles offen, auch die alten Nachrichten. Und einen neuen Trick erfindet man nicht jeden Tag. Darum: Das Verfahren darf jeder kennen, geheim bleibt nur ein Schlüssel, den man leicht wechselt. (In echt heißt das Kerckhoffs-Prinzip.)',
+  talk:[['R','Im Keller ist plötzlich ein zweiter Alarm. Er hat auch den neuen Trick geknackt!'],['L','So viele Tricks gibt es eben nicht.'],['R','Dann ein Verfahren, das ruhig jeder kennen darf: Jeder Buchstabe rückt ein paar Stellen weiter.'],['L','Wie viele Stellen, ist der Schlüssel. Den wechseln wir, so oft wir wollen.']],
+  async run(V){
+   rec('L',wordsHTML('RABE, HOLEN WIR UNS NÄCHSTE WOCHE DIE KRONE?'));
+   rec('R',wordsHTML('DIE KRONE IST ZU GUT BEWACHT. ICH WILL DIE GOLDMASKE.'));
+   await clue('Noch schreiben sie offen. Was wollen sie stehlen?',['KRONE','GOLDMASKE'],'GOLDMASKE',{KRONE:'Fuchs fragt nur. Rabe will etwas anderes.'});
+   setSlot('was','Goldmaske');
+   sys('Die Zentrale stellt einen Wächter neben die Goldmaske.',{ev:1});await sleep(700);
+   await msg('R',wordsHTML('SEIT HEUTE STEHT EIN WÄCHTER AN DER GOLDMASKE. HÖRT UNS JEMAND ZU?'),{read:1300});
+   await msg('L',wordsHTML('AB JETZT GEHEIMSCHRIFT. ICH KENNE EINEN TRICK, DEN ERRÄT KEINER.'),{read:900});
+   const tm=async(from,plain,tr)=>{const m={plain,tr};m.b=await msg(from,mono(TE[tr](plain)),{read:350,fast:1});
+    if(V.tricks.includes(tr)){await sleep(RM?60:300);m.b.set(wordsHTML(plain));m.b.tag(`mit »${TR[tr].n}« gelesen`,'d');await sleep(500+15*plain.length);}
+    else m.b.tag(`${ICON.lock} Geheimschrift`);return m;};
+   const crack=async(ms,right)=>{
+    setHint(V.tricks.length?'Neue Geheimschrift! Der alte Trick passt nicht. Welcher ist es diesmal?':'Geheimschrift. Probier einen Trick aus: Welcher macht daraus Wörter?');
+    for(;;){const k=await pick('Probier einen Trick:',Object.keys(TR).map(t=>({k:'t:'+t,h:TR[t].n+(V.tricks.includes(t)?' <small>der alte Trick</small>':''),c:'soft'})),{col:1});
+     const t=k.slice(2);say('');
+     for(const m of ms)m.b.set(mono(TR[t].d(TE[m.tr](m.plain))));
+     if(t===right)break;
+     for(const m of ms)shake(m.b.el);
+     setHint(V.tricks.includes(t)?`»${TR[t].n}« war der alte Trick. Sie haben einen neuen.`:'Nur Salat. Probier einen anderen Trick.');
+     await sleep(1100);for(const m of ms)m.b.set(mono(TE[m.tr](m.plain)));}
+    V.tricks.push(right);
+    for(const m of ms){m.b.set(wordsHTML(m.plain));m.b.tag(`geknackt: ${TR[right].n}`,'ok');m.b.flash();}
+    await sleep(500);
+   };
+   const a=await tm('L','RABE, WIE KOMMEN WIR INS MUSEUM? DURCH DEN KELLER?','rev');
+   const b=await tm('R','IM KELLER IST EIN ALARM. WIR STEIGEN UEBER DAS DACH EIN.','rev');
+   await crack([a,b],'rev');
+   await clue('Wie wollen sie ins Museum?',['KELLER','DACH'],'DACH',{KELLER:'Im Keller ist ein Alarm. Lies Rabes Antwort.'});
+   setSlot('wie','Dach');
+   sys('Die Zentrale stellt einen Wächter aufs Dach.',{ev:1});await sleep(700);
+   await tm('R','AUF DEM DACH STEHT JETZT EIN WAECHTER. KENNT JEMAND DEINEN TRICK?','rev');
+   await tm('L','MIST. HEUTE ABEND ZEIGE ICH DIR EINEN NEUEN.','rev');
+   const e=await tm('L','NEUER TRICK. AUFS DACH KOENNEN WIR NICHT MEHR. UND JETZT?','atb');
+   const f=await tm('R','DOCH DURCH DEN KELLER. DEN ALARM SCHALTE ICH AB.','atb');
+   await crack([e,f],'atb');
+   for(const w of $$('#log .w.hit'))w.classList.remove('hit');
+   await clue('Und jetzt? Wie wollen sie rein?',['KELLER','DACH'],'KELLER',{DACH:'Aufs Dach können sie nicht mehr. Lies die neuen Nachrichten.'});
+   setSlot('wie','Keller');
+   return 'Die Zentrale baut im Keller einen zweiten Alarm ein. Beide Tricks hast du durchschaut.';
+  }},
+ {t:'Schlüsselkette',goal:'<b>Zentrale:</b> Wann schlagen sie zu? Und wo treffen sie sich nach dem Coup?',
+  lesson:'Ein Schlüssel, der offen durch die Leitung geht, schützt nichts. Und jeder neue Schlüssel kam verschlüsselt mit dem alten. Wer ein Glied der Kette hat, bekommt alle folgenden, und liest damit auch alles, was er vorher aufgezeichnet hat.',
+  talk:[['R','Am Hafen wimmelt es von Polizei! Woher wissen die das?'],['L','Unsere Schlüssel liefen alle durch die Leitung. Einer hat mitgelesen.'],['R','Egal. Ein Schlüssel nützt ihm nichts, wenn er nicht weiß, wohin die Maske geht.']],
+  async run(V){
+   await km('L','WANN SCHLAGEN WIR ZU?',3,{past:1});
+   rec('R',wordsHTML('ICH SEHE NUR BUCHSTABENSALAT. WELCHER SCHLÜSSEL?'));
+   await msg('L',wordsHTML('DREI. JEDER BUCHSTABE RÜCKT DREI WEITER.'),{fast:1,read:150});
+   await takeKey('DREI','Neu: Jeder Buchstabe rückt ein paar Stellen weiter. Wie viele, ist der Schlüssel. Und Fuchs schickt ihn offen mit!');
+   await km('R','AM FREITAG NACH MITTERNACHT?',3);
+   await km('L','NEIN, FREITAG IST DER WAECHTER DA. LIEBER SONNTAG.',3);
+   await clue('Wann schlagen sie zu?',['FREITAG','SONNTAG'],'SONNTAG',{FREITAG:'Am Freitag ist der Wächter da. Lies Fuchs’ Antwort.'});
+   setSlot('wann','Sonntag');
+   await km('R','DU HAST DEN SCHLUESSEL OFFEN GESCHICKT! NEUE SCHLUESSEL NUR NOCH VERSCHLUESSELT.',3);
+   await km('L','GUT. NEUER SCHLUESSEL: ELF. DER ALTE IST VERBRANNT.',3);
+   await takeKey('ELF','Der neue Schlüssel kam verschlüsselt. Aber mit dem alten, und den hast du.');
+   await km('R','WO TREFFEN WIR UNS NACH DEM COUP?',11);
+   await km('L','IN DER ALTEN MUEHLE.',11);
+   await km('R','DIE MUEHLE IST ZU NAH AM MUSEUM. MEIN NEUER SCHLUESSEL: VIER.',11);
+   await takeKey('VIER','Schon wieder ein neuer Schlüssel, verschlüsselt mit dem vorigen.');
+   await km('R','TREFFEN AM HAFEN, HALLE SIEBEN.',4);
+   await km('L','HAFEN, GUT. JETZT KANN UNS KEINER MEHR FOLGEN.',4);
+   await clue('Wo treffen sie sich nach dem Coup?',['MUEHLE','HAFEN'],'HAFEN',{MUEHLE:'Die Mühle ist Rabe zu nah am Museum. Lies weiter.'});
+   setSlot('wo','Hafen');
+   return 'Drei Schlüssel, eine Kette: Der erste kam offen, jeder weitere im vorigen versteckt.';
+  }},
+ {t:'Fälschen',goal:'<b>Zentrale:</b> Die Polizei wartet am Hafen. <b>Rabe</b> soll die Maske zum <b>Hafen</b> bringen.',
+  lesson:'Verschlüsselt heißt nicht unverändert. Mit dem Schlüssel baust du eine Fälschung, die genauso echt aussieht. Und jeder der beiden liest nur seine Hälfte des Gesprächs.',
+  talk:[['R','Wieso Bahnhof? Du hast Hafen geschrieben!'],['L','Hab ich nicht! Hast du dich verlesen?'],['R','Ich lese, was ankommt. Komisch.']],
+  async run(V){
+   await km('R','WOHIN BRINGE ICH DIE MASKE NACH DEM COUP?',4,{past:1});
+   const m=await km('L','ERST ZUM BAHNHOF, INS SCHLIESSFACH.',4,{hold:1,fast:1});
+   setSlot('F','Bahnhof');
+   setHint('Du hast Schlüssel 4. Ändere die Nachricht, bevor sie bei Rabe ankommt.');
+   await editMsg(m,{alts:{BAHNHOF:['HAFEN','WALD','MUEHLE']},no:'Rabe soll zum Hafen. Tippe den Ort an.',check:p=>p.includes('HAFEN')?null:'Rabe soll zum Hafen. Tippe oben den Ort an.'});
+   await deliver(m.b,300);setSlot('R','Hafen');
+   const r=await km('R','ALLES KLAR. ICH BRINGE SIE ZUM HAFEN.',4,{hold:1});
+   setHint('Rabe antwortet. Aber Fuchs hat »Bahnhof« geschrieben. Was liest er gleich?');
+   const p=await editMsg(r,{alts:{HAFEN:['BAHNHOF','WALD','MUEHLE']},no:'Tippe den Ort an.'});
+   await deliver(r.b,300);
+   if(!p.includes('BAHNHOF')){await msg('L',wordsHTML('HAFEN? ICH SCHRIEB BAHNHOF! WAS IST DA LOS?'),{read:700});
+    fail('Fuchs wird misstrauisch','Fuchs hat »Bahnhof« geschrieben. Liest er etwas anderes, merkt er die Fälschung. Gib jedem, was er erwartet: Rabe den Hafen, Fuchs seinen Bahnhof.');}
+   await km('L','GUT. BIS SONNTAG!',4);
+   return 'Rabe glaubt »Hafen«, Fuchs glaubt »Bahnhof«. Beide Nachrichten sahen echt aus.';
+  }},
+ {t:'Erfinden',goal:'<b>Zentrale:</b> Wir warten im Wald. <b>Rabe</b> soll die Maske in den <b>Wald</b> bringen.',
+  lesson:'Mit dem Schlüssel änderst du nicht nur Wörter. Du schreibst ganze Nachrichten in fremdem Namen. Wer verschlüsselt, ist damit noch lange nicht der, der er zu sein scheint.',
+  talk:[['R','Im Wald wartete die Polizei! Du hast doch Wald geschrieben.'],['L','Ich habe gar nichts geschrieben. Jemand schreibt in meinem Namen!'],['R','Dann bekommt ab jetzt jede Nachricht ein Siegel.']],
+  async run(V){
+   await km('R','WOHIN MIT DER MASKE, WENN WIR SIE HABEN?',4,{past:1});
+   const m=await km('L','WEISS ICH NOCH NICHT. ICH MELDE MICH MORGEN.',4,{hold:1,fast:1});
+   setSlot('F','morgen');
+   setHint('Fuchs nennt keinen Ort, den du tauschen könntest. Aber du hast seinen Schlüssel.');
+   for(;;){const k=await pick('Fuchs’ Nachricht …',[{k:'pass',h:'durchlassen ▶',c:'soft'},{k:'new',h:'ganz neu schreiben, als Fuchs ✎',c:'soft'}],{col:1});
+    if(k==='new')break;
+    say('');await deliver(m.b,300);setSlot('R','wartet');
+    await km('R','GUT, ICH WARTE.',4,{read:600});
+    fail('Rabe wartet','Fuchs hat keinen Ort genannt. Schreib Rabe selbst einen, als wärst du Fuchs. Mit Schlüssel 4 sieht das echt aus.');}
+   await rewrite(m,'Du schreibst als Fuchs:',['Bring sie zur Mühle.','Bring sie in den Wald.','Bring sie zum Bahnhof.'],1,{0:'An der Mühle wartet keiner. Die Polizei ist im Wald.',2:'Am Bahnhof wartet keiner. Die Polizei ist im Wald.'});
+   await deliver(m.b,300);setSlot('R','Wald');
+   const r=await km('R','WALD, GUT. ICH BRINGE SIE HEUTE NACHT HIN.',4,{hold:1});
+   setHint('Rabe antwortet. Aber Fuchs hat gar keinen Ort geschrieben …');
+   for(;;){const k=await pick('Rabes Antwort …',[{k:'pass',h:'durchlassen ▶',c:'soft'},{k:'new',h:'ganz neu schreiben, als Rabe ✎',c:'soft'}],{col:1});
+    if(k==='new')break;
+    say('');await deliver(r.b,300);
+    await msg('L',wordsHTML('WALD? ICH HABE DIR KEINEN ORT GESCHRIEBEN!'),{read:700});
+    fail('Fuchs wird misstrauisch','Fuchs hat nichts vom Wald geschrieben. Gib ihm eine Antwort, die zu seiner Nachricht passt: Er meldet sich morgen.');}
+   await rewrite(r,'Du schreibst als Rabe:',['Bahnhof, gut.','Gut, ich warte.'],1,{0:'Fuchs hat keinen Ort genannt. Ein Ort würde ihn stutzig machen.'});
+   await deliver(r.b,300);
+   await km('L','GUTE NACHT.',4);
+   return 'Rabe glaubt, Fuchs will die Maske im Wald. Fuchs glaubt, Rabe wartet. Beide Nachrichten hast du geschrieben.';
+  }},
+ {t:'Siegel',goal:'<b>Zentrale:</b> Wir brauchen eine Stunde mehr. <b>Rabe</b> soll erst um <b>drei</b> kommen.',
+  lesson:'Ein Siegel aus Text und Schlüssel verrät jede Änderung. Aber nur, wenn der Fälscher den Schlüssel nicht hat. Deiner kam durch die Leitung. (In echt heißt so ein Siegel MAC.)',
+  talk:[['L','Du kamst um drei? Ich schrieb zwei!'],['R','Aber das Siegel stimmte doch.'],['L','Dann hat er unseren Schlüssel. Die ganze Kette lief durch die Leitung.'],['L','Ab jetzt nur noch ein Schlüssel auf Papier, Auge in Auge übergeben. Der geht nie durch die Leitung.']],
+  async run(V){
+   await km('L','AB JETZT KOMMT UNTER JEDE NACHRICHT EIN SIEGEL. ES WIRD AUS TEXT UND SCHLUESSEL BERECHNET.',4,{seal:1,past:1});
+   await km('R','GUT. UM WIEVIEL UHR GEHT ES AM SONNTAG LOS?',4,{seal:1,past:1});
+   const m=await km('L','UM ZWEI UHR NACHTS.',4,{seal:1,hold:1,fast:1});
+   setSlot('F','zwei Uhr');
+   setHint('Neu: das Siegel. Rabes Gerät rechnet es aus Text und Schlüssel nach. Ändere die Uhrzeit.');
+   await editMsg(m,{alts:{ZWEI:['DREI','VIER']},no:'Tippe die Uhrzeit an.',extra:[{k:'reseal',h:`${ICON.key} Siegel neu rechnen, mit Schlüssel 4`,c:'soft'}],
+    check:p=>p.includes('DREI')?null:'Rabe soll um drei kommen. Tippe die Uhrzeit an.'});
+   await deliver(m.b,300);
+   if(sealOf(m.plain,4)!==m.sv){await msg('R',wordsHTML('DAS SIEGEL PASST NICHT! WER SCHREIBT DA?'),{read:700});
+    fail('Das Siegel verrät dich','Rabes Gerät rechnet das Siegel aus Text und Schlüssel nach. Den Schlüssel hast du auch: Rechne das Siegel nach dem Ändern neu.');}
+   setSlot('R','drei Uhr');
+   await km('R','SIEGEL STIMMT. BIS DANN.',4,{seal:1});
+   sys('Sonntag, zwei Uhr. Die Polizei ist im Museum. Um drei kommt Rabe allein, sieht das Blaulicht und rennt davon.',{ev:1});await sleep(1600);
+   return 'Die Goldmaske bleibt im Museum. Vorerst. Das Siegel hat gestimmt, denn du hattest den Schlüssel.';
+  }}
+ ]};
+ORDER.push('mask');
+
+// ---------------- Die Übergabe ----------------
+const lockH=(who,open,nr)=>`<span class="lk ${who}">${open?ICON.open:ICON.lock}<b>${{D:'dein',L:'Fuchs’',R:'Rabes'}[who]} Schloss${nr?' Nr. '+nr:''}</b>${open?' <small>offen</small>':''}</span>`;
+const lockAnon=(open,nr)=>`<span class="lk X">${open?ICON.open:ICON.lock}<b>Schloss${nr?' Nr. '+nr:''}</b>${open?' <small>offen</small>':''}</span>`;
+const kiste=(inner,lock)=>`<div class="kiste"><span class="kb">Kiste</span>${inner?`<b class="mono">${inner}</b>`:''}${lock}</div>`;
+const PADS=10;
+const pad=(n,txt)=>`<span class="pad">${'<i></i>'.repeat(n)}</span>${txt?` <span class="padt">${txt}</span>`:''}`;
+const blocks=s=>Math.ceil(s.length/PADS);
+STORIES.hand={
+ title:'Die Übergabe',short:'Übergabe',
+ blurb:'Die Goldmaske ist gestohlen. Fuchs und Rabe tauschen Schlüssel mit Schlössern und Siegeln. Der Originalfall, Teil 2.',
+ intro:`<p>Zwei Wochen später ist die Goldmaske doch weg. Fuchs und Rabe wollen sie übergeben.</p><p>Diesmal sind sie vorsichtig: Siegel unter jeder Nachricht, neue Schlüssel nur noch in verschlossenen Kisten. Ihre Leitung läuft aber noch immer durch deinen Tisch bei der Zentrale.</p><p class="m">Lenk die beiden zur Polizei.</p>`,
+ nodes:{L:{n:'Fuchs',i:'F'},R:{n:'Rabe',i:'R'},D:'Leitung'},
+ init:si=>({keys:[],ms:[],F:'?',R:'?',lf:'?',lr:'?',mk:'?',wa:'?',wo:'?'}),
+ strip:V=>{const si=G.si;return sm(si===1?[['lr','Rabes Schloss'],['lf','Fuchs sieht']]:si===3?[['mk','Maske?'],['wa','Wächter?'],['wo','Wo?']]:si===2?[['R','Rabe glaubt'],['F','Fuchs glaubt']]:[['F','Fuchs glaubt'],['R','Rabe glaubt']])+ringH(V);},
+ stages:[
+ {t:'Das offene Schloss',goal:'<b>Zentrale:</b> Die Polizei steht an Halle 8. <b>Fuchs</b> soll mit der Maske zu <b>Halle 8</b> kommen.',
+  lesson:'Ein offenes Schloss zeigt nicht, wem es gehört. Wer in der Mitte sitzt, schiebt sein eigenes unter und packt danach um. Dagegen hilft nur, das Schloss auf anderem Weg zu vergleichen. (So funktioniert ein Mann-in-der-Mitte beim Schlüsseltausch.)',
+  talk:[['L','An Halle 8 stand die Polizei! Ich bin gerade so entkommen, mit der Maske.'],['R','Halle 8? Ich schrieb Halle 7. In dein Schloss!'],['L','Das war nicht mein Schloss. Jemand hat seins untergeschoben.'],['R','Dann bekommt jedes Schloss eine Nummer. Bevor wir reden, prüfen wir die Nummer.']],
+  async run(V){
+   sys('Fuchs schickt Rabe ein <b>offenes</b> Vorhängeschloss. Rabe legt den neuen Schlüssel in eine Kiste und drückt das Schloss zu. Öffnen kann es dann nur, wer den Schlüssel zum Schloss hat.',{ev:1});
+   const o=await msg('L',lockH('L',1),{hold:1,fast:1,who:'Fuchs → Rabe'});
+   setHint('Zudrücken kann jeder. Öffnen nur, wem das Schloss gehört. Und es sieht aus wie jedes andere.');
+   let k=await pick('Fuchs’ offenes Schloss …',[{k:'pass',h:'durchlassen ▶',c:'soft'},{k:'swap',h:'behalten und Rabe <b>dein</b> offenes Schloss schicken',c:'soft'}],{col:1});
+   say('');
+   if(k==='pass'){await deliver(o,200);
+    const bx=await msg('R',kiste('',lockH('L',0)),{hold:1,who:'Rabe → Fuchs'});bx.tag('Mit Fuchs’ Schloss zu. Dein Schlüssel passt nicht.','bad');await sleep(1400);
+    fail('Die Kiste bleibt zu','Rabe hat das Schloss zugedrückt, das bei ihm ankam: das von Fuchs. Schick Rabe dein eigenes Schloss. Dann kommt die Kiste mit deinem Schloss zurück.');}
+   o.set(lockH('D',1));o.tag('Fuchs’ Schloss bleibt bei dir. Rabe bekommt deins.','d');await sleep(RM?100:600);
+   await deliver(o,200);
+   const bx=await msg('R',kiste('',lockH('D',0)),{hold:1,who:'Rabe → Fuchs'});
+   setHint('Rabe hat den neuen Schlüssel eingepackt. In dein Schloss.');
+   await pick('Die Kiste ist mit deinem Schloss zu.',[{k:'open',h:`${ICON.key} mit deinem Schlüssel öffnen`,c:'main'}]);
+   bx.set(kiste('NEUER SCHLÜSSEL: 23',lockH('D',1)));V.keys.push(23);redraw();toast('Schlüssel 23!');
+   setHint('Jetzt hast du den Schlüssel. Aber Fuchs muss die Kiste auch aufbekommen.');
+   for(;;){k=await pick('Die Kiste geht weiter an Fuchs …',[{k:'mine',h:'mit deinem Schloss zudrücken ▶',c:'soft'},{k:'his',h:'mit Fuchs’ Schloss zudrücken ▶',c:'soft'}],{col:1});
+    if(k==='his')break;
+    say('');bx.set(kiste('',lockH('D',0)));await deliver(bx,300);
+    await msg('L',wordsHTML('DAS IST NICHT MEIN SCHLOSS. DAS KRIEG ICH NICHT AUF!'),{read:700});
+    fail('Fuchs bekommt die Kiste nicht auf','Fuchs hat nur den Schlüssel zu seinem eigenen Schloss. Du hast sein offenes Schloss noch: Drück damit zu.');}
+   say('');bx.set(kiste('',lockH('L',0)));bx.tag('mit Fuchs’ Schloss zu','d');await deliver(bx,300);
+   sys('Fuchs öffnet die Kiste. Neuer Schlüssel: 23. Ab jetzt mit Siegel.',{ev:1});await sleep(900);
+   const m=await km('R','ICH WARTE MIT DEM WAGEN AM HAFEN, HALLE SIEBEN.',23,{seal:1,hold:1});
+   setSlot('R','Halle 7');
+   setHint('Mit Schlüssel 23 liest du mit. Und das Siegel rechnest du gleich neu.');
+   await editMsg(m,{alts:{SIEBEN:['ACHT','NEUN']},auto:1,no:'Tippe die Halle an.',check:p=>p.includes('ACHT')?null:'Fuchs soll zu Halle 8.'});
+   await deliver(m.b,300);setSlot('F','Halle 8');
+   await km('L','VERSTANDEN. ICH BRINGE DIE MASKE.',23,{seal:1});
+   return 'Rabe hat den Schlüssel in dein Schloss gepackt. Fuchs bekam ihn in seinem eigenen. Beide glauben, sie haben unter sich getauscht.';
+  }},
+ {t:'Die Nummer',goal:'<b>Zentrale:</b> Wir warten am Bahnhof. <b>Rabe</b> soll zum <b>Bahnhof</b> kommen.',
+  lesson:'Eine Nummer, die durch die Leitung des Angreifers geht, prüft nichts: Er fälscht sie gleich mit. Vergleichen muss man auf anderem Weg, Auge in Auge. (Messenger zeigen dafür eine Sicherheitsnummer zum Vergleichen.)',
+  talk:[['R','Am Bahnhof wartete die Polizei! Dabei stimmte die Nummer.'],['L','Du hast sie mir durch die Leitung geschrieben. Er hat sie gleich mit geändert.'],['R','Dann vergleichen wir sie Auge in Auge. Und behalten den Schlüssel für immer.']],
+  async run(V){
+   setSlot('lr','Nr. 31');
+   sys('Neu: Jedes Schloss trägt eine Nummer. Rabes Schloss hat Nr. 31, deins Nr. 58. Diesmal schickt Rabe sein Schloss.',{ev:1});
+   const o=await msg('R',lockH('R',1,31),{hold:1,fast:1,who:'Rabe → Fuchs'});
+   setHint('Wie gestern: Schiebst du dein Schloss unter, steht bei Fuchs eine andere Nummer.');
+   let k=await pick('Rabes offenes Schloss …',[{k:'pass',h:'durchlassen ▶',c:'soft'},{k:'swap',h:'dein Schloss Nr. 58 schicken',c:'soft'}],{col:1});
+   say('');
+   if(k==='pass'){await deliver(o,200);
+    const bx=await msg('L',kiste('',lockH('R',0,31)),{hold:1,who:'Fuchs → Rabe'});bx.tag('Mit Rabes Schloss zu. Dein Schlüssel passt nicht.','bad');await sleep(1400);
+    fail('Die Kiste bleibt zu','Fuchs hat Rabes Schloss zugedrückt. Schick ihm dein eigenes, wie gestern.');}
+   o.set(lockH('D',1,58));await sleep(RM?80:400);await deliver(o,200);setSlot('lf','Nr. 58');
+   const bx=await msg('L',kiste('',lockH('D',0,58)),{hold:1,who:'Fuchs → Rabe'});
+   await pick('Fuchs hat den neuen Schlüssel in dein Schloss gepackt.',[{k:'open',h:`${ICON.key} öffnen und in Rabes Schloss umpacken ▶`,c:'main'}]);
+   say('');bx.set(kiste('',lockH('R',0,31)));bx.tag('Schlüssel 29 gelesen, mit Rabes Schloss zu','d');V.keys.push(29);redraw();toast('Schlüssel 29!');
+   await deliver(bx,300);
+   const m=await km('R','ERST PRUEFEN: MEIN SCHLOSS HAT DIE NUMMER 31. STEHT DIE AUCH AUF DEINEM?',29,{seal:1,hold:1});
+   setHint('Auf dem Schloss bei Fuchs steht aber 58. Was soll er lesen?');
+   let p=await editMsg(m,{alts:{'31':['58','29']},auto:1,no:'Tippe die Nummer an.'});
+   await deliver(m.b,300);
+   if(!p.includes('58')){await msg('L',wordsHTML(`NEIN! BEI MIR STEHT 58. WER IST DA IN DER LEITUNG?`),{read:700});
+    fail('Die Nummern passen nicht','Fuchs vergleicht die Nummer in der Nachricht mit der auf seinem Schloss: 58. Schreib ihm genau die.');}
+   const a=await km('L','JA, 58. ALLES SICHER. TREFFPUNKT: MUEHLE.',29,{seal:1,hold:1});
+   setSlot('F','Mühle');
+   setHint('Fuchs antwortet. Rabe soll zum Bahnhof. Und Rabes Schloss hat die 31 …');
+   p=await editMsg(a,{alts:{'58':['31','29'],MUEHLE:['BAHNHOF','HAFEN','WALD']},auto:1,no:'Tippe die Nummer oder den Ort an.',check:p=>p.includes('BAHNHOF')?null:'Rabe soll zum Bahnhof. Tippe den Ort an.'});
+   await deliver(a.b,300);
+   if(!p.includes('31')){await msg('R',wordsHTML('58? MEIN SCHLOSS HAT DIE 31! DA STIMMT WAS NICHT.'),{read:700});
+    fail('Die Nummern passen nicht','Rabe liest die Nummer und vergleicht sie mit seinem Schloss: 31. Jeder muss seine eigene Nummer lesen.');}
+   setSlot('R','Bahnhof');
+   await km('R','BAHNHOF, GUT. BIS GLEICH.',29,{seal:1});
+   return 'Fuchs las 58, Rabe las 31. Jeder seine eigene Nummer, und beide dachten, sie hätten verglichen.';
+  }},
+ {t:'Alte Antworten',goal:'<b>Zentrale:</b> Nicht abbrechen! <b>Rabe</b> soll weitermachen. Dann fassen wir ihn.',
+  lesson:'Ein »Nein.« von letzter Woche ist immer noch echt, mit echtem Siegel. Das Siegel sagt nur, wer es geschrieben hat. Nicht wann und nicht, auf welche Frage. Kurze Antworten passen auf jede neue Frage.',
+  talk:[['R','Fuchs, wo warst du? Ich stand allein da, mit der Polizei!'],['L','Ich hatte abgesagt. Und du hast »Verstanden.« geschrieben!'],['R','Heute nicht. Das war eine alte Antwort.'],['L','Dann bekommt ab jetzt jede Nachricht eine Nummer, mit im Siegel. Und wir füllen jede auf, bis zum vollen Zehner.']],
+  async run(V){
+   sys('Fuchs und Rabe haben ihre Schlösser Auge in Auge verglichen. Den neuen Schlüssel hast du nicht. Du liest kein Wort mehr. Aber du hast Nachrichten von letzter Woche aufgezeichnet, mit echtem Siegel.',{ev:1});
+   const q=await km('R','MIR WIRD DAS ZU HEISS. SOLLEN WIR ABBRECHEN?',null,{seal:1,past:1});
+   q.b.tag('Rabe fragt: Sollen wir abbrechen? (Das hat er vorhin am Telefon angekündigt.)','d');
+   const a=await km('L','JA. LIEBER ABBRECHEN.',null,{seal:1,hold:1,fast:1});
+   a.b.tag('Fuchs antwortet. Lesen kannst du es nicht.','d');
+   const RC=[['Ja.','Fuchs, Antwort auf »Bist du bereit?«','L'],['Nein.','Fuchs, Antwort auf »Hast du Angst?«','L'],['Weitermachen!','Rabe, Antwort auf »Wird es dir zu heiß?«','R'],['Verstanden.','Rabe, Antwort auf »Ich komme später.«','R']];
+   const recs=ids=>ids.map(i=>({k:'r:'+i,h:`<small>${RC[i][1]}</small>»${RC[i][0]}« · Siegel ✓`,c:'soft'}));
+   setHint('Was Fuchs schreibt, weißt du nicht. Sicher ist nur, was du selbst schickst.');
+   for(;;){const k=await pick('Statt Fuchs’ Antwort schickst du …',[{k:'pass',h:'Fuchs’ Antwort durchlassen ▶',c:'soft'},...recs([0,1,2])],{col:1});
+    if(k==='r:1')break;
+    if(k==='pass'){say('');await deliver(a.b,300);await km('R','GUT, ALSO ABBRECHEN.',null,{seal:1,read:500});
+     fail('Rabe bricht ab','Fuchs hatte »Ja, lieber abbrechen« geschrieben. Verlass dich nicht darauf, was Fuchs schreibt. Schick eine alte Antwort, die hier »nicht abbrechen« heißt.');}
+    shakeK(k);setHint(k==='r:0'?'Rabe fragt: »Sollen wir abbrechen?« Darauf heißt »Ja.«: abbrechen.':'Das hat Rabe selbst geschrieben. Eine Antwort von ihm selbst macht ihn stutzig.');}
+   say('');a.plain='NEIN.';a.b.set(mbody(a));a.b.tag('Aufnahme »Nein.« von letzter Woche, echtes Siegel','d');a.b.flash();await sleep(RM?100:500);
+   await deliver(a.b,300);setSlot('R','weitermachen');setSlot('F','abgesagt');
+   const r=await km('R','GUT, ALSO WEITERMACHEN. BIS SONNTAG.',null,{seal:1,hold:1});
+   r.b.tag('Rabe antwortet. Fuchs hat aber abgesagt …','d');
+   setHint('Fuchs wartet auf eine Antwort auf seine Absage.');
+   for(;;){const k=await pick('Statt Rabes Antwort schickst du …',[{k:'pass',h:'Rabes Antwort durchlassen ▶',c:'soft'},...recs([2,3])],{col:1});
+    if(k==='r:3')break;
+    if(k==='pass'){say('');await deliver(r.b,300);await km('L','WEITERMACHEN? ICH HABE ABGESAGT!',null,{seal:1,read:500});
+     fail('Fuchs wird misstrauisch','Rabe hat »weitermachen« geschrieben, Fuchs hatte abgesagt. Schick Fuchs eine alte Antwort, die zu einer Absage passt.');}
+    shakeK(k);setHint('Fuchs hat abgesagt. Ein »Weitermachen!« würde ihn stutzig machen.');}
+   say('');r.plain='VERSTANDEN.';r.b.set(mbody(r));r.b.tag('Aufnahme »Verstanden.« von letzter Woche, echtes Siegel','d');r.b.flash();await sleep(RM?100:500);
+   await deliver(r.b,300);
+   return 'Rabe kommt am Sonntag. Fuchs glaubt, Rabe hat die Absage verstanden. Jedes Siegel war echt.';
+  }},
+ {t:'Auffüllen',goal:'<b>Zentrale:</b> Hat Fuchs die Maske? Ist der Wächter weg? Und wo treffen sie sich?',
+  lesson:'Verschlüsselung versteckt, was drinsteht, aber nicht, wie lang es ist. Auffüllen bis zum nächsten Zehner macht kurze Antworten gleich lang. Lange bleiben lang. Schutz gibt es erst, wenn jede Nachricht gleich lang ist. (Auffüllen heißt englisch Padding.)',
+  talk:[['R','Die Polizei wusste, dass die Maske noch im Versteck liegt!'],['L','Er hat die Kästchen gezählt. Kurze Antworten sehen gleich aus, lange nicht.'],['R','Und noch was: Die Polizei hat meine Tasche. Der Schlüssel ist weg.']],
+  async run(V){
+   sys('Neu: Jede Nachricht wird aufgefüllt bis zum nächsten vollen Zehner. Ein Kästchen sind 10 Zeichen. Rabes Fragen kennst du: Er stellt sie jeden Abend gleich.',{ev:1});
+   const Q=[['mk','Hast du die Maske?','NEIN, SIE LIEGT NOCH IM VERSTECK.',['JA.','NEIN.','NEIN, SIE LIEGT NOCH IM VERSTECK.'],'im Versteck'],
+    ['wa','Und der Wächter?','WEG.',['WEG.','DER SCHLAEFT IMMER UM DREI.','JETZT SIND ES ZWEI WAECHTER.'],'weg'],
+    ['wo','Wo treffen wir uns?','AM BAHNHOF.',['IM WALD.','AM HAFEN.','AM BAHNHOF.','IN DER MUEHLE.'],'Bahnhof oder Mühle']];
+   for(const [slot,qq,ans,ch,val] of Q){
+    const q=bubble('R',pad(blocks(qq)),{});q.tag(`Rabe fragt: »${qq}«`,'d');await sleep(RM?100:500);
+    const n=blocks(ans);
+    const a=await msg('L',pad(n),{hold:1,fast:1});a.tag('Fuchs antwortet, aufgefüllt','d');
+    setHint(slot==='mk'?'Lesen kannst du es nicht. Aber zähl die Kästchen.':'Und jetzt? Zähl die Kästchen.');
+    for(;;){const k=await pick('Welche Antwort hat genau so viele Kästchen?',ch.map((c,i)=>({k:'c:'+i,h:`${pad(blocks(c))} <span class="padt">${esc(c)}</span>`,c:'soft padopt'})),{col:1});
+     const c=ch[+k.slice(2)];
+     if(blocks(c)===n){
+      const twins=ch.filter(x=>blocks(x)===n);
+      if(twins.length>1){setHint(`Gleich viele Kästchen wie ${twins.filter(x=>x!==c).map(x=>'»'+x.replace(/\.$/,'')+'«').join(' und ')}. Was es genau war, verrät das Auffüllen nicht.`);await sleep(1500);}
+      break;}
+     shakeK(k);setHint(`»${c.replace(/\.$/,'')}« wäre ${blocks(c)} Kästchen lang. Fuchs’ Antwort hat ${n}.`);}
+    say('');setSlot(slot,val);a.tag(slot==='wo'?'Bahnhof oder Mühle: gleich lang':`»${ans}«`,'ok');await deliver(a,500);
+   }
+   sys('Zentrale: Maske im Versteck, Wächter weg. Den Treffpunkt kennen wir nicht genau. Wir warten an beiden Orten.',{ev:1});await sleep(1400);
+   return 'Kurze Antworten sahen aufgefüllt gleich aus. Lange blieben lang.';
+  }},
+ {t:'Das Passwort',goal:'<b>Zentrale:</b> Wir warten an der Mühle. <b>Fuchs</b> soll mit der Maske zur <b>Mühle</b> kommen.',
+  lesson:'Ein Schlüssel aus einem Wort, das man erraten kann, ist so schwach wie das Wort. Das Siegel hilft dem Rater sogar: Es sagt ihm, wann er richtig liegt. Und raten kann er in Ruhe, so oft er will.',
+  async run(V){
+   V.pw=pwKey('KRONE');
+   rec('L',wordsHTML('RABE, HOLEN WIR UNS NÄCHSTE WOCHE DIE KRONE?'),{who:'Fuchs → Rabe · deine erste Aufnahme, vor drei Monaten'});
+   rec('R',wordsHTML('DIE KRONE IST ZU GUT BEWACHT. ICH WILL DIE GOLDMASKE.'),{who:'Rabe → Fuchs · vor drei Monaten'});
+   rec('L',wordsHTML('RABE, DEINEN SCHLÜSSEL HAT DIE POLIZEI. DER NEUE IST EIN PASSWORT: DAS, WAS ICH ALS ERSTES STEHLEN WOLLTE.'),{who:'Fuchs → Rabe · heute früh'});
+   const m=await km('R','VERSTANDEN. TREFFEN DANN IM WALD.',V.pw,{seal:1,hold:1,fast:1});
+   setHint('Probier Wörter als Schlüssel aus. Passt das Siegel, hast du das Passwort.');
+   const W=['GOLDMASKE','SONNTAG','KRONE','HAFEN'];const cipher=sh(m.plain,V.pw);
+   for(;;){const k=await pick('Welches Wort probierst du?',W.map(w=>({k:'p:'+w,h:w,c:'soft'})));
+    const w=k.slice(2),kw=pwKey(w),dec=sh(cipher,-kw),ok=w==='KRONE';
+    m.b.set(mono(dec)+`<div class="sl ${ok?'ok':'bad'}">Siegel ${m.sv} ${ok?'✓ passt':'✗ passt nicht'}</div>`);
+    if(ok)break;shakeK(k);
+    setHint(w==='GOLDMASKE'?'Salat, das Siegel passt nicht. Die Goldmaske wollte Rabe. Was wollte Fuchs als Erstes?':'Salat, das Siegel passt nicht. Was wollte Fuchs ganz am Anfang stehlen?');}
+   say('');V.keys.push(V.pw);redraw();toast('Passwort: KRONE');
+   m.open=true;rend(m);m.b.tag(`${ICON.key} Passwort KRONE`,'ok');m.b.flash();await sleep(700);
+   setHint('Jetzt liest du wieder mit. Und Fuchs soll zur Mühle.');
+   await editMsg(m,{alts:{WALD:['MUEHLE','HAFEN','BAHNHOF']},auto:1,no:'Tippe den Ort an.',check:p=>p.includes('MUEHLE')?null:'Fuchs soll zur Mühle.'});
+   await deliver(m.b,300);setSlot('F','Mühle');
+   await km('L','GUT. ICH BRINGE DIE MASKE.',V.pw,{seal:1});
+   sys('Fuchs kommt mit der Goldmaske zur Mühle. Dort wartet die Polizei. Rabe wartet im Wald, bis ihn auch dort die Polizei findet.',{ev:1});await sleep(1600);
+   return 'Die Goldmaske kommt zurück ins Museum. Fuchs und Rabe schreiben sich jetzt Briefe, aus dem Gefängnis. Unverschlüsselt.';
+  }}
+ ]};
+ORDER.push('hand');
+})();
+</script>
+
+<!-- STORIES -->
+<script>
+// ================= boot =================
+(()=>{const s=Q.get('s'),st=+(Q.get('st')||1)-1;if(s&&STORIES[s])startStory(s,st);else picker();})();
+</script>
+</body>
+</html>

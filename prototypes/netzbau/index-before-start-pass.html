@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Netzbau</title>
+<style>
+:root{--bg:#f4f2ec;--fg:#1d1d1f;--muted:#8a877f;--line:#bdb8ad;--ok:#2f9e5a;--warn:#d08a00;--bad:#d6382f;--dc:#3456c8;--panel:#ffffff;--panel2:#e6e2d8;--lit:#f2b02a;--dark:#4a4a50}
+@media (prefers-color-scheme:dark){:root{--bg:#141519;--fg:#ececf0;--muted:#8b8b95;--line:#4a4d57;--ok:#4cc27a;--warn:#f0b429;--bad:#ff5d52;--dc:#8299ff;--panel:#23252c;--panel2:#2e3139;--lit:#ffcc4d;--dark:#5a5c66}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;position:relative;overflow:hidden}
+#hud{display:flex;gap:12px;align-items:center;padding:10px 16px 2px;font-variant-numeric:tabular-nums}
+.box{display:flex;flex-direction:column;line-height:1.05}
+.box small{color:var(--muted);font-size:12px}
+#score{font-size:26px;font-weight:800;min-width:64px;transition:transform .15s}
+#score.bump{transform:scale(1.15)}
+#lives{display:flex;gap:4px;flex:1;justify-content:center}
+#lives svg{width:24px;height:24px}
+.cab{align-items:flex-end}
+#cables{font-size:20px;font-weight:800}
+#cables.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.dbar{width:64px;height:5px;border-radius:3px;background:var(--panel2);overflow:hidden;margin-top:3px}
+.dbar i{display:block;height:100%;width:0;background:var(--dc)}
+#hint{min-height:42px;padding:4px 16px 0;font-size:15px;font-weight:600;text-align:center}
+#hint b{color:var(--bad)}
+#hint b.w{color:var(--warn)}
+#hint b.g{color:var(--ok)}
+#cv{flex:1;width:100%;display:block;touch-action:manipulation}
+#end{position:absolute;left:12px;right:12px;bottom:14px;background:var(--panel);border-radius:18px;padding:16px 18px 18px;box-shadow:0 6px 30px #0004;text-align:center}
+#end h2{margin:0 0 4px;font-size:21px}
+#end p{margin:4px 0}
+#end .m{color:var(--muted);font-size:14px}
+button{font:inherit;font-weight:800;font-size:18px;border:0;border-radius:14px;padding:13px 34px;margin-top:10px;background:var(--dc);color:#fff;cursor:pointer}
+.hidden{display:none}
+@media (prefers-reduced-motion:reduce){#score,#cables{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="box"><span id="score">0</span><small>Daten</small></div>
+    <div id="lives"></div>
+    <div class="box cab"><span id="cables">3</span><small>Kabel</small><div class="dbar"><i id="dbar"></i></div></div>
+  </div>
+  <div id="hint"></div>
+  <canvas id="cv"></canvas>
+  <div id="end" class="hidden">
+    <h2 id="endT">Netz verloren</h2>
+    <p id="endWhy"></p>
+    <p class="m" id="endStats"></p>
+    <button id="again">Noch mal</button>
+  </div>
+</div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Q=new URLSearchParams(location.search);
+const SPEED=+(Q.get('speed')||1);
+let W=390,H=600;
+const C={};
+function readColors(){const s=getComputedStyle(document.documentElement);for(const k of['bg','fg','muted','line','ok','warn','bad','dc','panel','panel2','lit','dark'])C[k]=s.getPropertyValue('--'+k).trim();}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readColors();drawLives();});
+function resize(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;const d=devicePixelRatio||1;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);}
+addEventListener('resize',resize);
+
+// ---------- tuning ----------
+const RANGE=150;              // reach of one cable
+const CAP=[0,4,8];            // data per cable level
+const LIVES=3;
+const START_CABLES=3, DELIV_EVERY=12, DELIV_N=3;
+const PAT_OFF=1/14;           // patience lost per second with no data at all
+const PAT_JAM=1/18;           // ... per second, scaled by the share of data that is stuck
+const PAT_FILL=1/4;           // regained per second when fully served
+const DIG_FIRST=24, DIG_WARN=7, REPAIR=22;
+
+let G=null,last=0,running=false;
+let WW=390,WH=600; // world size = canvas size at game start
+const cam={s:1.8,x:0,y:0};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const isHouse=n=>n.type==='house'||n.type==='town';
+const other=(e,n)=>e.a===n?e.b:e.a;
+const broken=e=>e.brokenUntil>G.t;
+function edgeBetween(a,b){return G.edges.find(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));}
+
+function newGame(){
+  resize();readColors();WW=W;WH=H;
+  G={t:0,started:false,nodes:[],edges:[],cables:START_CABLES,score:0,lives:LIVES,sel:null,selE:null,nid:1,
+     nextSpawn:3,nextDC:95,nextDeliv:DELIV_EVERY,nextDig:DIG_FIRST,dig:null,digN:0,toast:null,over:false,
+     stats:{houses:1,saved:0,digs:0,lost:[]},seen:{},hint:'',fx:[],routeT:0};
+  const dc={id:0,type:'dc',x:WW/2,y:WH*0.42};G.nodes.push(dc);
+  addHouse(dc.x-70,dc.y+105);
+  route();drawLives();camTarget(true);
+}
+function addHouse(x,y,town){
+  const n={id:G.nid++,type:town?'town':'house',x,y,demand:town?3:1,ok:0,born:G.t,pat:1,state:'off',ever:false,risk:false};
+  G.nodes.push(n);return n;
+}
+function spawn(){
+  const dcs=G.nodes.filter(n=>n.type==='dc');
+  const reach=Math.min(RANGE*0.9+G.t*2.4,Math.max(WW,WH));
+  let best=null;
+  for(let i=0;i<350;i++){
+    const dc=dcs[i%dcs.length];
+    const a=rnd(0,Math.PI*2),r=rnd(80,reach);
+    const p={x:dc.x+Math.cos(a)*r,y:dc.y+Math.sin(a)*r*1.2};
+    if(p.x<28||p.x>WW-28||p.y<34||p.y>WH-36)continue;
+    let md=1e9,nb=0;for(const n of G.nodes){const d=dist(n,p);md=Math.min(md,d);if(d<=RANGE*0.92)nb++;}
+    if(md<62||nb<1)continue;
+    const s=rnd(0,60)+(nb>=2?40:0)+(nb>=3?10:0)-Math.abs(md-95)*0.3;
+    if(!best||s>best.s)best={...p,s};
+  }
+  if(!best)return;
+  addHouse(best.x,best.y,G.t>100&&Math.random()<0.25);G.stats.houses++;
+}
+function spawnDC(){
+  if(G.nodes.filter(n=>n.type==='dc').length>=3)return;
+  let best=null;
+  for(let i=0;i<400;i++){
+    const p={x:rnd(50,WW-50),y:rnd(50,WH-50)};
+    let md=1e9,nb=0,dd=1e9;
+    for(const n of G.nodes){const d=dist(n,p);md=Math.min(md,d);if(d<=RANGE*0.9)nb++;if(n.type==='dc')dd=Math.min(dd,d);}
+    if(md<62||nb<2)continue;
+    const sc=dd+nb*20;if(!best||sc>best.sc)best={...p,sc};
+  }
+  if(!best)return;
+  G.nodes.push({id:G.nid++,type:'dc',x:best.x,y:best.y,born:G.t});
+  toast('Neues Rechenzentrum! Noch eine Quelle für Daten.','good');
+}
+
+// ---------- routing ----------
+function adjacency(skip){
+  const adj=new Map(G.nodes.map(n=>[n,[]]));
+  for(const e of G.edges){if(broken(e)||e===skip)continue;adj.get(e.a).push(e);adj.get(e.b).push(e);}
+  return adj;
+}
+function reachable(skip){ // nodes connected to any data centre
+  const adj=adjacency(skip),dcs=G.nodes.filter(n=>n.type==='dc'),on=new Set(dcs),q=[...dcs];
+  while(q.length){const u=q.pop();for(const e of adj.get(u)){const v=other(e,u);if(!on.has(v)){on.add(v);q.push(v);}}}
+  return on;
+}
+function path(adj,src,free){
+  const d=new Map([[src,0]]),prev=new Map(),done=new Set();
+  for(;;){
+    let u=null,du=1e18;for(const [n,v] of d)if(!done.has(n)&&v<du){u=n;du=v;}
+    if(!u)return null;
+    if(u.type==='dc'){const out=[];let n=u;while(n!==src){const e=prev.get(n);out.push(e);n=other(e,n);}return out;}
+    done.add(u);
+    for(const e of adj.get(u)){
+      if(free&&e.used>=e.cap)continue;
+      const v=other(e,u),nd=du+e.len;
+      if(!d.has(v)||nd<d.get(v)){d.set(v,nd);prev.set(v,e);}
+    }
+  }
+}
+function route(){
+  const adj=adjacency();
+  for(const e of G.edges){e.used=0;e.over=0;}
+  const hs=G.nodes.filter(isHouse);let maxD=0;
+  for(const h of hs){h.ok=0;h.jam=0;maxD=Math.max(maxD,h.demand);}
+  for(let k=1;k<=maxD;k++)for(const h of hs){
+    if(h.demand<k)continue;
+    const p=path(adj,h,true);
+    if(p){for(const e of p)e.used++;h.ok++;continue;}
+    const any=path(adj,h,false);
+    if(any){for(const e of any)if(e.used>=e.cap)e.over++;h.jam++;}
+  }
+  for(const h of hs){h.state=h.ok>=h.demand?'ok':h.ok+h.jam>0?'jam':'off';if(h.ok>0)h.ever=true;}
+  // direction of flow: away from data centres
+  const dcs=G.nodes.filter(n=>n.type==='dc'),hop=new Map(dcs.map(n=>[n,0])),q=[...dcs];
+  while(q.length){const u=q.shift();for(const e of adj.get(u)){const v=other(e,u);if(!hop.has(v)){hop.set(v,hop.get(u)+1);q.push(v);}}}
+  for(const e of G.edges){const ha=hop.get(e.a)??99,hb=hop.get(e.b)??99;e.dir=ha<=hb?1:-1;}
+  // who would go dark if the digger hits?
+  for(const h of hs)h.risk=false;
+  if(G.dig){const on=reachable(G.dig.e);for(const h of hs)if(h.ok>0&&!on.has(h))h.risk=true;}
+}
+function cutVictims(e){const on=reachable(e);return G.nodes.filter(h=>isHouse(h)&&h.ok>0&&!on.has(h));}
+
+// ---------- input ----------
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
+const mid=e=>({x:(e.a.x+e.b.x)/2,y:(e.a.y+e.b.y)/2});
+cv.addEventListener('pointerdown',ev=>{
+  if(!G||G.over)return;
+  const r=cv.getBoundingClientRect();tap(toWorld(ev.clientX-r.left,ev.clientY-r.top));
+});
+function tap(p){
+  if(G.selE){const m=mid(G.selE);if(dist(m,p)<Math.max(20,28/cam.s)){removeEdge(G.selE);return;}}
+  let hit=null,hd=Math.max(30,36/cam.s);
+  for(const n of G.nodes){const d=dist(n,p);if(d<hd){hd=d;hit=n;}}
+  if(hit){
+    G.selE=null;
+    if(!G.sel){G.sel=hit;return;}
+    if(G.sel===hit){G.sel=null;return;}
+    connect(G.sel,hit);return;
+  }
+  let he=null,ed=Math.max(10,18/cam.s);
+  for(const e of G.edges){const d=segDist(p,e.a,e.b);if(d<ed){ed=d;he=e;}}
+  G.sel=null;G.selE=he&&he!==G.selE?he:null;
+}
+function connect(a,b){
+  if(dist(a,b)>RANGE){toast('Zu weit. Ein Kabel reicht nur bis zum Kreis.');G.sel=b;return false;}
+  const e=edgeBetween(a,b);
+  if(e&&broken(e)){toast('Dieses Kabel wird gerade repariert.');G.sel=null;return false;}
+  if(e&&e.level>=2){toast('Dicker geht nicht. Bau einen zweiten Weg.');G.sel=null;return false;}
+  if(G.cables<=0){noCables();G.sel=null;return false;}
+  G.cables--;
+  if(e){e.level++;e.cap=CAP[e.level];fx('flash',e);toast('Dickes Kabel: passt jetzt '+e.cap+' statt '+CAP[1]+'.');}
+  else{const ne={a,b,level:1,cap:CAP[1],len:dist(a,b),used:0,over:0,brokenUntil:0,dir:1};G.edges.push(ne);fx('flash',ne);}
+  G.sel=null;
+  if(!G.started){G.started=true;}
+  const before=new Map(G.nodes.filter(isHouse).map(h=>[h,h.state]));
+  route();
+  for(const [h,s] of before)if(s!=='ok'&&h.state==='ok')fx('lit',h);
+  return true;
+}
+function removeEdge(e){
+  G.edges.splice(G.edges.indexOf(e),1);G.cables+=e.level;G.selE=null;
+  if(G.dig&&G.dig.e===e)G.dig=null,G.nextDig=G.t+4;
+  toast(e.level>1?'Abgebaut: +2 Kabel zurück.':'Abgebaut: +1 Kabel zurück.');route();
+}
+function noCables(){
+  toast('Keine Kabel mehr. Tipp ein Kabel an, um es abzubauen.','bad');
+  const c=$('#cables');c.classList.remove('shake');void c.offsetWidth;if(!RM)c.classList.add('shake');
+}
+const delivN=()=>DELIV_N+Math.floor(G.t/80);
+function fx(kind,o,extra){G.fx.push({kind,o,t:performance.now(),extra});}
+function toast(msg,kind=''){G.toast={msg,until:performance.now()+(kind?3600:2600),kind};}
+
+// ---------- simulation ----------
+function step(dt){
+  if(!G.started||G.over)return;
+  G.t+=dt;
+  if(G.t>=G.nextSpawn){spawn();G.nextSpawn=G.t+Math.max(4.2,8-G.t/50);}
+  if(G.t>=G.nextDC){spawnDC();G.nextDC=G.t+110;}
+  for(const n of G.nodes){
+    const age=G.t-n.born;
+    if(n.type==='house')n.demand=age>150?3:age>60?2:1;
+    if(n.type==='town')n.demand=age>110?5:age>55?4:3;
+  }
+  if(G.t>=G.nextDeliv){G.cables+=delivN();G.nextDeliv+=DELIV_EVERY;fx('deliv');}
+  // digger
+  if(!G.dig&&G.t>=G.nextDig){
+    const cand=G.edges.filter(e=>!broken(e)&&e.used>0);
+    if(cand.length){
+      const scored=cand.map(e=>({e,v:cutVictims(e).length}));
+      const hurt=scored.filter(s=>s.v>0);
+      let pick;
+      if(hurt.length&&Math.random()<0.8){
+        if(G.digN===0){hurt.sort((a,b)=>a.v-b.v);pick=hurt[0].e;}  // the first one is gentle
+        else pick=hurt[Math.floor(Math.random()*hurt.length)].e;
+      }else pick=cand[Math.floor(Math.random()*cand.length)];
+      G.dig={e:pick,at:G.t+DIG_WARN};G.digN++;
+      if(G.digN===1&&G.cables<2)G.cables=2,fx('deliv');
+      route();
+    }else G.nextDig=G.t+4;
+  }
+  if(G.dig&&G.t>=G.dig.at){
+    const e=G.dig.e,lost=cutVictims(e);
+    e.brokenUntil=G.t+REPAIR;G.stats.digs++;G.dig=null;
+    G.nextDig=G.t+Math.max(11,rnd(18,24)-G.t/25);
+    if(lost.length){toast(lost.length===1?'Kabel kaputt! 1 Haus ist offline.':'Kabel kaputt! '+lost.length+' Häuser sind offline.','bad');for(const h of lost)h.cutAt=G.t;}
+    else{G.stats.saved++;toast('Kabel kaputt, aber alle bleiben online. Zweiter Weg!','good');fx('saved',e);}
+  }
+  for(const e of G.edges)if(e.brokenUntil&&e.brokenUntil<=G.t){e.brokenUntil=0;fx('flash',e);}
+  G.routeT-=dt;if(G.routeT<=0){G.routeT=0.2;const before=new Map(G.nodes.filter(isHouse).map(h=>[h,h.state]));route();for(const [h,s] of before)if(s!=='ok'&&h.state==='ok'&&h.ever)fx('lit',h);}
+  // patience and score
+  for(const h of G.nodes){
+    if(!isHouse(h))continue;
+    if(h.state==='ok')h.pat=Math.min(1,h.pat+PAT_FILL*dt);
+    else if(h.state==='off')h.pat-=PAT_OFF*dt;
+    else h.pat-=PAT_JAM*dt*(1-h.ok/h.demand)*1.6;
+    G.score+=h.ok*dt;
+    if(h.pat<=0){loseHouse(h);if(G.over)return;}
+  }
+}
+function loseHouse(h){
+  const why=h.state==='jam'?'Kabel zu voll':h.ever?'nur ein Weg':'kein Kabel';
+  h.type='gone';h.demand=0;h.ok=0;h.why=why;h.lostAt=G.t;G.lives--;G.stats.lost.push(why);
+  fx('lost',h);drawLives();
+  toast(why==='nur ein Weg'?'Haus verloren! Es hatte nur einen Weg.':why==='kein Kabel'?'Haus verloren! Es bekam kein Kabel.':'Haus verloren! Das Kabel war zu voll.','bad');
+  if(G.lives<=0)gameOver(h);else route();
+}
+function gameOver(h){
+  G.over=true;G.sel=null;G.selE=null;G.dig=null;G.toast=null;for(const n of G.nodes)n.risk=false;
+  const sc=Math.floor(G.score);let best=0;
+  try{best=+localStorage.getItem('netzbau2-best')||0;if(sc>best)localStorage.setItem('netzbau2-best',sc);}catch(e){}
+  const c={};for(const w of G.stats.lost)c[w]=(c[w]||0)+1;
+  const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+  $('#endT').textContent=sc+' Daten'+(sc>best&&best?' · Rekord!':'');
+  $('#endWhy').textContent=top==='nur ein Weg'?'Häuser mit nur einem Weg gingen offline, als der Bagger kam.':top==='kein Kabel'?'Neue Häuser bekamen kein Kabel. Tipp: Alte Kabel abbauen gibt Kabel zurück.':'Zu viele Daten auf einem Kabel. Ein zweiter Weg teilt die Last.';
+  $('#endStats').textContent=fmt(G.t)+' · '+G.stats.houses+' Häuser · '+G.stats.saved+' von '+G.stats.digs+' Baggern ohne Ausfall'+(best&&sc<=best?' · Rekord: '+best:'');
+  setTimeout(()=>$('#end').classList.remove('hidden'),RM?0:900);
+  updateHud();
+}
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+
+// ---------- HUD ----------
+let shownScore=-1;
+function updateHud(){
+  const sc=Math.floor(G.score);
+  if(sc!==shownScore){const el=$('#score');el.textContent=sc;if(!RM&&sc>shownScore&&shownScore>=0&&sc%5===0){el.classList.add('bump');setTimeout(()=>el.classList.remove('bump'),150);}shownScore=sc;}
+  $('#cables').textContent=G.cables;
+  $('#dbar').style.width=(G.started?100*(1-(G.nextDeliv-G.t)/DELIV_EVERY):0)+'%';
+  const hs=G.nodes.filter(isHouse);
+  const first=hs[0];
+  let h='';
+  if(G.over)h='';
+  else if(!G.started)h=G.sel?'Jetzt das Rechenzentrum antippen.':'Tippe das Haus an.';
+  else if(G.selE)h='Kabel abbauen? Tippe auf das Kreuz. Du bekommst es zurück.';
+  else if(G.dig)h='<b class="w">Bagger!</b> Häuser mit <b class="w">!</b> sind gleich offline. Bau ihnen einen zweiten Weg.';
+  else if(hs.some(n=>n.state==='off'&&n.cutAt))h='<b>Offline!</b> Bau einen anderen Weg, bevor der Ring leer ist.';
+  else if(G.sel)h='Tippe ein Ziel im Kreis an. Haus oder Rechenzentrum.';
+  else if(G.cables===0&&!G.seen.nocab&&G.edges.length>3){h='Keine Kabel? Tipp ein Kabel an, um es abzubauen.';}
+  else if(G.edges.some(e=>e.over>0)&&!G.seen.upg)h='<b>Rot</b> = Kabel zu voll. Tippe beide Enden noch mal: dickes Kabel. Oder bau einen zweiten Weg.';
+  else if(hs.some(n=>n.state==='off'&&!n.ever)&&G.t<40)h='Neues Haus! Verbinde es, bevor sein Ring leer ist. Häuser leiten Daten weiter.';
+  if(G.edges.some(e=>e.level>1))G.seen.upg=true;
+  if(G.cables>0&&G.edges.length>3&&G.t>60)G.seen.nocab=true;
+  if(h!==G.hint){G.hint=h;$('#hint').innerHTML=h;}
+}
+function houseSvg(col){return '<svg viewBox="0 0 24 24"><path d="M4 21V10.5L12 3l8 7.5V21z" fill="'+col+'"/><rect x="10" y="14" width="4" height="7" fill="'+C.bg+'"/></svg>';}
+function drawLives(){if(!G)return;let s='';for(let i=0;i<LIVES;i++)s+=houseSvg(i<G.lives?C.fg:C.panel2);$('#lives').innerHTML=s;}
+
+// ---------- drawing ----------
+function draw(){
+  const now=performance.now();
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(W/2,H/2);ctx.scale(cam.s,cam.s);ctx.translate(-cam.x,-cam.y);
+  const pulse=RM?0.5:(Math.sin(now/220)+1)/2;
+  const blink=RM?1:(Math.sin(now/130)>0?1:0);
+  // range circle of selected node
+  if(G.sel){
+    ctx.save();ctx.setLineDash([5,6]);ctx.strokeStyle=C.dc;ctx.globalAlpha=.5;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(G.sel.x,G.sel.y,RANGE,0,7);ctx.stroke();ctx.globalAlpha=.06;ctx.fillStyle=C.dc;ctx.fill();ctx.restore();
+  }
+  // first-move guide: a dashed line from the house to the data centre
+  if(!G.started){
+    const h=G.nodes[1],dc=G.nodes[0];
+    ctx.save();ctx.setLineDash([2,9]);ctx.lineCap='round';ctx.lineDashOffset=RM?0:now/40;ctx.strokeStyle=C.dc;ctx.globalAlpha=.55;ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(h.x,h.y);ctx.lineTo(dc.x,dc.y);ctx.stroke();ctx.restore();
+    const tgt=G.sel?dc:h;
+    ctx.save();ctx.strokeStyle=C.dc;ctx.lineWidth=3;ctx.globalAlpha=1-pulse*.7;ctx.beginPath();ctx.arc(tgt.x,tgt.y,30+pulse*14,0,7);ctx.stroke();ctx.restore();
+  }
+  // edges
+  for(const e of G.edges){
+    const {a,b}=e;
+    const w=e.level>1?9:4;
+    ctx.save();ctx.lineCap='round';
+    if(broken(e)){
+      const m=mid(e);
+      ctx.setLineDash([3,7]);ctx.globalAlpha=.6;ctx.strokeStyle=C.bad;ctx.lineWidth=w*.7;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      const left=(e.brokenUntil-G.t)/REPAIR;
+      ctx.fillStyle=C.panel;ctx.beginPath();ctx.arc(m.x,m.y,12,0,7);ctx.fill();
+      ctx.strokeStyle=C.muted;ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.x,m.y,12,-Math.PI/2,-Math.PI/2+Math.PI*2*left);ctx.stroke();
+      ctx.strokeStyle=C.bad;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(m.x-4,m.y-4);ctx.lineTo(m.x+4,m.y+4);ctx.moveTo(m.x+4,m.y-4);ctx.lineTo(m.x-4,m.y+4);ctx.stroke();
+      ctx.restore();continue;
+    }
+    const col=e.over>0?C.bad:e.used>0?C.ok:C.line;
+    ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    if(e.level>1){ctx.strokeStyle=C.bg;ctx.lineWidth=2;ctx.stroke();}
+    if(G.selE===e){ctx.strokeStyle=C.fg;ctx.globalAlpha=.25;ctx.lineWidth=w+10;ctx.stroke();ctx.globalAlpha=1;}
+    // data packets flowing away from the data centre
+    const n=e.used+e.over;
+    if(n>0){
+      const [s,t]=e.dir>0?[a,b]:[b,a];
+      for(let i=0;i<n;i++){
+        const stuck=i>=e.used;
+        let fr=RM?(i+.5)/n:((now/1000)*(70/e.len)+i/n)%1;
+        if(stuck)fr=0.12+(i-e.used)*0.06;
+        const x=s.x+(t.x-s.x)*fr,y=s.y+(t.y-s.y)*fr;
+        ctx.fillStyle=stuck?C.bad:C.panel;ctx.beginPath();ctx.arc(x,y,stuck?4:2.6,0,7);ctx.fill();
+        if(stuck){ctx.strokeStyle=C.bg;ctx.lineWidth=1.2;ctx.stroke();}
+      }
+    }
+    if(e.over>0&&!(G.dig&&G.dig.e===e)){
+      const m=mid(e),txt=(e.used+e.over)+'/'+e.cap;
+      ctx.font='800 12px system-ui,sans-serif';const tw=ctx.measureText(txt).width+12;
+      ctx.fillStyle=C.bad;roundRect(m.x-tw/2,m.y-10,tw,20,10);ctx.fill();
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,m.x,m.y+.5);
+    }
+    if(G.dig&&G.dig.e===e){
+      ctx.setLineDash([6,6]);ctx.lineDashOffset=RM?0:-now/40;ctx.strokeStyle=blink?C.warn:C.fg;ctx.lineWidth=w+5;ctx.globalAlpha=.85;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      const m=mid(e);drawDigger(m.x,m.y,(G.dig.at-G.t)/DIG_WARN);
+    }
+    ctx.restore();
+  }
+  // remove bubble
+  if(G.selE){const m=mid(G.selE);ctx.fillStyle=C.bad;ctx.beginPath();ctx.arc(m.x,m.y,15,0,7);ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(m.x-5,m.y-5);ctx.lineTo(m.x+5,m.y+5);ctx.moveTo(m.x+5,m.y-5);ctx.lineTo(m.x-5,m.y+5);ctx.stroke();}
+  // nodes
+  for(const n of G.nodes){
+    const sel=G.sel===n,big=n.type==='dc'?32:24;
+    if(G.sel&&!sel&&dist(G.sel,n)<=RANGE){ctx.strokeStyle=C.dc;ctx.lineWidth=2.5;ctx.globalAlpha=.35+.4*pulse;ctx.beginPath();ctx.arc(n.x,n.y,big,0,7);ctx.stroke();ctx.globalAlpha=1;}
+    if(sel){ctx.strokeStyle=C.dc;ctx.lineWidth=3.5;ctx.beginPath();ctx.arc(n.x,n.y,big+2,0,7);ctx.stroke();}
+    if(n.type==='dc'){drawDC(n);continue;}
+    const age=G.t-n.born,pop=RM||!G.started?1:Math.min(1,age/0.35);
+    // patience ring (behind)
+    if(isHouse(n)&&n.pat<0.999){
+      const col=n.pat<0.35?C.bad:C.warn;
+      ctx.strokeStyle=C.panel2;ctx.lineWidth=4;ctx.beginPath();ctx.arc(n.x,n.y,20,0,7);ctx.stroke();
+      ctx.strokeStyle=col;ctx.beginPath();ctx.arc(n.x,n.y,20,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0,n.pat));ctx.stroke();
+    }
+    ctx.save();ctx.translate(n.x,n.y);ctx.scale(pop,pop);
+    if(n.type==='gone'){drawHouse(0,0,20,C.panel2,false,C.muted);}
+    else{
+      const lit=n.state==='ok'?1:n.state==='jam'?0.5:0;
+      if(n.type==='town'){drawHouse(-8,4,15,C.fg,lit);drawHouse(8,4,15,C.fg,lit);drawHouse(0,-6,17,C.fg,lit);}
+      else drawHouse(0,0,22,C.fg,lit);
+    }
+    ctx.restore();
+    if(!isHouse(n))continue;
+    // demand pips
+    const tot=n.demand,pw=8,y=n.y-(n.type==='town'?28:27);
+    for(let i=0;i<tot;i++){const x=n.x-(tot-1)*pw/2+i*pw;ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fillStyle=i<n.ok?C.ok:n.state==='off'?C.muted:C.bad;ctx.fill();}
+    if(n.risk||(n.state==='off'&&n.cutAt)){
+      const bx=n.x+15,by=n.y+12,r=8+(n.risk?pulse*2:0);
+      ctx.fillStyle=n.risk?C.warn:C.bad;ctx.beginPath();ctx.arc(bx,by,r,0,7);ctx.fill();
+      ctx.fillStyle=n.risk?'#1d1d1f':'#fff';ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',bx,by+.5);
+    }
+  }
+  // lost house labels (always at the end, briefly during play)
+  for(const n of G.nodes){
+    if(n.type!=='gone')continue;
+    if(!G.over&&G.t-n.lostAt>4)continue;
+    label(n.x,n.y+32,n.why,C.bad);
+  }
+  // effects
+  G.fx=G.fx.filter(f=>now-f.t<900);
+  if(!RM)for(const f of G.fx){
+    const k=(now-f.t)/900;
+    if(f.kind==='flash'&&k<.6){const e=f.o,kk=k/.6;ctx.save();ctx.globalAlpha=1-kk;ctx.strokeStyle=C.dc;ctx.lineCap='round';ctx.lineWidth=6+10*(1-kk);ctx.beginPath();ctx.moveTo(e.a.x,e.a.y);ctx.lineTo(e.b.x,e.b.y);ctx.stroke();ctx.restore();}
+    if(f.kind==='lit'){const n=f.o;ctx.save();ctx.globalAlpha=1-k;ctx.strokeStyle=C.lit;ctx.lineWidth=4;ctx.beginPath();ctx.arc(n.x,n.y,18+k*30,0,7);ctx.stroke();
+      ctx.fillStyle=C.ok;ctx.font='800 15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=1-k*k;ctx.fillText('online',n.x,n.y-38-k*14);ctx.restore();}
+    if(f.kind==='saved'){const m=mid(f.o);ctx.save();ctx.globalAlpha=1-k;ctx.strokeStyle=C.ok;ctx.lineWidth=5;ctx.beginPath();ctx.arc(m.x,m.y,14+k*50,0,7);ctx.stroke();ctx.restore();}
+    if(f.kind==='lost'){const n=f.o;ctx.save();ctx.globalAlpha=1-k;ctx.strokeStyle=C.bad;ctx.lineWidth=5;ctx.beginPath();ctx.arc(n.x,n.y,20+k*40,0,7);ctx.stroke();ctx.restore();}
+  }
+  ctx.restore();
+  // toast
+  if(G.toast&&now<G.toast.until){
+    const t=G.toast;ctx.font='700 15px system-ui,sans-serif';
+    const lines=wrap(t.msg,W-64),h=lines.length*20+18;
+    ctx.globalAlpha=RM?1:Math.min(1,(t.until-now)/300);
+    ctx.fillStyle=t.kind==='bad'?C.bad:t.kind==='good'?C.ok:C.panel;
+    roundRect(16,H-h-14,W-32,h,14);ctx.fill();
+    ctx.fillStyle=t.kind?'#fff':C.fg;ctx.textAlign='center';ctx.textBaseline='middle';
+    lines.forEach((l,i)=>ctx.fillText(l,W/2,H-h-14+9+10+i*20));
+    ctx.globalAlpha=1;
+  }
+}
+function label(x,y,txt,col){ctx.font='800 12px system-ui,sans-serif';const tw=ctx.measureText(txt).width+14;ctx.fillStyle=col;roundRect(x-tw/2,y-11,tw,22,11);ctx.fill();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,y+.5);}
+function wrap(s,maxW){const w=s.split(' '),out=[];let cur='';for(const x of w){const t=cur?cur+' '+x:x;if(ctx.measureText(t).width>maxW&&cur){out.push(cur);cur=x;}else cur=t;}out.push(cur);return out;}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawHouse(x,y,s,col,lit,winCol){
+  ctx.fillStyle=col;ctx.beginPath();
+  ctx.moveTo(x-s/2,y+s/2);ctx.lineTo(x-s/2,y-s*0.05);ctx.lineTo(x,y-s/2);ctx.lineTo(x+s/2,y-s*0.05);ctx.lineTo(x+s/2,y+s/2);ctx.closePath();ctx.fill();
+  const ww=s*0.26;
+  ctx.fillStyle=winCol||(lit>=1?C.lit:lit>0?C.warn:C.dark);
+  if(lit>0&&lit<1&&!RM&&Math.sin(performance.now()/90)>0)ctx.fillStyle=C.dark;
+  ctx.fillRect(x-ww/2,y+s*0.05,ww,ww);
+}
+function drawDC(n){
+  ctx.fillStyle=C.dc;roundRect(n.x-19,n.y-23,38,46,7);ctx.fill();
+  ctx.fillStyle=C.bg;for(let i=0;i<3;i++){ctx.fillRect(n.x-12,n.y-15+i*11,24,3.5);ctx.beginPath();ctx.arc(n.x+9,n.y-13+i*11+6,1.8,0,7);ctx.fill();}
+}
+function drawDigger(x,y,left){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle=C.warn;ctx.beginPath();ctx.arc(0,0,17,0,7);ctx.fill();
+  ctx.strokeStyle=C.fg;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,17,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0,left));ctx.stroke();
+  ctx.fillStyle='#1d1d1f';ctx.fillRect(-10,1,11,5);ctx.fillRect(-8,-4,6,5);
+  ctx.strokeStyle='#1d1d1f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(7,-8);ctx.lineTo(10,2);ctx.stroke();ctx.fillRect(7,1,5,3);
+  ctx.restore();
+}
+
+function toWorld(x,y){return {x:(x-W/2)/cam.s+cam.x,y:(y-H/2)/cam.s+cam.y};}
+function camTarget(snap,dt){ // fit all nodes, zoomed in while the network is small
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const n of G.nodes){x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x);y1=Math.max(y1,n.y);}
+  const pad=62;
+  let s=Math.min(1.9,W/(x1-x0+pad*2),H/(y1-y0+pad*2.4));s=Math.max(1,s);
+  let cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const hw=W/2/s,hh=H/2/s;cx=Math.max(hw,Math.min(WW-hw,cx));cy=Math.max(hh,Math.min(WH-hh,cy));
+  if(G.sel&&!snap)return; // hold still while the player aims
+  if(snap||!dt){cam.s=s;cam.x=cx;cam.y=cy;return;}
+  const k=1-Math.exp(-dt*2.2);cam.s+=(s-cam.s)*k;cam.x+=(cx-cam.x)*k;cam.y+=(cy-cam.y)*k;
+}
+function frame(ts){
+  const raw=Math.min(0.1,(ts-last)/1000),dt=raw*SPEED;last=ts;
+  if(running&&G){step(dt);updateHud();camTarget(RM,raw);}
+  if(G)draw();
+  requestAnimationFrame(frame);
+}
+$('#again').onclick=()=>{$('#end').classList.add('hidden');shownScore=-1;newGame();updateHud();};
+newGame();running=true;updateHud();
+requestAnimationFrame(t=>{last=t;frame(t);});
+window.__net={cam,toScreen:(n)=>({x:(n.x-cam.x)*cam.s+W/2,y:(n.y-cam.y)*cam.s+H/2}),connect,removeEdge,tap,dist,RANGE,broken,cutVictims,reachable,get G(){return G},route,
+  step:s=>{for(let i=0;i<s*20;i++)step(.05);updateHud();},pause:()=>{running=false},resume:()=>{running=true},newGame:()=>{newGame();updateHud();}};
+})();
+</script>
+</body>
+</html>

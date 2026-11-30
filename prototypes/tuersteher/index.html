@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Türsteher</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1c1f24; --mute:#6b7280; --line:#e2e5ea;
+  --ok:#15803d; --okbg:#e7f6ec; --bad:#b91c1c; --badbg:#fdecec; --acc:#1d4ed8; --accbg:#e8eefc;
+  --newbg:#fff7d6; --phone:#20242b;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14161a; --card:#1e2127; --ink:#e8eaee; --mute:#9aa1ad; --line:#2f333b;
+    --ok:#4ade80; --okbg:#173022; --bad:#f87171; --badbg:#3a1d1d; --acc:#8ab4ff; --accbg:#1d2a44;
+    --newbg:#3a3214; --phone:#0b0c0f; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{max-width:480px;margin:0 auto;padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px;min-height:100dvh}
+.goal{font-size:14px;color:var(--mute)}
+.goal b{color:var(--ink)}
+.top{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.top b{color:var(--ink)}
+.err i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid var(--bad);margin-left:3px;vertical-align:-1px}
+.err i.on{background:var(--bad)}
+.phone{background:var(--phone);border-radius:14px;padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap;min-height:52px;align-items:center}
+.phone .lbl{color:#9aa1ad;font-size:12px;width:100%}
+.ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;position:relative;flex:none}
+.ic.big{width:56px;height:56px;border-radius:14px;font-size:24px}
+.ic .bang{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:#ef4444;color:#fff;font-size:12px;display:grid;place-items:center;border:2px solid var(--phone)}
+.ic.fresh{animation:pop .3s ease-out}
+.door{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;gap:12px;align-items:center}
+.head .n{font-weight:800;font-size:19px}
+.head .w{color:var(--mute);font-size:14px}
+.upd{font-size:13px;font-weight:700;color:var(--acc)}
+.from{font-size:14px}
+.from b.badsrc{color:var(--bad)}
+.wants h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;text-align:left;line-height:1.15}
+.chip small{display:block;font-size:11px;color:var(--mute)}
+.chip.new{background:var(--newbg)}
+.chip.struck{text-decoration:line-through;opacity:.55;border-style:dashed}
+.chip:disabled{cursor:default;color:var(--ink)}
+.none{color:var(--mute);font-style:italic}
+.tip{font-size:13px;color:var(--acc)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts button{border:0;border-radius:12px;padding:16px 8px;font-weight:700;font-size:17px}
+.no{background:var(--badbg);color:var(--bad)}
+.yes{background:var(--okbg);color:var(--ok)}
+.fb{border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.fb.good{background:var(--okbg)} .fb.wrong{background:var(--badbg)}
+.fb .h{font-weight:700} .fb.good .h{color:var(--ok)} .fb.wrong .h{color:var(--bad)}
+.next{border:0;border-radius:12px;padding:14px;font-weight:700;background:var(--ink);color:var(--bg)}
+.rules{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px}
+.rules ol{margin:0;padding-left:20px}
+.rules li.new{background:var(--newbg);border-radius:4px}
+.screen{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.screen h1{margin:0;font-size:26px} .screen h2{margin:0;font-size:20px} .screen p{margin:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.res li{margin-bottom:6px}
+.pop{animation:pop .25s ease-out}
+@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.pop,.ic.fresh{animation:none}}
+@media (hover:hover){.acts button:hover,.next:hover{filter:brightness(.95)}.chip:not(:disabled):hover{border-color:var(--acc)}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+"use strict";
+const WISH = {
+  kam:['Kamera','Fotos machen'], mik:['Mikrofon','hört, was du sagst'], kon:['Kontakte','dein Adressbuch'],
+  ort:['Standort','wo du gerade bist'], fot:['Fotos','deine Bilder'], sms:['SMS','Nachrichten lesen und schicken'],
+};
+const RULES = [
+  'Eine App darf nur wollen, was sie für ihre Arbeit braucht. Sonst: abweisen.',
+  'Will sie genau eine Sache zu viel? Tippe die Sache an, um sie zu streichen, und lass die App rein. Zwei oder mehr zu viel: abweisen.',
+  'Nur Apps aus dem App-Store. Kommt eine App über einen Link, bleibt sie draußen. Egal, was sie will.',
+  'Updates: Apps, die schon drin sind, kommen wieder und wollen mehr. Gleiche Regeln wie für neue Apps. „Löschen“ wirft sie vom Handy.',
+];
+const NIGHTS = [
+ {t:'Nacht 1', p:'Heike lädt sich heute Abend Apps aufs Handy. Jede App klopft an deine Tür und sagt, worauf sie zugreifen will.'},
+ {t:'Nacht 2: Streichen', p:'Manche Apps sind nützlich, wollen aber eine Sache zu viel. Heike will sie trotzdem haben.'},
+ {t:'Nacht 3: Woher kommst du?', p:'Apps kommen nicht nur aus dem App-Store. Manche kommen über einen Link in einer SMS oder auf einer Webseite. Dort prüft niemand, was in der App steckt.'},
+ {t:'Nacht 4: Updates', p:'Ein Update ist eine neue Version einer App. Manchmal bringt es auch neue Wünsche mit.'},
+];
+// a: id, n name, w what, c color, want, bad (not needed), src, upd (update of installed), nw new wishes, leak text
+const APPS = [
+ [
+  {n:'Taschenlampe',w:'Macht Licht.',c:'#f59e0b',want:[],bad:[]},
+  {n:'Wetter',w:'Zeigt das Wetter da, wo du gerade bist.',c:'#0ea5e9',want:['ort'],bad:[]},
+  {n:'Lampe Pro',w:'Macht helleres Licht.',c:'#eab308',want:['kon','ort'],bad:['kon','ort'],
+   leak:'Lampe Pro hat Heikes Adressbuch an eine Werbefirma verkauft. Alle ihre Freunde bekommen jetzt Werbe-SMS. Wozu braucht eine Lampe das Adressbuch?'},
+  {n:'Bus-Zeiten',w:'Zeigt, wann der nächste Bus an deiner Haltestelle kommt.',c:'#16a34a',want:['ort'],bad:[]},
+  {n:'Trink-Wecker',w:'Erinnert dich, Wasser zu trinken.',c:'#06b6d4',want:['kon','sms'],bad:['kon','sms'],
+   leak:'Der Trink-Wecker hat an alle Kontakte SMS geschickt: „Gewinne ein Handy, klick hier!“ Heikes Tante hat geklickt.'},
+  {n:'Foto-Filter',w:'Macht deine Fotos bunter.',c:'#db2777',want:['kam','fot'],bad:[]},
+ ],
+ [
+  {n:'Wecker',w:'Weckt dich morgens.',c:'#7c3aed',want:['ort'],bad:['ort'],
+   leak:'Der Wecker hat jeden Morgen gemeldet, wo Heike ist. Eine Werbefirma weiß jetzt, wo sie wohnt und wo sie arbeitet.'},
+  {n:'Kamera',w:'Macht Fotos und Videos.',c:'#475569',want:['kam','fot'],bad:[]},
+  {n:'Navi',w:'Zeigt dir den Weg.',c:'#2563eb',want:['ort','fot'],bad:['fot'],
+   leak:'Das Navi hat alle Fotos hochgeladen, auch die vom Personalausweis. Wozu braucht ein Navi Fotos?'},
+  {n:'Bubble Pop',w:'Ein Spiel: Blasen platzen lassen.',c:'#ec4899',want:['ort','kon','mik'],bad:['ort','kon','mik'],
+   leak:'Bubble Pop hat heimlich mitgehört und alles Gesagte verkauft. Heike bekommt Werbung für Dinge, über die sie nur gesprochen hat.'},
+  {n:'Chat',w:'Schreib und telefonier mit Freunden.',c:'#22c55e',want:['kon','kam','mik'],bad:[]},
+  {n:'Lauf-Tagebuch',w:'Zeichnet auf, wo du joggst.',c:'#f97316',want:['ort','kon'],bad:['kon'],
+   leak:'Das Lauf-Tagebuch hat Heikes Kontakten geschrieben: „Lauf mit mir!“ Mit einem Link zu einem Abo für 9 € im Monat.'},
+ ],
+ [
+  {n:'Paket-Status',w:'Zeigt, wo dein Paket gerade ist.',c:'#a16207',want:[],bad:[],src:'Link in einer SMS',
+   leak:'Die Paket-App war ein Trick. Sie verschickt heimlich SMS an teure Nummern: 40 € mehr auf der Handyrechnung.'},
+  {n:'Bank',w:'Dein Konto. Überweisungen per Foto vom Rechnungs-Code.',c:'#0f766e',want:['kam'],bad:[],src:'App-Store'},
+  {n:'Gratis Gold',w:'Spiel mit unendlich viel Gold.',c:'#ca8a04',want:[],bad:[],src:'Webseite',
+   leak:'„Gratis Gold“ hatte ein verstecktes Programm dabei. Es zeigt alle paar Minuten Werbung über allem, was Heike tut.'},
+  {n:'Übersetzer',w:'Übersetzt, was du sagst oder fotografierst.',c:'#4f46e5',want:['mik','kam'],bad:[],src:'App-Store'},
+  {n:'Rechner',w:'Plus, minus, mal, geteilt.',c:'#64748b',want:['ort'],bad:['ort'],src:'App-Store',
+   leak:'Der Rechner hat bei jeder Rechnung gemeldet, wo Heike gerade ist. Wozu braucht ein Rechner den Standort?'},
+  {n:'Bahn-Ticket',w:'Kauf Fahrkarten, zeigt Abfahrten in der Nähe.',c:'#dc2626',want:['ort','kon'],bad:['kon'],src:'App-Store',
+   leak:'Die Bahn-App hat Heikes ganzes Adressbuch hochgeladen. Wozu braucht ein Ticket die Kontakte?'},
+ ],
+ [
+  {n:'Wetter',w:'Zeigt das Wetter da, wo du gerade bist.',c:'#0ea5e9',want:['ort','mik'],nw:['mik'],bad:['mik'],src:'App-Store',upd:1,
+   leak:'Das Wetter-Update hört jetzt mit. Wozu braucht der Wetterbericht ein Mikrofon?'},
+  {n:'Chat',w:'Schreib und telefonier mit Freunden.',c:'#22c55e',want:['kon','kam','mik'],nw:[],bad:[],src:'App-Store',upd:1},
+  {n:'Video-Anruf',w:'Sieh deine Familie beim Telefonieren.',c:'#0891b2',want:['kam','mik','kon'],bad:[],src:'App-Store'},
+  {n:'Foto-Filter',w:'Macht deine Fotos bunter.',c:'#db2777',want:['kam','fot','kon','ort'],nw:['kon','ort'],bad:['kon','ort'],src:'App-Store',upd:1,
+   leak:'Der Foto-Filter wurde an eine andere Firma verkauft. Das Update schickt jetzt Adressbuch und Standort mit.'},
+  {n:'Pizza-Bote',w:'Bestell Pizza nach Hause.',c:'#ea580c',want:['ort'],bad:[],src:'Link in einer SMS',
+   leak:'Die Pizza-App aus der SMS war gefälscht. Sie hat Heikes Kreditkarte gespeichert und 300 € abgebucht.'},
+  {n:'Bus-Zeiten',w:'Zeigt, wann der nächste Bus kommt.',c:'#16a34a',want:['ort','sms'],nw:['sms'],bad:['sms'],src:'App-Store',upd:1,
+   leak:'Die Bus-App liest jetzt Heikes SMS mit, auch die Codes von der Bank.'},
+ ],
+];
+const S = window.__proto = {phase:'intro', night:0, idx:0, installed:[], struck:[], errors:0, log:[], pendingLeaks:[], fb:null, saved:null, total:0};
+const $=s=>document.querySelector(s), app=$('#app');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function expect(a, night){ // correct action
+  if(night>=2 && a.src && a.src!=='App-Store') return {act:'out'};
+  if(a.bad.length===0) return {act:'in', strike:[]};
+  if(night===0 || a.bad.length>=2) return {act:'out'};
+  return {act:'in', strike:a.bad.slice()};
+}
+function cur(){ return APPS[S.night][S.idx]; }
+S.expect = ()=>expect(cur(), S.night);
+
+function phoneHTML(){
+  const icons = S.installed.map(x=>`<div class="ic ${x.fresh?'fresh':''}" style="background:${x.c}" title="${x.n}">${x.n[0]}${x.leaked?'<span class="bang">!</span>':''}</div>`).join('');
+  return `<div class="phone"><div class="lbl">Heikes Handy</div>${icons||'<span class="lbl" style="width:auto">noch leer</span>'}</div>`;
+}
+function topHTML(){
+  return `<div class="goal">Ziel: <b>Lass nur Apps rein, die nur wollen, was sie brauchen.</b> Höchstens 2 Fehler pro Nacht.</div>
+  <div class="top"><span><b>${NIGHTS[S.night].t.split(':')[0]}</b> · App ${Math.min(S.idx+1,APPS[S.night].length)} von ${APPS[S.night].length}</span>
+  <span class="err">Fehler ${[0,1,2].map(i=>`<i class="${i<S.errors?'on':''}"></i>`).join('')}</span></div>`;
+}
+function rulesHTML(){
+  return `<div class="rules"><ol>${RULES.slice(0,S.night+1).map((r,i)=>`<li class="${i===S.night&&S.night>0?'new':''}">${r}</li>`).join('')}</ol></div>`;
+}
+function render(){
+  if(S.phase==='intro') return renderIntro();
+  if(S.phase==='nightIntro') return renderNightIntro();
+  if(S.phase==='nightEnd') return renderNightEnd();
+  if(S.phase==='end') return renderEnd();
+  const a=cur(), canStrike=S.night>=1 && S.phase==='door';
+  const chips = a.want.length ? a.want.map(k=>`<button class="chip ${a.nw&&a.nw.includes(k)?'new':''} ${S.struck.includes(k)?'struck':''}" data-k="${k}" ${canStrike?'':'disabled'}>${WISH[k][0]}<small>${WISH[k][1]}</small></button>`).join('') : '<span class="none">nichts</span>';
+  let body;
+  if(S.phase==='door'){
+    body = `<div class="acts"><button class="no" id="no">${a.upd?'Löschen':'Abweisen'}</button><button class="yes" id="yes">${a.upd?'Update rein':'Reinlassen'}</button></div>`;
+  } else {
+    const f=S.fb;
+    body = `<div class="fb ${f.good?'good':'wrong'} pop"><div class="h">${f.h}</div><div>${f.t}</div></div>${f.good?'':'<button class="next" id="nx">Weiter</button>'}`;
+  }
+  app.innerHTML = `${topHTML()}${phoneHTML()}
+   <div class="door ${S.phase==='door'?'pop':''}">
+     ${a.upd?'<div class="upd">Update für eine App, die schon drin ist</div>':''}
+     <div class="head"><div class="ic big" style="background:${a.c}">${a.n[0]}</div><div><div class="n">${a.n}</div><div class="w">${a.w}</div></div></div>
+     ${S.night>=2?`<div class="from">Kommt aus: <b class="${a.src!=='App-Store'?'badsrc':''}">${a.src}</b></div>`:''}
+     <div class="wants"><h4>${a.upd?'Will jetzt Zugriff auf (neu ist gelb):':'Will Zugriff auf:'}</h4><div class="chips">${chips}</div></div>
+     ${canStrike&&S.night===1&&S.idx<2?'<div class="tip">Tippe eine Sache an, um sie zu streichen.</div>':''}
+   </div>${body}${rulesHTML()}`;
+  S.installed.forEach(x=>x.fresh=false);
+  if(S.phase==='door'){
+    $('#yes').onclick=()=>decide('in'); $('#no').onclick=()=>decide('out');
+    document.querySelectorAll('.chip[data-k]').forEach(b=>b.onclick=()=>{ if(!canStrike) return; const k=b.dataset.k;
+      S.struck = S.struck.includes(k)? S.struck.filter(x=>x!==k) : [...S.struck,k]; render(); });
+  } else if(!S.fb.good){ $('#nx').onclick=next; }
+}
+function decide(act){
+  const a=cur(), e=expect(a,S.night); S.total++;
+  let fb;
+  if(act==='out'){
+    if(e.act==='out') fb={good:1,h:'Richtig abgewiesen.',t:a.upd?`${a.n} ist vom Handy runter.`:`${a.n} bleibt draußen.`};
+    else { fb={good:0,h:'Heike ärgert sich.',t:`„Ich wollte doch ${a.upd?'meine':'die'} ${a.n}-App! ${a.bad.length?'Die wollte nur eine Sache zu viel, die hättest du streichen können.':'Die wollte doch nur, was sie braucht.'}“`};
+      if(a.upd) S.installed=S.installed.filter(x=>x.n!==a.n); }
+    if(e.act==='out' && a.upd) S.installed=S.installed.filter(x=>x.n!==a.n);
+  } else {
+    const needStruck = S.struck.filter(k=>!a.bad.includes(k));
+    const leftBad = a.bad.filter(k=>!S.struck.includes(k));
+    let inst = S.installed.find(x=>x.n===a.n);
+    if(!inst){ inst={n:a.n,c:a.c,fresh:true}; S.installed.push(inst); }
+    if(needStruck.length){
+      fb={good:0,h:'Die App geht nicht.',t:`Ohne ${needStruck.map(k=>WISH[k][0]).join(' und ')} kann ${a.n} nicht arbeiten. Heike: „Die ist ja kaputt!“`};
+    } else if(e.act==='out' || leftBad.length){
+      S.pendingLeaks.push({app:a, inst, at:S.idx+2});
+      fb={good:1,h:'Drin.',t:`${a.n} ist jetzt auf dem Handy.`}; // Folge kommt später
+    } else fb={good:1,h:S.struck.length?'Drin, ohne '+S.struck.map(k=>WISH[k][0]).join(', ')+'.':'Drin.',t:`${a.n} ist jetzt auf dem Handy.`};
+  }
+  if(!fb.good){ S.errors++; S.log.push(fb.h+' '+a.n); }
+  S.fb=fb; S.phase='fb'; render();
+  if(fb.good) setTimeout(next, RM?300:700);
+}
+function next(){
+  if(S.phase!=='fb') return;
+  S.idx++; S.struck=[];
+  // fällige Datenpannen
+  const due = S.pendingLeaks.filter(l=>l.at<=S.idx || S.idx>=APPS[S.night].length);
+  if(due.length){ const l=due[0]; S.pendingLeaks=S.pendingLeaks.filter(x=>x!==l); return showLeak(l); }
+  if(S.idx>=APPS[S.night].length){ S.phase='nightEnd'; return render(); }
+  S.phase='door'; render();
+}
+function showLeak(l){
+  S.errors++; l.inst.leaked=true; S.log.push('Panne: '+l.app.n);
+  S.idx--; // Anzeige bleibt beim vorigen Stand, next() zählt wieder hoch
+  S.fb={good:0,h:`Panne! ${l.app.n} hat zugeschlagen.`,t:l.app.leak};
+  S.phase='fb';
+  app.innerHTML = `${topHTML()}${phoneHTML()}<div class="fb wrong pop"><div class="h">${S.fb.h}</div><div>${S.fb.t}</div></div><button class="next" id="nx">Weiter</button>${rulesHTML()}`;
+  $('#nx').onclick=next;
+}
+function startNight(){
+  S.saved = S.installed.map(x=>({...x})); S.idx=0; S.errors=0; S.log=[]; S.pendingLeaks=[]; S.struck=[]; S.phase='nightIntro'; render();
+}
+function renderIntro(){
+  app.innerHTML=`<div class="screen"><h1>Türsteher</h1>
+   <p class="big">Du bist der Türsteher für Heikes neues Handy. Jede App muss an dir vorbei.</p>
+   <div class="box"><p>Eine App sagt dir, worauf sie zugreifen will: Kamera, Adressbuch, Standort und so weiter. Das nennt man <b>Berechtigungen</b>.</p>
+   <p>Du entscheidest: reinlassen oder abweisen. Lass keinen Betrüger rein. Aber weis auch keine gute App ab, die Heike haben will.</p></div>
+   <button class="next" id="go">Tür auf</button></div>`;
+  $('#go').onclick=startNight;
+}
+function renderNightIntro(){
+  const n=NIGHTS[S.night];
+  app.innerHTML=`${phoneHTML()}<div class="screen"><h2>${n.t}</h2><p>${n.p}</p>
+   <div class="box"><b>${S.night?'Neue Regel':'Die Regel'}</b><p>${RULES[S.night]}</p></div>
+   <button class="next" id="go">Los</button></div>`;
+  $('#go').onclick=()=>{S.phase='door'; render();};
+}
+function renderNightEnd(){
+  const ok=S.errors<=2;
+  app.innerHTML=`${phoneHTML()}<div class="screen"><h2>${NIGHTS[S.night].t.split(':')[0]} ${ok?'geschafft':'ging schief'}</h2>
+   <p>${S.errors===0?'Kein einziger Fehler.':S.errors+' Fehler.'} ${ok?'':'Mehr als 2: Diese Nacht nochmal.'}</p>
+   ${S.log.length?`<ul class="res">${S.log.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}
+   <button class="next" id="go">${ok?(S.night<3?'Nächste Nacht':'Fertig'):'Nochmal'}</button></div>`;
+  $('#go').onclick=()=>{
+    if(!ok){ S.installed=S.saved.map(x=>({...x})); return startNight(); }
+    S.installed.forEach(x=>x.leaked=false);
+    S.night++; if(S.night>=4){ S.phase='end'; return render(); } startNight();
+  };
+}
+function renderEnd(){
+  app.innerHTML=`<div class="screen"><h1>Feierabend, Türsteher!</h1>
+   <p class="big">Heikes Handy ist voll mit Apps, die nur tun, was sie sollen.</p>
+   <div class="box"><b>Was steckt dahinter?</b>
+   <p>Jedes Handy fragt dich genau so: „Darf diese App auf deine Kamera, deine Kontakte, deinen Standort zugreifen?“ Das sind Berechtigungen.</p>
+   <p>Du kannst jede einzeln verbieten, auch später noch in den Einstellungen. Eine App, die mehr will als sie braucht, verdient oft Geld mit deinen Daten.</p>
+   <p>Apps aus Links in SMS oder von Webseiten hat niemand geprüft. Und nach einem Update lohnt ein zweiter Blick: Wünsche können dazukommen.</p></div>
+   <button class="next" id="go">Nochmal spielen</button></div>`;
+  $('#go').onclick=()=>location.reload();
+}
+render();
+</script>
+</body>
+</html>

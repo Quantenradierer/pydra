@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chefsache</title>
+<style>
+:root{--bg:#f4f1ea;--fg:#1d1d1f;--mut:#6b6b70;--card:#fff;--line:#ddd6c8;--track:#e4ded2;--btn:#fff;--bad:#c62828;--good:#2e7d32;--mix:#a86400;--badbg:#fde8e8;--goodbg:#e5f4e7;--mixbg:#fdf0dc;--shadow:0 6px 24px rgba(0,0,0,.10)}
+@media (prefers-color-scheme:dark){:root{--bg:#16161a;--fg:#ececef;--mut:#9a9aa2;--card:#25252b;--line:#3a3a43;--track:#33333b;--btn:#25252b;--bad:#ef7070;--good:#62c47e;--mix:#e3a24a;--badbg:#3a2224;--goodbg:#1f3325;--mixbg:#3a2f1c;--shadow:0 6px 24px rgba(0,0,0,.5)}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#app{height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;padding:10px 16px calc(14px + env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:var(--mut);padding:0 2px}
+.top b{color:var(--fg)}
+.prog{height:4px;background:var(--track);border-radius:2px;margin:6px 0 10px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--fg);width:0;transition:width .3s}
+.bars{display:flex;justify-content:space-between;gap:6px}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dot{height:14px;display:flex;align-items:center;justify-content:center}
+.dot i{display:block;border-radius:50%;background:var(--fg);width:0;height:0;transition:width .12s,height .12s}
+.dot i.sm{width:7px;height:7px}.dot i.lg{width:13px;height:13px}
+.ico{width:38px;height:38px;color:var(--fg)}
+.ico svg{width:100%;height:100%;display:block}
+.track{position:relative;width:100%;max-width:80px;height:14px;border-radius:7px;background:var(--track);overflow:hidden}
+.track i{position:absolute;left:0;top:0;bottom:0;background:var(--fg);border-radius:7px;transition:width .35s}
+.track::before,.track::after{content:"";position:absolute;top:0;bottom:0;width:20%;z-index:1;pointer-events:none}
+.track::before{left:0;background:repeating-linear-gradient(90deg,transparent 0 2px,rgba(198,40,40,.18) 2px 4px)}
+.track::after{right:0;background:repeating-linear-gradient(90deg,transparent 0 2px,rgba(198,40,40,.18) 2px 4px)}
+.bar.danger .track i{background:var(--bad)}
+.bar.danger .lbl{color:var(--bad);font-weight:600}
+.lbl{font-size:13.5px;color:var(--mut);display:flex;align-items:center;gap:3px;min-height:18px}
+.delta{font-size:12px;font-weight:700;opacity:0;transition:opacity .2s}
+.delta.up{color:var(--good)}.delta.dn{color:var(--bad)}.delta.on{opacity:1}
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;position:relative}
+.card{width:100%;max-width:380px;background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:20px 18px 24px;min-height:300px;touch-action:none;user-select:none;-webkit-user-select:none;position:relative;cursor:grab;will-change:transform}
+.card.anim{transition:transform .25s ease,opacity .25s ease}
+.band{margin:-4px -4px 12px;padding:7px 10px;border-radius:10px;font-size:13.5px;line-height:1.3}
+.band.bad{background:var(--badbg);color:var(--bad)}.band.good{background:var(--goodbg);color:var(--good)}.band.mix{background:var(--mixbg);color:var(--mix)}
+.who{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px;flex:none}
+.who b{display:block;font-size:17px}.who span{font-size:14px;color:var(--mut)}
+.txt{font-size:19px;line-height:1.45;margin:0}
+.choice{position:absolute;top:-14px;padding:6px 12px;border-radius:12px;background:var(--fg);color:var(--bg);font-weight:600;font-size:15px;opacity:0;transition:opacity .1s;max-width:70%;pointer-events:none}
+.choice.l{left:10px}.choice.r{right:10px}
+.choice.on{opacity:1}
+.hint{min-height:40px;font-size:14px;color:var(--mut);text-align:center;padding:10px 8px 0;line-height:1.35}
+.hint.warn{color:var(--bad);font-weight:600}
+.btns{display:flex;gap:10px}
+.btns button{flex:1;min-height:60px;border-radius:14px;border:1.5px solid var(--line);background:var(--btn);color:var(--fg);font:inherit;font-size:15.5px;font-weight:600;padding:8px 10px;line-height:1.25;touch-action:manipulation}
+.btns button:active,.btns button.pre{border-color:var(--fg)}
+@media (hover:hover){.btns button:hover{border-color:var(--fg)}}
+.end{width:100%;max-width:380px;background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:20px 18px}
+.end h1{font-size:22px;margin:0 0 8px}
+.end p{margin:0 0 12px;font-size:16px}
+.end h2{font-size:15px;margin:14px 0 6px;color:var(--mut);font-weight:600}
+.end ul{list-style:none;padding:0;margin:0;font-size:14px}
+.end li{padding:6px 0;border-top:1px solid var(--line);line-height:1.35}
+.end li b.good{color:var(--good)}.end li b.bad{color:var(--bad)}.end li b.mix{color:var(--mix)}
+.again{margin-top:14px;width:100%;min-height:54px;border-radius:14px;border:0;background:var(--fg);color:var(--bg);font:inherit;font-weight:700;font-size:17px}
+@media (prefers-reduced-motion:reduce){.card.anim,.track i,.prog i,.dot i{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><span id="week"></span><span>Ziel: ein Jahr</span></div>
+  <div class="prog"><i id="prog"></i></div>
+  <div class="bars" id="bars"></div>
+  <div class="stage" id="stage"></div>
+  <div class="hint" id="hint"></div>
+  <div class="btns" id="btns"></div>
+</div>
+<script>
+'use strict';
+const MAX = 20, START = 10, TURNS = 26;
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const ICONS = {
+  g: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 10.5h6M7 13.5h6"/></svg>',
+  s: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></svg>',
+  k: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h2.5l2.2 11h10.5l2-8H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>',
+  t: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 19c.5-3.5 2.8-5.5 5.5-5.5s5 2 5.5 5.5M14.5 14.2c.8-.5 1.6-.7 2.5-.7 2.2 0 3.8 1.6 4.2 4.5"/></svg>'
+};
+const BARS = [{k:'g',n:'Geld'},{k:'s',n:'Sicherheit'},{k:'k',n:'Kunden'},{k:'t',n:'Team'}];
+
+const P = {
+  chefin:['Frau Berg','Chefin','#7b5ea7'], tom:['Tom','Entwickler','#2f6fd6'],
+  klein:['Herr Klein','Buchhaltung','#8a6d3b'], lea:['Lea','Vertrieb','#c43d50'],
+  ayse:['Ayşe','Kundendienst','#2a8f66'], jonas:['Jonas','Azubi','#d06a12'],
+  amt:['Datenschutz-Behörde','Brief','#5a5a66'], anwalt:['Kanzlei Dr. Roth','Brief','#5a5a66']
+};
+
+// ---------- Karten ----------
+const INTRO = {id:'intro', who:'chefin',
+  text:'Willkommen! Ab heute leitest du unsere IT. Oben siehst du vier Balken. Keiner darf leer werden – aber auch nicht ganz voll. Entscheide, indem du die Karte nach links oder rechts ziehst.',
+  one:true, l:{t:'Los geht’s', fx:{}}, r:{t:'Los geht’s', fx:{}}};
+
+// Karten mit späterer Folge
+const RISKY = [
+ {id:'backup', who:'tom', text:'Alle Bestellungen liegen auf einer einzigen Festplatte im Server. Eine zweite Kopie an einem anderen Ort heißt Backup. Kostet 50 € im Monat.',
+  l:{t:'Zu teuer', fx:{g:+1}, set:{backup:false}, then:['disk',4], why:'Backup gestrichen'},
+  r:{t:'Backup machen', fx:{g:-1,s:+2}, safe:1, set:{backup:true}, then:['disk',5], why:'Backup gemacht'}},
+ {id:'update', who:'tom', text:'Für unser Shop-Programm gibt es ein Update. Es stopft ein Loch, durch das Fremde einbrechen könnten. Dafür ist der Shop heute Nacht zwei Stunden offline.',
+  l:{t:'Später', fx:{k:+1}, set:{patched:false}, then:['hack',4], why:'Update verschoben'},
+  r:{t:'Heute Nacht', fx:{k:-1,s:+2,t:-1}, safe:1, set:{patched:true}, then:['hack',4], why:'Update installiert'}},
+ {id:'password', who:'jonas', text:'Alle im Büro benutzen dasselbe Passwort: „firma123“. Soll jeder ein eigenes, langes bekommen? Ein Passwort-Manager – ein Programm – merkt sie sich für alle.',
+  l:{t:'Lass es so', fx:{t:+1}, then:['pwleak',4], why:'Alle behalten „firma123“'},
+  r:{t:'Eigene Passwörter', fx:{t:-2,s:+3,g:-1}, safe:1}},
+ {id:'release', who:'lea', text:'Die neue Bezahl-Funktion ist fertig. Tom will sie noch eine Woche testen. Ich habe sie den Kunden aber für Montag versprochen!',
+  l:{t:'Erst testen', fx:{k:-2,s:+1,t:+1}, safe:1},
+  r:{t:'Montag raus', fx:{k:+2}, then:['bug',3], why:'Ohne Test veröffentlicht'}},
+ {id:'debt', who:'tom', text:'Unser Code ist voller schneller Notlösungen. Jetzt dauert jede Änderung doppelt so lang – man nennt das technische Schulden. Gib mir einen Monat zum Aufräumen, ohne neue Funktionen.',
+  l:{t:'Keine Zeit', fx:{k:+1,t:-1}, then:['debtdue',5], why:'Nicht aufgeräumt'},
+  r:{t:'Aufräumen', fx:{k:-2,t:+2}, safe:1}},
+ {id:'server', who:'klein', text:'Unser Server im Keller ist alt. Ein neuer kostet 8.000 € auf einmal. Oder wir mieten Rechner bei einem großen Anbieter im Internet, der „Cloud“: 300 € im Monat.',
+  l:{t:'Eigener Server', fx:{g:-3,s:+1}, set:{cloud:false}, then:['serverlater',5], why:'Eigener Server im Keller', safe:1},
+  r:{t:'Cloud mieten', fx:{g:-1}, set:{cloud:true}, then:['serverlater',5], why:'Server in der Cloud', safe:1}},
+ {id:'outsource', who:'chefin', text:'Eine Agentur im Ausland baut uns die App zum halben Preis. Oder wir stellen eine eigene Entwicklerin ein – teurer, aber sie bleibt.',
+  l:{t:'Agentur', fx:{g:-2,k:+1}, then:['agency',5], why:'App von der Agentur'},
+  r:{t:'Einstellen', fx:{g:-3,t:+2}, safe:1}},
+ {id:'monitoring', who:'ayse', text:'Fällt der Shop aus, merken wir das erst, wenn Kunden anrufen. Ein Programm, das ihn jede Minute prüft und sofort Alarm schlägt, kostet 20 € im Monat. Das heißt Monitoring.',
+  l:{t:'Brauchen wir nicht', fx:{g:+1}, set:{mon:false}, then:['outage',4], why:'Kein Monitoring'},
+  r:{t:'Einrichten', fx:{g:-1,s:+1}, safe:1, set:{mon:true}, then:['outage',4], why:'Monitoring eingerichtet'}},
+ {id:'mailing', who:'lea', text:'Ich will allen Kunden Werbung mailen – auch denen, die nie Ja dazu gesagt haben. Das bringt sicher Umsatz!',
+  l:{t:'Nur an die mit Ja', fx:{g:+1,t:-1}, safe:1},
+  r:{t:'An alle', fx:{g:+3,k:-1}, then:['abmahnung',4], why:'Werbung an alle gemailt'}},
+ {id:'phishing', who:'klein', text:'Eine Mail von der Chefin: „Überweisen Sie sofort 9.800 € an diesen neuen Lieferanten. Keine Rückfragen, ich sitze im Flugzeug.“',
+  l:{t:'Überweisen', fx:{t:+1}, then:['fakeboss',2], why:'9.800 € überwiesen'},
+  r:{t:'Erst anrufen', fx:{t:-1}, safe:1, then:['fakegood',2], why:'Erst angerufen'}},
+ {id:'remote', who:'lea', text:'Wir wollen von zu Hause arbeiten. Jonas kann den Büro-Rechner einfach fürs Internet öffnen. Sicherer wäre ein geschützter Tunnel, ein VPN – dauert aber zwei Wochen.',
+  l:{t:'Einfach öffnen', fx:{t:+3}, then:['ransom',4], why:'Büro-Rechner offen im Internet'},
+  r:{t:'VPN, zwei Wochen', fx:{t:+1,g:-1,s:+1}, safe:1}},
+ {id:'laptop', who:'lea', text:'Ich fahre mit dem Laptop zum Kunden. Soll Jonas die Festplatte verschlüsseln? Dann kann ein Dieb nichts darauf lesen. Dauert eine Stunde.',
+  l:{t:'Keine Zeit', fx:{k:+1}, set:{enc:false}, then:['stolen',3], why:'Laptop nicht verschlüsselt'},
+  r:{t:'Verschlüsseln', fx:{s:+2,t:-1}, safe:1, set:{enc:true}, then:['stolen',3], why:'Laptop verschlüsselt'}},
+];
+
+// Karten ohne spätere Folge (Druck auf die Balken)
+const PLAIN = [
+ {id:'app', who:'lea', text:'Die Kunden wollen eine Handy-App. Bauen wir die bis Weihnachten?',
+  l:{t:'Nein, erst der Shop', fx:{k:-2,t:+1}}, r:{t:'Ja, Vollgas', fx:{k:+3,t:-3}}},
+ {id:'konferenz', who:'tom', text:'Darf ich auf eine Fachkonferenz? Dort lerne ich, was es Neues gibt. 1.500 € mit Hotel.',
+  l:{t:'Nein', fx:{t:-2,g:+1}}, r:{t:'Ja, fahr hin', fx:{g:-2,t:+2}}},
+ {id:'hire', who:'chefin', text:'Du darfst eine Stelle besetzen: ein erfahrener Profi oder zwei Berufseinsteiger, die erst lernen müssen.',
+  l:{t:'Ein Profi', fx:{g:-2,s:+1,k:+1}}, r:{t:'Zwei Einsteiger', fx:{g:-2,t:+3}}},
+ {id:'opensource', who:'klein', text:'Wir brauchen ein Rechnungsprogramm. Eins ist kostenlos, jeder darf seinen Bauplan lesen und verbessern – das heißt Open Source. Das andere kostet 2.000 € im Jahr, mit Hotline.',
+  l:{t:'Open Source', fx:{g:+1,t:-1}}, r:{t:'Mit Hotline', fx:{g:-3,t:+1}}},
+ {id:'support', who:'ayse', text:'Es kommen 60 Anfragen am Tag. Allein schaffe ich das nicht mehr.',
+  l:{t:'Musst du schaffen', fx:{t:-3,k:-1}}, r:{t:'Hilfe einstellen', fx:{g:-3,t:+2,k:+1}}},
+ {id:'bigclient', who:'lea', text:'Ein großer Kunde will bei uns bestellen – aber nur, wenn wir seine 80 Fragen zur Sicherheit beantworten. Das kostet Tom eine Woche.',
+  l:{t:'Lass ihn ziehen', fx:{k:-1,t:+1}}, r:{t:'Machen wir', fx:{t:-2,k:+2,g:+3}}},
+ {id:'bonus', who:'chefin', text:'Gutes Quartal! 5.000 € sind übrig. Wofür?',
+  l:{t:'Bonus fürs Team', fx:{t:+3,g:-1}}, r:{t:'Auf die hohe Kante', fx:{g:+3,t:-1}}},
+ {id:'wifi', who:'jonas', text:'Besucher fragen nach dem WLAN-Passwort. Geb ich ihnen einfach unseres? Dann sind sie im selben Netz wie unsere Rechner.',
+  l:{t:'Ja, ist einfacher', fx:{k:+1,s:-3}}, r:{t:'Eigenes Gäste-WLAN', fx:{g:-1,s:+1}}},
+ {id:'auftrag', who:'chefin', text:'Großauftrag! Ein Kunde zahlt 20.000 €, wenn sein Online-Shop in drei Wochen steht.',
+  l:{t:'Zu knapp, ablehnen', fx:{t:+1,g:-1}}, r:{t:'Annehmen', fx:{g:+4,t:-3}}},
+ {id:'preise', who:'klein', text:'Sollen wir die Preise im Shop um 10 % erhöhen? Alles ist teurer geworden.',
+  l:{t:'Lieber nicht', fx:{g:-1,k:+1}}, r:{t:'Erhöhen', fx:{g:+3,k:-3}}},
+];
+
+// Folgekarten: werden aus dem Zustand gebaut
+const LATER = {
+ disk: st => st.flags.backup ? {who:'tom', tone:'good', sum:'Festplatte kaputt – Backup rettet alles',
+   text:'Die Festplatte im Server ist kaputt. Festplatten halten nicht ewig. Zum Glück gibt es das Backup: Nach einer Stunde läuft alles wieder.',
+   one:true, l:{t:'Puh. Weiter', fx:{k:+1,t:+1}}}
+  : {who:'tom', tone:'bad', sum:'Festplatte kaputt – zwei Jahre Bestellungen weg',
+   text:'Die Festplatte im Server ist kaputt. Ohne Backup sind alle Bestellungen der letzten zwei Jahre weg.',
+   l:{t:'Kunden ehrlich sagen', fx:{k:-4,t:-1}}, r:{t:'Datenretter, 3.000 €', fx:{g:-5,k:-1}}},
+ hack: st => st.flags.patched ? {who:'ayse', tone:'good', sum:'Einbruchswelle – euer Shop war dicht',
+   text:'In den Nachrichten: Hunderte Shops wurden ausgeraubt – durch genau das Loch, das dein Update gestopft hat. Bei uns: nichts passiert.',
+   one:true, l:{t:'Gut gemacht', fx:{s:+1,k:+1}}}
+  : {who:'ayse', tone:'bad', sum:'Einbruch durchs ungestopfte Loch',
+   text:'Jemand ist in den Shop eingebrochen – durch genau das Loch, das das Update gestopft hätte. Er hat 2.000 Kundenadressen kopiert.',
+   l:{t:'Leise flicken', fx:{s:+2}, then:['fine',3], why:'Einbruch verschwiegen'}, r:{t:'Melden, Kunden warnen', fx:{k:-3,s:+2,g:-1}}},
+ fine: st => ({who:'amt', tone:'bad', sum:'Bußgeld 10.000 €',
+   text:'Sie haben einen Datendiebstahl verschwiegen. In der EU muss man so etwas innerhalb von drei Tagen melden. Bußgeld: 10.000 €.',
+   l:{t:'Zahlen', fx:{g:-6}}, r:{t:'Anwalt nehmen', fx:{g:-4,t:-2}}}),
+ pwleak: st => ({who:'ayse', tone:'bad', sum:'Ex-Mitarbeiter loggt sich ein',
+   text:'Ein Mitarbeiter, der vor Monaten gegangen ist, hat sich mit „firma123“ eingeloggt und alle Preise auf 1 € gesetzt. 300 Bestellungen über Nacht.',
+   l:{t:'Alle stornieren', fx:{k:-4}}, r:{t:'Liefern, Verlust schlucken', fx:{g:-5,k:+1}}}),
+ bug: st => ({who:'ayse', tone:'bad', sum:'Jede Bestellung doppelt abgebucht',
+   text:'Die neue Bezahl-Funktion hat einen Fehler: Seit Montag wird jede Bestellung doppelt abgebucht. Ein Test hätte das gezeigt. Die Telefone glühen.',
+   l:{t:'Wochenende durcharbeiten', fx:{t:-3,k:+1}}, r:{t:'Funktion abschalten', fx:{k:-3}}}),
+ debtdue: st => ({who:'tom', tone:'bad', sum:'Kleine Änderung, große Panne',
+   text:'Ich sollte nur eine Farbe im Warenkorb ändern. Jetzt geht die Bezahlung nicht mehr. Im alten Code hängt alles an allem.',
+   l:{t:'Überstunden', fx:{t:-3,k:+1}}, r:{t:'Kunden vertrösten', fx:{k:-3}}}),
+ serverlater: st => st.flags.cloud ? {who:'klein', tone:'mix', sum:'Cloud-Rechnung dreimal so hoch',
+   text:'Die Cloud-Rechnung ist dreimal so hoch wie geplant. Ein Test-Rechner lief monatelang unbenutzt weiter – und die Cloud rechnet jede Minute ab.',
+   l:{t:'Bezahlen', fx:{g:-3}}, r:{t:'Kosten-Alarm einrichten', fx:{g:-1,t:-1}}}
+  : {who:'tom', tone:'mix', sum:'Stromausfall legt Keller-Server lahm',
+   text:'Stromausfall im Viertel. Unser Server im Keller ist aus, der Shop mit ihm. Ein großer Anbieter hätte Notstrom gehabt.',
+   l:{t:'Notstrom-Gerät kaufen', fx:{g:-2}}, r:{t:'Warten', fx:{k:-3}}},
+ agency: st => ({who:'ayse', tone:'bad', sum:'App kaputt, Agentur weg',
+   text:'Die App stürzt beim Bezahlen ab. Die Agentur ist längst beim nächsten Projekt und antwortet nicht. Niemand bei uns kennt den Code.',
+   l:{t:'Agentur teuer zurückholen', fx:{g:-4}}, r:{t:'Tom arbeitet sich ein', fx:{t:-3,k:-1}}}),
+ outage: st => st.flags.mon ? {who:'tom', tone:'good', sum:'Nächtlicher Ausfall nach 10 Minuten behoben',
+   text:'Nachts um drei fiel der Shop aus. Das Monitoring hat mich geweckt, nach zehn Minuten lief alles wieder. Kaum ein Kunde hat es gemerkt.',
+   one:true, l:{t:'Weiter', fx:{t:-1,k:+1}}}
+  : {who:'ayse', tone:'bad', sum:'Shop die ganze Nacht offline',
+   text:'Der Shop war die ganze Nacht offline. Gemerkt hat es erst ein Kunde heute früh – und der schimpft jetzt im Internet.',
+   l:{t:'Entschuldigen + Gutschein', fx:{g:-2,k:-1}}, r:{t:'Aussitzen', fx:{k:-4}}},
+ abmahnung: st => ({who:'anwalt', tone:'bad', sum:'Abmahnung wegen Werbe-Mail',
+   text:'Unser Mandant hat Werbung bekommen, ohne je zuzustimmen. Das ist in der EU verboten. Die Abmahnung kostet 4.000 €.',
+   l:{t:'Zahlen', fx:{g:-4}}, r:{t:'Vor Gericht gehen', fx:{g:-2,t:-2,k:-1}}}),
+ fakeboss: st => ({who:'chefin', tone:'bad', sum:'9.800 € an Betrüger',
+   text:'Ich bin zurück – und ich habe nie so eine Mail geschickt! Betrüger können den Absender fälschen. Die 9.800 € sind weg.',
+   l:{t:'Abhaken', fx:{g:-6}}, r:{t:'Alle schulen', fx:{g:-6,s:+2,t:-1}}}),
+ fakegood: st => ({who:'chefin', tone:'good', sum:'Gefälschte Chef-Mail erkannt',
+   text:'Die Mail war gar nicht von mir! Betrüger können den Absender fälschen. Gut, dass Herr Klein angerufen hat.',
+   one:true, l:{t:'Weiter', fx:{s:+1,t:+1}}}),
+ ransom: st => st.flags.backup ? {who:'tom', tone:'good', sum:'Erpresser – Backup rettet die Daten',
+   text:'Erpresser sind über den offenen Büro-Rechner eingedrungen und haben alle Dateien unlesbar gemacht. Sie wollen 20.000 €. Aber wir haben ein Backup!',
+   extra:true, one:true, l:{t:'Backup zurückspielen', fx:{k:-1,t:-1,s:+1}}}
+  : {who:'tom', tone:'bad', sum:'Erpresser machen alle Dateien unlesbar',
+   text:'Erpresser sind über den offenen Büro-Rechner eingedrungen und haben alle Dateien unlesbar gemacht. Für den Schlüssel wollen sie 20.000 €. Ein Backup haben wir nicht.',
+   l:{t:'Zahlen', fx:{g:-7}}, r:{t:'Alles neu aufbauen', fx:{k:-4,t:-3}}},
+ stolen: st => st.flags.enc ? {who:'lea', tone:'good', sum:'Laptop geklaut – Daten sicher',
+   text:'Mir wurde im Zug der Laptop geklaut! Aber er ist verschlüsselt: Der Dieb sieht nur Zeichensalat.',
+   one:true, l:{t:'Neuen kaufen', fx:{g:-1}}}
+  : {who:'lea', tone:'bad', sum:'Laptop mit Kundenverträgen geklaut',
+   text:'Mir wurde im Zug der Laptop geklaut. Darauf: alle Kundenverträge, offen lesbar für jeden.',
+   l:{t:'Kunden informieren', fx:{k:-3,s:+1}}, r:{t:'Hoffen, dass nichts passiert', fx:{s:-4}}},
+};
+
+const ENDINGS = {
+ g0:'Das Geld ist alle. Die Firma gibt die IT an einen Billig-Anbieter ab – und dich gleich mit.',
+ g20:'Du sparst und sparst. Die Chefin fragt: „Wofür brauchen wir dann eine IT-Abteilung?“ Dein Budget geht an den Vertrieb.',
+ s0:'Die Firma ist so unsicher, dass Fremde ein und aus gehen. Die Versicherung kündigt – und die Chefin kündigt dir.',
+ s20:'Drei Passwörter, zwei Handy-Codes und ein Fingerabdruck, nur um eine E-Mail zu lesen. Niemand kann mehr arbeiten.',
+ k0:'Die Kunden sind weg. Ohne Kunden kein Geld, ohne Geld keine IT.',
+ k20:'Du hast den Kunden alles versprochen. Jetzt wollen sie alles sofort, und die Firma bricht unter den Zusagen zusammen.',
+ t0:'Das Team kündigt geschlossen. Ohne Leute läuft kein einziger Rechner.',
+ t20:'Das Team liebt dich – und macht nur noch, worauf es Lust hat. Seit Wochen ist nichts fertig geworden.'
+};
+
+// ---------- Zustand ----------
+let st;
+const $ = id => document.getElementById(id);
+const weekOf = turn => 1 + Math.round(turn * 51 / (TURNS - 1));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function newGame() {
+  st = { bars:{g:START,s:START,k:START,t:START}, turn:0, flags:{}, queue:[], log:[], over:false, ending:null,
+         risky:shuffle(RISKY), plain:shuffle(PLAIN), card:null, choices:0 };
+  window.__proto.state = st;
+  st.card = INTRO;
+  renderBars(); renderCard();
+}
+
+function drawNext() {
+  const due = st.queue.filter(q => q.due <= st.turn).sort((a, b) => a.due - b.due)[0];
+  if (due) {
+    st.queue.splice(st.queue.indexOf(due), 1);
+    const c = LATER[due.id](st);
+    return Object.assign({id:due.id, from:due}, c, c.one ? {r:c.l} : {});
+  }
+  const late = st.turn > TURNS - 6;
+  const pickRisky = st.risky.length && (!late) && (Math.random() < 0.7 || !st.plain.length);
+  if (pickRisky) return st.risky.shift();
+  if (st.plain.length) return st.plain.shift();
+  return st.risky.shift() || PLAIN[Math.floor(Math.random() * PLAIN.length)];
+}
+
+function choose(side) {
+  if (st.over || busy) return;
+  const c = st.card, o = c[side];
+  st.choices++;
+  const changed = {};
+  for (const k in o.fx || {}) {
+    const v = Math.max(0, Math.min(MAX, st.bars[k] + o.fx[k]));
+    changed[k] = v - st.bars[k]; st.bars[k] = v;
+  }
+  if (o.set) Object.assign(st.flags, o.set);
+  if (o.then) st.queue.push({id:o.then[0], due:st.turn + o.then[1], week:weekOf(st.turn), why:o.why});
+  if (c.from) st.log.push({fromWeek:c.from.week, why:c.from.why, week:weekOf(st.turn), sum:c.sum, tone:c.tone, picked:c.one ? null : o.t});
+  clearPreview();
+  flyOut(side, () => {
+    for (const b of BARS) {
+      const v = st.bars[b.k];
+      if (v <= 0 || v >= MAX) { st.over = true; st.ending = {key:b.k + (v <= 0 ? '0' : '20'), bar:b.n, empty:v <= 0}; break; }
+    }
+    st.turn++;
+    if (!st.over && st.turn >= TURNS) { st.over = true; st.ending = {key:'win'}; }
+    renderBars(changed);
+    if (st.over) return renderEnd();
+    st.card = drawNext();
+    renderCard();
+  });
+}
+
+// ---------- Darstellung ----------
+function renderBars(changed) {
+  const el = $('bars');
+  if (!el.children.length) {
+    el.innerHTML = BARS.map(b => `<div class="bar" id="bar-${b.k}"><div class="dot"><i></i></div><div class="ico">${ICONS[b.k]}</div><div class="track"><i></i></div><div class="lbl">${b.n}<span class="delta"></span></div></div>`).join('');
+  }
+  for (const b of BARS) {
+    const v = st.bars[b.k], bar = $('bar-' + b.k);
+    bar.querySelector('.track i').style.width = (v / MAX * 100) + '%';
+    bar.classList.toggle('danger', v <= 4 || v >= 16);
+    const d = bar.querySelector('.delta');
+    if (changed && changed[b.k]) {
+      d.textContent = changed[b.k] > 0 ? '▲' : '▼';
+      d.className = 'delta on ' + (changed[b.k] > 0 ? 'up' : 'dn');
+      clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove('on'), 1400);
+    }
+  }
+  $('week').innerHTML = `Woche <b>${weekOf(Math.min(st.over && st.ending.key !== 'win' ? st.turn - 1 : st.turn, TURNS - 1))}</b> von 52`;
+  $('prog').style.width = (st.turn / TURNS * 100) + '%';
+}
+
+function hintText() {
+  if (st.turn < 3) return {t:'Tipp: Zieh die Karte ein Stück zur Seite. Punkte über den Balken zeigen, was sich bewegt – großer Punkt = viel.'};
+  for (const b of BARS) {
+    const v = st.bars[b.k];
+    if (v <= 4) return {t:`Achtung: ${b.n} ist fast leer.`, warn:1};
+    if (v >= 16) return {t:`Achtung: ${b.n} ist fast voll – zu viel ist auch schlecht.`, warn:1};
+  }
+  return {t:''};
+}
+
+let busy = false, cardEl = null;
+function renderCard() {
+  const c = st.card, p = P[c.who];
+  let band = '';
+  if (c.from) band = `<div class="band ${c.tone}">Folge aus Woche ${c.from.week}: <b>${c.from.why}</b></div>`;
+  $('stage').innerHTML = `<div class="card" id="card">${band}
+    <span class="choice l" id="chL"></span><span class="choice r" id="chR"></span>
+    <div class="who"><div class="av" style="background:${p[2]}">${p[0][0]}</div><div><b>${p[0]}</b><span>${p[1]}</span></div></div>
+    <p class="txt">${c.text}</p></div>`;
+  cardEl = $('card');
+  if (c.one) {
+    $('btns').innerHTML = `<button data-side="l">${c.l.t}</button>`;
+  } else {
+    $('btns').innerHTML = `<button data-side="l">← ${c.l.t}</button><button data-side="r">${c.r.t} →</button>`;
+  }
+  const h = hintText(); $('hint').textContent = h.t; $('hint').className = 'hint' + (h.warn ? ' warn' : '');
+  if (!RM) { cardEl.style.opacity = '0'; cardEl.style.transform = 'scale(.94)'; requestAnimationFrame(() => { cardEl.classList.add('anim'); cardEl.style.opacity = '1'; cardEl.style.transform = ''; setTimeout(() => cardEl && cardEl.classList.remove('anim'), 260); }); }
+  bindCard();
+}
+
+function preview(side) {
+  const c = st.card, o = c[side];
+  for (const b of BARS) {
+    const d = (o.fx || {})[b.k] || 0, i = $('bar-' + b.k).querySelector('.dot i');
+    i.className = d ? (Math.abs(d) >= 3 ? 'lg' : 'sm') : '';
+  }
+  if (!c.one) {
+    $('chL').textContent = c.l.t; $('chR').textContent = c.r.t;
+    $('chL').classList.toggle('on', side === 'l'); $('chR').classList.toggle('on', side === 'r');
+  }
+  document.querySelectorAll('#btns button').forEach(b => b.classList.toggle('pre', b.dataset.side === side));
+}
+function clearPreview() {
+  document.querySelectorAll('.dot i').forEach(i => i.className = '');
+  document.querySelectorAll('.choice').forEach(e => e.classList.remove('on'));
+  document.querySelectorAll('#btns button').forEach(b => b.classList.remove('pre'));
+}
+
+function flyOut(side, done) {
+  busy = true;
+  const fin = () => { busy = false; done(); };
+  if (RM || !cardEl) return fin();
+  cardEl.classList.add('anim');
+  const dx = (side === 'l' ? -1 : 1) * (innerWidth + 200);
+  cardEl.style.transform = `translateX(${dx}px) rotate(${side === 'l' ? -18 : 18}deg)`;
+  cardEl.style.opacity = '0';
+  setTimeout(fin, 230);
+}
+
+function bindCard() {
+  let x0 = null, dx = 0, id = null;
+  cardEl.addEventListener('pointerdown', e => { if (busy) return; x0 = e.clientX; dx = 0; id = e.pointerId; cardEl.setPointerCapture(id); });
+  cardEl.addEventListener('pointermove', e => {
+    if (x0 === null) return;
+    dx = e.clientX - x0;
+    cardEl.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`;
+    if (Math.abs(dx) > 24) preview(dx < 0 ? 'l' : 'r'); else clearPreview();
+  });
+  const up = () => {
+    if (x0 === null) return;
+    x0 = null;
+    if (Math.abs(dx) > 90) return choose(dx < 0 ? 'l' : 'r');
+    cardEl.classList.add('anim'); cardEl.style.transform = ''; clearPreview();
+    setTimeout(() => cardEl && cardEl.classList.remove('anim'), 260);
+  };
+  cardEl.addEventListener('pointerup', up); cardEl.addEventListener('pointercancel', up);
+}
+
+$('btns').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && !busy) preview(b.dataset.side); });
+$('btns').addEventListener('pointerleave', clearPreview);
+$('btns').addEventListener('pointercancel', clearPreview);
+$('btns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(st.card.one ? 'l' : b.dataset.side); });
+
+function renderEnd() {
+  const e = st.ending, win = e.key === 'win';
+  const head = win ? 'Ein Jahr geschafft!' : `Aus in Woche ${weekOf(st.turn - 1)}`;
+  const body = win ? 'Die Firma steht, das Team ist noch da, die Kunden auch. Du bleibst Chef der IT.' : ENDINGS[e.key];
+  const why = win ? '' : `<p style="color:var(--mut);font-size:14px">${e.bar} war ${e.empty ? 'leer' : 'ganz voll'}.</p>`;
+  const items = st.log.map(l => `<li><b class="${l.tone}">${l.tone === 'good' ? '✓' : l.tone === 'bad' ? '✗' : '~'}</b> Woche ${l.fromWeek}: ${l.why}<br>→ Woche ${l.week}: ${l.sum}</li>`).join('');
+  const pend = st.queue.length ? `<p style="color:var(--mut);font-size:13px;margin-top:8px">Noch unterwegs: ${st.queue.map(q => q.why).join(', ')}.</p>` : '';
+  $('stage').innerHTML = `<div class="end" id="end"><h1>${head}</h1><p>${body}</p>${why}
+    <h2>Was zurückkam</h2>${items ? '<ul>' + items + '</ul>' : '<p style="font-size:14px;color:var(--mut)">Diesmal kam nichts zurück.</p>'}${pend}
+    <button class="again" id="again">Nochmal</button></div>`;
+  $('btns').innerHTML = ''; $('hint').textContent = '';
+  $('again').addEventListener('click', newGame);
+  renderBars();
+}
+
+window.__proto = { state:null, choose, preview, newGame, RISKY, PLAIN, get busy(){ return busy; } };
+newGame();
+</script>
+</body>
+</html>

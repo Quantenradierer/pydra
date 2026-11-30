@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torwächter</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1c1f24; --mute:#6b7280; --line:#e2e5ea;
+  --ok:#15803d; --okbg:#e7f6ec; --bad:#b91c1c; --badbg:#fdecec; --acc:#1d4ed8; --accbg:#e8eefc;
+  --mark:#fde68a; --newbg:#fff7d6;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14161a; --card:#1e2127; --ink:#e8eaee; --mute:#9aa1ad; --line:#2f333b;
+    --ok:#4ade80; --okbg:#173022; --bad:#f87171; --badbg:#3a1d1d; --acc:#8ab4ff; --accbg:#1d2a44;
+    --mark:#7c5f10; --newbg:#3a3214; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{max-width:480px;margin:0 auto;padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px;min-height:100dvh}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute)}
+.top b{color:var(--ink)}
+.top b.badt{color:var(--bad)}
+.stakes{margin-top:-6px}
+.pile{display:flex;gap:3px}
+.pile i{width:10px;height:6px;border-radius:2px;background:var(--line)}
+.pile i.done{background:var(--mute)}
+.pile i.cur{background:var(--acc)}
+.mail{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.from{display:flex;gap:10px;align-items:flex-start}
+.av{flex:none;width:38px;height:38px;border-radius:50%;background:var(--accbg);color:var(--acc);display:grid;place-items:center;font-weight:700}
+.who{min-width:0;flex:1}
+.name{font-weight:600}
+.name.tap{border:0;background:none;padding:0;text-align:left;border-bottom:2px dotted var(--acc)}
+.hint{font-size:12px;color:var(--acc);margin-left:6px;font-weight:400}
+.addr{font:14px/1.3 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);word-break:break-all}
+.addr b{color:var(--ink)}
+.subj{font-weight:700;font-size:17px}
+.body{margin:0}
+.link{border:0;background:var(--acc);color:#fff;border-radius:8px;padding:8px 14px;font-weight:600}
+@media (prefers-color-scheme: dark){.link{color:#0d1626}}
+.real{font-size:13px;color:var(--mute)}
+.real .addr{display:block;margin-top:2px}
+.att{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.att .ic{width:22px;height:28px;border:2px solid var(--mute);border-radius:3px;flex:none}
+.att .fn{font:15px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.tell{background:var(--mark);border-radius:6px;box-shadow:0 0 0 4px var(--mark)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts button{border:0;border-radius:12px;padding:16px 8px;font-weight:700;font-size:17px}
+.no{background:var(--badbg);color:var(--bad)}
+.yes{background:var(--okbg);color:var(--ok)}
+.fb{border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.fb.good{background:var(--okbg)}
+.fb.wrong{background:var(--badbg)}
+.fb .h{font-weight:700}
+.fb.good .h{color:var(--ok)} .fb.wrong .h{color:var(--bad)}
+.fb .cons{font-weight:600}
+.next{border:0;border-radius:12px;padding:14px;font-weight:700;background:var(--ink);color:var(--bg)}
+.rules{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}
+.rules h3{margin:0 0 4px;font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.rules ol{margin:0 0 8px;padding-left:20px}
+.rules li{padding:1px 0}
+.rules li.new{background:var(--newbg);border-radius:4px}
+.list{display:flex;flex-wrap:wrap;gap:6px}
+.list span{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.list span small{font-family:system-ui,sans-serif;color:var(--mute)}
+.screen{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.screen h1{margin:0;font-size:26px}
+.screen h2{margin:0;font-size:20px}
+.screen p{margin:0}
+.big{font-size:18px}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.res li{margin-bottom:8px}
+.res .bad{color:var(--bad);font-weight:600}
+.res .ok{color:var(--ok);font-weight:600}
+.score{display:flex;gap:10px}
+.score div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.score b{display:block;font-size:22px}
+.score small{color:var(--mute)}
+.pop{animation:pop .25s ease-out}
+@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.pop{animation:none}}
+@media (hover:hover){.acts button:hover,.next:hover,.link:hover{filter:brightness(.95)}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+"use strict";
+const LIST = [
+  ["fahrrad-fischer.de","wir"],
+  ["moselbank.de","Bank"],
+  ["paketblitz.de","Pakete"],
+  ["kettenwerk.de","Teile"],
+];
+const RULES = [
+  "Der Teil nach dem @ muss auf der Liste stehen.",
+  "Er muss genau gleich geschrieben sein. Jeder Buchstabe.",
+  "Der Name kann lügen. Tippe ihn an, dann siehst du die Adresse.",
+  "Tippe auf den Link. Wohin er wirklich führt, muss auch auf der Liste stehen.",
+  "Anhang endet auf .exe, .scr oder .js? Das ist ein Programm: blocken. Egal von wem.",
+  "Fragt jemand nach Passwort oder Code: blocken. Egal von wem.",
+];
+const INTRO = [
+  {t:"Du bist der Torwächter",
+   p:["Du passt auf das Postfach von „Fahrrad Fischer“ auf, einem kleinen Radladen.",
+      "Mails kommen eine nach der anderen. Du entscheidest: <b>durchlassen</b> oder <b>blocken</b>.",
+      "Betrüger schicken gefälschte Mails. Aber blockst du echte, ärgern sich deine Kollegen."],
+   demo:'<div class="addr">lena<b>@fahrrad-fischer.de</b></div><div>Der Teil nach dem <b>@</b> sagt, woher eine Mail kommt. Steht er auf deiner Liste, kennst du den Absender.</div>'},
+  {t:"Tag 2: Genau hinsehen",
+   p:["Betrüger kaufen Adressen, die fast gleich aussehen. Ein Buchstabe fehlt, eine 1 statt l, ein Strich mehr."],
+   demo:'<div class="addr">anna<b>@fahrrad-fischer.de</b> &nbsp;echt</div><div class="addr">anna<b>@fahrad-fischer.de</b> &nbsp;falsch</div>'},
+  {t:"Tag 3: Der Name kann lügen",
+   p:["Ab heute zeigt das Postfach nur den Namen, wie am Handy. Den Namen kann jeder frei eintippen.",
+      "Tippe auf den Namen. Dann siehst du die echte Adresse."],
+   demo:'<div class="name" style="border-bottom:2px dotted var(--acc);align-self:flex-start">Moselbank</div><div class="addr">service<b>@moselbank-hilfe.de</b></div>'},
+  {t:"Tag 4: Wohin führt der Link?",
+   p:["Ein Link ist ein Knopf, der eine Webseite öffnet. Was auf dem Knopf steht, kann anders sein als das Ziel.",
+      "Tippe auf den Link, dann siehst du das Ziel. Wichtig ist das Stück bis zum ersten <b>/</b>, und davon das Ende."],
+   demo:'<div class="addr">https://<b>moselbank.de</b>/login &nbsp;echt</div><div class="addr">https://<b>moselbank.de.login-24.com</b>/ &nbsp;falsch</div>'},
+  {t:"Tag 5: Anhänge",
+   p:["Ein Anhang ist eine Datei in der Mail. Das Ende des Namens sagt, was die Datei ist.",
+      ".pdf und .jpg sind Dokumente und Fotos. .exe, .scr und .js sind Programme: Wer sie öffnet, lässt fremden Code auf den Rechner.",
+      "Auch echte Kollegen können gehackt sein. Ein Programm im Anhang wird immer geblockt."],
+   demo:'<div class="addr">Rechnung<b>.pdf</b> &nbsp;Dokument</div><div class="addr">Rechnung.pdf<b>.exe</b> &nbsp;Programm!</div>'},
+  {t:"Tag 6: Passwort und Code",
+   p:["Viele Konten haben zwei Schlüssel: dein Passwort und einen Code, der per SMS aufs Handy kommt.",
+      "Niemand Echtes fragt dich per Mail danach. Nicht die Bank, nicht die IT, nicht die Chefin."],
+   demo:'<div>„Schick mir kurz den Code aus der SMS.“ &nbsp;<b>blocken</b></div><div>„Das neue WLAN-Passwort hängt am Brett.“ &nbsp;<b>durchlassen</b></div>'},
+];
+// mail: n name, a address, s subject, b body, ok legit?, w why, c consequence when wrong, d damage €, t tell field
+const DAYS = [
+ [
+  {n:"Lena Berger",a:"lena@fahrrad-fischer.de",s:"Werkstatt am Montag",b:"Hi! Am Montag bin ich erst ab 10 da. Die zwei Räder von Frau Kurz sind fertig.",ok:1,
+   w:"fahrrad-fischer.de steht auf der Liste. Lena ist deine Kollegin.",c:"Lenas Nachricht kam nie an. Frau Kurz stand vor der verschlossenen Werkstatt.",t:"from"},
+  {n:"Glücksrad",a:"gewinn@super-preis24.com",s:"Du hast ein E-Bike gewonnen!",b:"Herzlichen Glückwunsch! Antworte heute mit deiner Adresse und Kontonummer, dann liefern wir.",ok:0,d:900,
+   w:"super-preis24.com steht nicht auf der Liste.",c:"Tom hat geantwortet, mit Kontonummer. Jetzt bucht jemand Geld ab: 900 €.",t:"from"},
+  {n:"Paketblitz",a:"versand@paketblitz.de",s:"Dein Paket kommt morgen",b:"Zustellung zwischen 9 und 12 Uhr. 3 Kartons von Kettenwerk.",ok:1,
+   w:"paketblitz.de steht auf der Liste.",c:"Niemand wusste vom Paket. Morgens war keiner da, die Kartons gingen zurück.",t:"from"},
+  {n:"Kundendienst",a:"hilfe@konto-sperre.net",s:"Dein Konto wird gesperrt",b:"Wir haben ungewöhnliche Aktivität bemerkt. Antworte mit deinem Namen und Geburtsdatum.",ok:0,d:1500,
+   w:"konto-sperre.net steht nicht auf der Liste. „Kundendienst“ kann jeder schreiben.",c:"Anna hat geantwortet. Mit ihren Daten schließt jemand Handyverträge in ihrem Namen ab: 1.500 €.",t:"from"},
+  {n:"Kettenwerk",a:"rechnung@kettenwerk.de",s:"Rechnung Nr. 4471",b:"Danke für die Bestellung: 40 Ketten, 20 Bremsen. Zahlbar in 14 Tagen.",ok:1,
+   w:"kettenwerk.de steht auf der Liste. Das ist euer Lieferant.",c:"Die Rechnung kam nicht an. Kettenwerk ist verärgert und schickt eine Mahnung.",t:"from"},
+  {n:"Steuer-Erstattung",a:"service@steuer-zurueck.info",s:"Du bekommst 380 € zurück",b:"Antworte mit deiner Kontonummer, dann überweisen wir das Geld noch diese Woche.",ok:0,d:600,
+   w:"steuer-zurueck.info steht nicht auf der Liste.",c:"Lena hat ihre Bankdaten geschickt. Statt 380 € zu bekommen, fehlen ihr 600 €.",t:"from"},
+ ],
+ [
+  {n:"Moselbank",a:"service@moselbank.de",s:"Neue Kontoauszüge",b:"Deine Auszüge für Oktober liegen im Online-Banking bereit.",ok:1,
+   w:"moselbank.de, genau wie auf der Liste.",c:"Anna hat die Auszüge gesucht und nicht gefunden. Sie ist genervt.",t:"from"},
+  {n:"Anna Fischer",a:"anna@fahrad-fischer.de",s:"Bitte heute noch überweisen",b:"Hallo, bitte überweise heute 4.800 € an unseren neuen Lieferanten. Ich bin den ganzen Tag unterwegs. Anna",ok:0,d:4800,
+   w:"fahrad-fischer.de: Da fehlt ein r. Echt ist fahrrad-fischer.de.",c:"Die Mail kam durch, 4.800 € wurden überwiesen. Anna wusste von nichts. Das Geld ist weg.",t:"from"},
+  {n:"Kettenwerk",a:"info@kettenwerk.de",s:"Lieferung kommt später",b:"Die Bremsen sind noch nicht da. Sie kommen zwei Tage später.",ok:1,
+   w:"kettenwerk.de, genau wie auf der Liste.",c:"Ihr habt auf Bremsen gewartet und wusstet nicht, warum. Lena musste drei Kunden vertrösten.",t:"from"},
+  {n:"Paketblitz",a:"versand@paket-blitz.de",s:"Zustellung fehlgeschlagen",b:"Wir konnten dein Paket nicht bringen. Antworte mit deiner Handynummer für einen neuen Termin.",ok:0,d:200,
+   w:"paket-blitz.de hat einen Strich zu viel. Echt ist paketblitz.de.",c:"Tom hat seine Handynummer geschickt. Jetzt kommen teure Abo-SMS: 200 €.",t:"from"},
+  {n:"Tom Weber",a:"tom@fahrrad-fischer.de",s:"Kaffeemaschine",b:"Die Kaffeemaschine tropft schon wieder. Wer ruft den Service an?",ok:1,
+   w:"fahrrad-fischer.de, genau gleich. Tom ist dein Kollege.",c:"Toms Mail kam nicht an. Die Küche stand unter Wasser.",t:"from"},
+  {n:"Moselbank",a:"sicherheit@mose1bank.de",s:"Konto bestätigen",b:"Bitte bestätige bis Freitag deine Zugangsdaten. Sonst sperren wir den Zugang.",ok:0,d:2500,
+   w:"mose1bank.de: Da steht eine 1 statt dem l.",c:"Anna hat ihre Zugangsdaten geschickt. Vom Firmenkonto fehlen 2.500 €.",t:"from"},
+ ],
+ [
+  {n:"Moselbank",a:"kunden@moselbank.de",s:"Termin für die Beratung",b:"Dein Termin ist am Donnerstag um 15 Uhr in der Filiale.",ok:1,
+   w:"Hinter dem Namen steckt kunden@moselbank.de. Echt.",c:"Anna hat den Termin verpasst. Der Kredit für die neue Werkstatt verzögert sich.",t:"from"},
+  {n:"Anna Fischer",a:"anna.fischer.chefin@gmail.com",s:"Neue Kontonummer von Kettenwerk",b:"Kettenwerk hat eine neue Bank. Bitte zahl die offenen Rechnungen ab sofort auf DE44 5001 0517 5407 3249 31.",ok:0,d:6200,
+   w:"Der Name sagt „Anna Fischer“, die Adresse ist aber gmail.com. Den Namen kann jeder eintippen.",c:"Drei Rechnungen gingen auf ein fremdes Konto: 6.200 € weg. Kettenwerk will trotzdem sein Geld.",t:"from"},
+  {n:"Paketblitz",a:"versand@paketblitz.de",s:"Paket liegt in der Filiale",b:"Abholen bis Samstag in der Filiale Paulinstraße.",ok:1,
+   w:"Hinter dem Namen steckt paketblitz.de. Echt.",c:"Keiner hat das Paket abgeholt. Die neuen Sättel fehlen jetzt eine Woche.",t:"from"},
+  {n:"Lena Berger",a:"lena@fahrrad-fischer.de",s:"Ersatzteile bestellt",b:"Hab bei Kettenwerk 10 Schläuche bestellt. Die Rechnung kommt zu dir.",ok:1,
+   w:"Hinter dem Namen steckt lena@fahrrad-fischer.de. Echt.",c:"Lenas Mail kam nicht an. Die Rechnung für die Schläuche wurde doppelt bezahlt.",t:"from"},
+  {n:"Kettenwerk Buchhaltung",a:"buchhaltung@kettenwerk.de.rechnung-24.com",s:"Letzte Mahnung",b:"Rechnung 4471 ist nicht bezahlt. Zahle heute 1.180 € auf das Konto unten, sonst kommt das Inkasso.",ok:0,d:1180,
+   w:"Die Adresse geht weiter: kettenwerk.de.rechnung-24.com. Das ist nicht kettenwerk.de. Das ganze Stück nach dem @ muss stimmen.",c:"Die Mahnung wurde bezahlt, an Betrüger: 1.180 € weg.",t:"from"},
+  {n:"IT-Support",a:"it@fahrrad-fischer.de",s:"Wartung am Freitag",b:"Am Freitag ab 18 Uhr ist das Postfach eine Stunde aus. Ihr müsst nichts tun.",ok:1,
+   w:"Hinter dem Namen steckt it@fahrrad-fischer.de. Echt.",c:"Niemand wusste von der Wartung. Am Freitag dachten alle, das Postfach sei kaputt.",t:"from"},
+ ],
+ [
+  {n:"Moselbank",a:"service@moselbank.de",s:"Dein Kontoauszug",b:"Dein Kontoauszug für November ist da.",l:["Auszug ansehen","https://moselbank.de/auszug"],ok:1,
+   w:"Absender und Link: beide moselbank.de.",c:"Der Auszug blieb liegen. Anna hat eine Abbuchung zu spät bemerkt.",t:"link"},
+  {n:"Tom Weber",a:"tom@fahrrad-fischer.de",s:"Video vom Betriebsfest",b:"Haha, schau dir das an! Du bist auch drauf.",l:["Video ansehen","https://video-teilen.top/anmelden"],ok:0,d:3000,
+   w:"Der Link führt zu video-teilen.top. Das steht nicht auf der Liste. Die Mail kam wirklich von Toms Adresse: Sein Postfach wurde geknackt.",c:"Lena hat geklickt und dort ihr Passwort eingetippt. Jetzt schickt ihr Postfach solche Mails an alle Kunden. Schaden: 3.000 €.",t:"link"},
+  {n:"Kettenwerk",a:"info@kettenwerk.de",s:"Neuer Katalog 2027",b:"Die neuen Preise und Teile für nächstes Jahr sind online.",l:["Katalog öffnen","https://kettenwerk.de/katalog-2027"],ok:1,
+   w:"Absender und Link: beide kettenwerk.de.",c:"Ihr habt nach den alten Preisen bestellt. Kettenwerk hat die Bestellung zurückgeschickt.",t:"link"},
+  {n:"Paketblitz",a:"versand@paketblitz.de",s:"Wähle deinen Liefertermin",b:"Dein Paket ist unterwegs. Such dir einen Termin aus.",l:["paketblitz.de/termin","https://paketblitz.de.termin-jetzt.com/"],ok:0,d:400,
+   w:"Auf dem Knopf steht paketblitz.de, das Ziel ist aber paketblitz.de.termin-jetzt.com. Bis zum ersten / zählt das Ende: termin-jetzt.com.",c:"Tom hat dort 1,99 € „Gebühr“ mit Karte bezahlt. Kurz danach wurden 400 € abgebucht.",t:"link"},
+  {n:"Anna Fischer",a:"anna@fahrrad-fischer.de",s:"Urlaub eintragen",b:"Bitte tragt bis Freitag euren Urlaub ins Formular ein.",l:["Zum Formular","https://fahrrad-fischer.de/urlaub"],ok:1,
+   w:"Absender und Link: beide fahrrad-fischer.de.",c:"Keiner hat seinen Urlaub eingetragen. Im Dezember sind jetzt alle gleichzeitig weg.",t:"link"},
+  {n:"Moselbank",a:"sicherheit@moselbank-hilfe.de",s:"Neues Gerät angemeldet",b:"Ein neues Handy hat sich bei deinem Konto angemeldet. Warst du das nicht? Dann sperre es hier.",l:["Ich war das nicht","https://moselbank-hilfe.de/sperren"],ok:0,d:5000,
+   w:"moselbank-hilfe.de ist nicht moselbank.de. Weder Absender noch Link stimmen.",c:"Anna hat erschrocken geklickt und sich dort angemeldet. Vom Konto fehlen 5.000 €.",t:"from"},
+ ],
+ [
+  {n:"Kettenwerk",a:"rechnung@kettenwerk.de",s:"Rechnung Nr. 4502",b:"Anbei die Rechnung für die Schläuche.",f:"Rechnung_4502.pdf",ok:1,
+   w:"Echter Absender, und .pdf ist ein Dokument.",c:"Die Rechnung kam nicht an. Kettenwerk liefert erst wieder, wenn bezahlt ist.",t:"att"},
+  {n:"Paketblitz",a:"versand@paketblitz.de",s:"Deine Sendungsdaten",b:"Im Anhang findest du alle Daten zu deiner Sendung.",f:"Sendung_7731.pdf.exe",ok:0,d:8000,
+   w:"Der Name endet auf .exe. Das ist ein Programm, das nur wie ein Dokument heißt.",c:"Tom hat es geöffnet. Ein Erpresser-Programm hat alle Dateien gesperrt und will 8.000 €.",t:"att"},
+  {n:"Lena Berger",a:"lena@fahrrad-fischer.de",s:"Foto vom Bremsschaden",b:"So sah die Bremse von Herrn Ott aus. Bitte für die Versicherung aufheben.",f:"bremse.jpg",ok:1,
+   w:"Echte Adresse, und .jpg ist ein Foto.",c:"Das Foto fehlte. Die Versicherung zahlt den Schaden nicht.",t:"att"},
+  {n:"Tom Weber",a:"tom@fahrrad-fischer.de",s:"Neue Preisliste",b:"Hier die neue Preisliste, bitte gleich öffnen.",f:"Preisliste.js",ok:0,d:3500,
+   w:".js ist ein Programm. Die Adresse ist echt, aber Toms Postfach ist gehackt.",c:"Anna hat es geöffnet. Das Programm hat alle gespeicherten Passwörter kopiert. Schaden: 3.500 €.",t:"att"},
+  {n:"Anna Fischer",a:"anna@fahrrad-fischer.de",s:"Dienstplan Dezember",b:"Hier der Plan für Dezember. Sagt Bescheid, wenn was nicht passt.",f:"Dienstplan.pdf",ok:1,
+   w:"Echte Adresse, und .pdf ist ein Dokument.",c:"Der Dienstplan kam nicht an. Am Samstag stand niemand im Laden.",t:"att"},
+  {n:"Moselbank",a:"info@moselbank.de.konto-info.org",s:"Dein Kontoauszug",b:"Dein Auszug liegt bei. Bitte prüfe die Buchungen.",f:"Auszug_November.pdf",ok:0,d:2000,
+   w:"Der Anhang wäre harmlos, aber die Adresse endet auf konto-info.org. Nicht die Bank.",c:"Die Mail war der erste Schritt: Am nächsten Tag kam die „Rückfrage“ der falschen Bank, Anna hat geantwortet. 2.000 € weg.",t:"from"},
+ ],
+ [
+  {n:"Anna Fischer",a:"anna@fahrrad-fischer.de",s:"Schnell: der Code",b:"Ich komm nicht ins Bankkonto. Schick mir bitte den 6-stelligen Code aus der SMS, die du gleich bekommst.",ok:0,d:9000,
+   w:"Wer nach dem SMS-Code fragt, hat das Passwort schon und braucht nur noch den zweiten Schlüssel. Annas Postfach ist gehackt.",c:"Der Code ging raus. Damit kam jemand ins Firmenkonto: 9.000 € weg.",t:"body"},
+  {n:"Moselbank",a:"service@moselbank.de",s:"Neue Öffnungszeiten",b:"Ab Dezember hat die Filiale samstags geschlossen.",ok:1,
+   w:"Echte Bank, und niemand fragt nach Passwort oder Code.",c:"Anna stand am Samstag vor der geschlossenen Bank.",t:"from"},
+  {n:"IT-Support",a:"it@fahrrad-fischer.de",s:"Umzug auf neuen Server",b:"Wir ziehen um. Bitte antworte mit deinem Passwort, damit deine Mails mitkommen.",ok:0,d:2000,
+   w:"Echte IT fragt nie nach deinem Passwort. Sie braucht es nicht.",c:"Lena hat ihr Passwort geschickt. Jemand liest jetzt alle Kundenmails mit. Schaden: 2.000 €.",t:"body"},
+  {n:"Lena Berger",a:"lena@fahrrad-fischer.de",s:"WLAN in der Werkstatt",b:"Das neue WLAN-Passwort hängt am Brett neben der Tür.",ok:1,
+   w:"Lena erwähnt ein Passwort, fragt aber nach keinem. Das ist harmlos.",c:"Die Mail kam nicht an. Die Werkstatt war einen Tag ohne Internet.",t:"body"},
+  {n:"Paketblitz",a:"versand@paketblitz.de",s:"Paket unterwegs",b:"Dein Paket kommt heute. Hier kannst du sehen, wo es gerade ist.",l:["Sendung verfolgen","https://paketblitz.de/sendung/7731"],ok:1,
+   w:"Absender und Link: beide paketblitz.de.",c:"Keiner wusste vom Paket. Der Fahrer stand vor verschlossener Tür.",t:"link"},
+  {n:"Kettenwerk Shop",a:"shop@kettenwerk.de",s:"Händlershop zieht um",b:"Wir stellen um. Antworte mit Benutzername und Passwort, dann übertragen wir dein Konto.",ok:0,d:1500,
+   w:"Echte Adresse, aber sie fragt nach dem Passwort. Kein echter Shop will das per Mail.",c:"Tom hat die Daten geschickt. Jemand hat im Händlershop für 1.500 € Teile bestellt.",t:"body"},
+ ],
+];
+
+const app = document.getElementById("app");
+const S = {phase:"intro", day:0, idx:0, order:[], log:[], revealName:false, revealLink:false, last:null, timer:0};
+window.__proto = S;
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function addrHTML(a){const i=a.indexOf("@");return '<span class="addr">'+esc(a.slice(0,i))+'<b>@'+esc(a.slice(i+1))+'</b></span>'}
+function urlHTML(u){const m=u.match(/^(https?:\/\/)([^/]*)(.*)$/);return '<span class="addr">'+esc(m[1])+'<b>'+esc(m[2])+'</b>'+esc(m[3])+'</span>'}
+function euro(n){return n.toLocaleString("de-DE")+" €"}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function mail(){return S.order[S.idx]}
+
+function startDay(d){
+  S.day=d; S.idx=0; S.order=shuffle(DAYS[d]); S.phase="mail"; S.revealName=false; S.revealLink=false; S.last=null;
+  render();
+}
+function decide(pass){
+  if(S.phase!=="mail") return;
+  const m=mail(); const right=(!!pass)===(!!m.ok);
+  S.last={m,pass:!!pass,right}; S.log.push({day:S.day,m,pass:!!pass,right});
+  S.phase="fb"; S.revealName=true; S.revealLink=true; S.noAnim=true;
+  render();
+  clearTimeout(S.timer);
+}
+function next(){
+  if(S.phase!=="fb") return;
+  S.idx++; S.revealName=false; S.revealLink=false; S.last=null;
+  if(S.idx>=S.order.length){S.phase="dayEnd"} else S.phase="mail";
+  render();
+}
+S.decide=decide; S.next=next; S.startDay=startDay;
+
+function rulesHTML(){
+  let h='<div class="rules"><h3>Deine Regeln</h3><ol>';
+  for(let i=0;i<=S.day;i++) h+='<li'+(i===S.day&&S.day>0?' class="new"':'')+'>'+esc(RULES[i])+'</li>';
+  h+='</ol><h3>Bekannte Absender</h3><div class="list">'+LIST.map(([d,k])=>'<span>'+d+' <small>'+k+'</small></span>').join("")+'</div></div>';
+  return h;
+}
+function mailHTML(m,fb){
+  const hideAddr=S.day>=2 && !S.revealName;
+  const tell = fb && !S.last.right ? m.t : (fb && !m.ok ? m.t : "");
+  let h='<div class="mail'+(S.anim?' pop':'')+'">';
+  h+='<div class="from"><div class="av">'+esc(m.n[0])+'</div><div class="who'+(tell==="from"?" tell":"")+'">';
+  if(hideAddr) h+='<button class="name tap" id="nm">'+esc(m.n)+'</button><span class="hint">antippen</span>';
+  else h+='<div class="name">'+esc(m.n)+'</div>'+addrHTML(m.a);
+  h+='</div></div>';
+  h+='<div class="subj">'+esc(m.s)+'</div>';
+  h+='<p class="body'+(tell==="body"?" tell":"")+'">'+esc(m.b)+'</p>';
+  if(m.l){
+    h+='<div><button class="link" id="lk">'+esc(m.l[0])+'</button>'+(S.revealLink?'':'<span class="hint">antippen</span>')+'</div>';
+    if(S.revealLink) h+='<div class="real'+(tell==="link"?" tell":"")+'">Führt wirklich zu:'+urlHTML(m.l[1])+'</div>';
+  }
+  if(m.f) h+='<div class="att'+(tell==="att"?" tell":"")+'"><span class="ic"></span><span>Anhang<br><span class="fn">'+esc(m.f)+'</span></span></div>';
+  h+='</div>';
+  return h;
+}
+function topHTML(){
+  let pile='';
+  S.order.forEach((_,i)=>{pile+='<i class="'+(i<S.idx?"done":i===S.idx?"cur":"")+'"></i>'});
+  const dmg=S.log.filter(x=>!x.right&&x.pass).reduce((s,x)=>s+(x.m.d||0),0);
+  const angry=S.log.filter(x=>!x.right&&!x.pass).length;
+  return '<div class="top"><span><b>Tag '+(S.day+1)+'</b> von '+DAYS.length+'</span><span class="pile">'+pile+'</span></div>'
+   +'<div class="top stakes"><span>Schaden: <b class="'+(dmg?"badt":"")+'">'+euro(dmg)+'</b></span><span>Echte Mails geblockt: <b class="'+(angry?"badt":"")+'">'+angry+'</b></span></div>';
+}
+function render(){
+  S.anim=!S.noAnim; S.noAnim=false;
+  let h="";
+  if(S.phase==="intro"){
+    const it=INTRO[S.day];
+    h+='<div class="screen pop"><h1>'+it.t+'</h1>'+it.p.map(p=>'<p class="big">'+p+'</p>').join("");
+    h+='<div class="demo">'+it.demo+'</div>';
+    if(S.day===0) h+=rulesHTML();
+    h+='<button class="next" id="go">'+(S.day===0?"Los geht’s":"Tag "+(S.day+1)+" beginnen")+'</button></div>';
+  } else if(S.phase==="mail"||S.phase==="fb"){
+    const m=mail(); const fb=S.phase==="fb";
+    h+=topHTML()+mailHTML(m,fb);
+    if(!fb){
+      h+='<div class="acts"><button class="no" id="no">Blocken</button><button class="yes" id="yes">Durchlassen</button></div>';
+    } else {
+      const L=S.last;
+      if(L.right){
+        h+='<div class="fb good"><div class="h">'+(L.pass?"Richtig durchgelassen.":"Richtig geblockt.")+'</div><div>'+esc(m.w)+'</div></div>';
+      } else {
+        h+='<div class="fb wrong pop"><div class="h">'+(L.pass?"Das war Betrug!":"Die Mail war echt!")+'</div><div class="cons">'+esc(m.c)+'</div><div>'+esc(m.w)+'</div></div>';
+      }
+      h+='<button class="next" id="nx">Nächste Mail</button>';
+    }
+    h+=rulesHTML();
+  } else if(S.phase==="dayEnd"){
+    const L=S.log.filter(x=>x.day===S.day); const ok=L.filter(x=>x.right).length;
+    const caught=L.filter(x=>x.right&&!x.m.ok).length;
+    h+='<div class="screen pop"><h1>Feierabend, Tag '+(S.day+1)+'</h1><p class="big">'+ok+' von '+L.length+' richtig. '+(caught?caught+(caught===1?" Betrug":" Betrugsversuche")+" gestoppt.":"")+'</p><ul class="res">';
+    const wrong=L.filter(x=>!x.right);
+    if(!wrong.length) h+='<li class="ok">Keine Fehler. Niemand hat sich beschwert, kein Geld ist weg.</li>';
+    wrong.forEach(x=>{h+='<li><span class="bad">„'+esc(x.m.s)+'“: '+(x.pass?"durchgelassen":"geblockt")+'.</span> '+esc(x.m.c)+'</li>'});
+    h+='</ul>';
+    const last=S.day===DAYS.length-1;
+    h+='<button class="next" id="go">'+(last?"Zum Ergebnis":"Weiter zu Tag "+(S.day+2))+'</button></div>';
+  } else if(S.phase==="end"){
+    const L=S.log; const ok=L.filter(x=>x.right).length;
+    const dmg=L.filter(x=>!x.right&&x.pass).reduce((s,x)=>s+(x.m.d||0),0);
+    const angry=L.filter(x=>!x.right&&!x.pass).length;
+    const verdict = ok===L.length?"Perfekt. Kein Betrüger kam an dir vorbei.":ok>=L.length-3?"Stark. Fahrrad Fischer ist bei dir in guten Händen.":ok>=L.length-8?"Ganz ordentlich. Ein paar sind durchgerutscht.":"Die Betrüger hatten es leicht. Versuch es nochmal.";
+    h+='<div class="screen pop"><h1>Ergebnis</h1><p class="big">'+verdict+'</p>';
+    h+='<div class="score"><div><b>'+ok+'/'+L.length+'</b><small>richtig</small></div><div><b>'+euro(dmg)+'</b><small>Schaden</small></div><div><b>'+angry+'</b><small>echte Mails geblockt</small></div></div>';
+    h+='<div class="demo"><b>Was du jetzt prüfst:</b>'+RULES.map(r=>'<div>· '+esc(r)+'</div>').join("")+'</div>';
+    h+='<button class="next" id="again">Nochmal</button></div>';
+  }
+  app.innerHTML=h;
+  const on=(id,f)=>{const e=document.getElementById(id); if(e) e.onclick=f};
+  on("go",()=>{
+    if(S.phase==="intro") startDay(S.day);
+    else if(S.phase==="dayEnd"){ if(S.day===DAYS.length-1){S.phase="end";render()} else {S.day++;S.phase="intro";render()} }
+  });
+  on("no",()=>decide(false)); on("yes",()=>decide(true)); on("nx",next);
+  on("nm",()=>{S.revealName=true;S.noAnim=true;render()});
+  on("lk",()=>{S.revealLink=true;S.noAnim=true;render()});
+  on("again",()=>{S.phase="intro";S.day=0;S.log=[];render()});
+  if(S.anim) window.scrollTo(0,0);
+}
+render();
+</script>
+</body>
+</html>

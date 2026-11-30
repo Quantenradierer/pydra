@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wenn – dann</title>
+<style>
+:root{--bg:#f3f0e9;--fg:#1f2328;--mut:#5d6470;--card:#fff;--line:#d8d3c8;--acc:#2f6fd6;--accT:#fff;--ok:#1f8a4c;--bad:#c73a2e;--wall:#5a6577;--wallT:#8e9bb0;--wallD:#454e5d;--room:#e9eef5;--room2:#d5deea;--grid:#c8d2df;--haz:#f2c230;--haz2:#2a2a2a;--shaft:#1c2029;--shaftT:#3a4150;--wire:#ffc928;--bot:#2f6fd6;--botL:#6ea0f2;--botD:#1f4c99;--off:#7c8594;--offL:#a3abb8;--offD:#555d6b;--tire:#232a35;--hub:#9aa6b8;--face:#0f1c33;--eye:#7ff0c8;--exit:#1f8a4c;--exitD:#14663a;--exitL:#eafff2;--dim:rgba(0,0,0,.18);--rule:#fffdf8;--cond:#b06a00}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--fg:#e8eaee;--mut:#9aa3b2;--card:#1d222b;--line:#343b47;--acc:#5b93f0;--accT:#0d1420;--ok:#4cc27e;--bad:#ff6b5e;--wall:#353d4b;--wallT:#5f6d84;--wallD:#262c37;--room:#1c2434;--room2:#121824;--grid:#253045;--haz:#e0b324;--haz2:#111;--shaft:#06080c;--shaftT:#121722;--wire:#ffd84a;--bot:#4f8bf0;--botL:#86b2ff;--botD:#2a5bb0;--off:#5b6472;--offL:#79828f;--offD:#3c434e;--tire:#0b0e13;--hub:#7d899c;--face:#0a1120;--eye:#7ff0c8;--exit:#3fb873;--exitD:#1d6e42;--exitL:#eafff2;--dim:rgba(0,0,0,.45);--rule:#181d25;--cond:#f0b44a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+#app{max-width:440px;margin:0 auto;padding:10px 16px 16px}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+h1{font-size:17px;margin:0}
+#goal{font-size:13px;color:var(--mut);text-align:right}
+#tally{display:flex;gap:4px;margin:6px 0 4px;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;background:transparent;border:1.5px solid var(--line)}
+.dot.ok{background:var(--ok);border-color:var(--ok)}
+.dot.bad{background:var(--bad);border-color:var(--bad)}
+.dot.pl{background:var(--off);border-color:var(--off)}
+.dot.go{background:var(--bot);border-color:var(--bot)}
+.goal{width:2px;height:18px;margin:-2px 3px;border-radius:1px;background:var(--ok)}
+#need{font-size:13px;color:var(--mut);margin-left:auto}
+#msg{min-height:42px;font-size:14px;line-height:1.25;padding:2px 0;display:flex;align-items:center}
+#msg.bad{color:var(--bad)}#msg.ok{color:var(--ok)}
+#cv{display:block;width:100%;border-radius:12px;background:var(--wall);box-shadow:0 0 0 3px var(--wallD),0 6px 18px -8px rgba(0,0,0,.45)}
+#ctl{display:flex;gap:8px;margin:12px 0 12px}
+#ctl button{flex:1;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;box-shadow:0 1px 0 var(--line)}
+#ctl button.on{background:var(--acc);color:var(--accT);border-color:var(--acc)}
+#ptitle{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
+#ptitle b{color:var(--fg);font-size:14px}
+#prog{display:flex;flex-direction:column;gap:6px}
+.rule{display:grid;grid-template-columns:22px 1fr 1fr 34px 34px;gap:4px;align-items:center;padding:4px;border-radius:14px;background:var(--rule);border:1px solid var(--line);box-shadow:0 1px 0 var(--line)}
+.rule .n{font-size:13px;font-weight:700;color:var(--acc);text-align:center;height:22px;line-height:20px;border-radius:7px;border:1.5px solid var(--acc)}
+.rule.fire{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 30%,transparent)}
+.rule.fire .n{background:var(--acc);color:var(--accT);font-weight:700}
+.chip{height:50px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);box-shadow:inset 0 -2px 0 var(--line);text-align:left;padding:3px 7px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.chip small{font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--cond);line-height:1.1}
+.chip+.chip small{color:var(--acc)}
+.chip span{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip span.lg{font-size:13px;letter-spacing:-.02em}
+.chip.empty span{color:var(--acc)}
+.chip.empty{border-style:dashed;border-color:var(--acc)}
+.chip.pulse{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}}
+.rule.fire .chip{border-color:var(--acc)}
+.mini{height:50px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:16px;padding:0}
+.mini:disabled{opacity:.3}
+#add{width:100%;height:44px;border-radius:14px;border:1.5px dashed var(--line);background:transparent;color:var(--mut);font-size:14px}
+#sheet{position:fixed;inset:0;display:none;background:var(--dim);z-index:5}
+#sheet.on{display:block}
+#sheet .in{position:absolute;left:0;right:0;bottom:0;max-width:440px;margin:0 auto;background:var(--card);border-radius:16px 16px 0 0;padding:12px 16px 16px;box-shadow:0 -4px 20px rgba(0,0,0,.2)}
+#sheet h2{font-size:15px;margin:0 0 2px}
+#sheet .slow{font-size:12px;color:var(--mut);margin-bottom:8px}
+.opt{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.opt b{display:block;font-size:15px}
+.opt i{font-style:normal;font-size:13px;color:var(--mut)}
+.opt.cur{border-color:var(--acc)}
+#shx{width:100%;height:40px;border:none;background:transparent;color:var(--mut)}
+#ov{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;background:var(--dim);z-index:6;padding:16px}
+#ov.on{display:flex}
+#ov .card{background:var(--card);border-radius:16px;padding:18px;max-width:380px;width:100%;box-shadow:0 6px 30px rgba(0,0,0,.25)}
+#ov h2{margin:0 0 8px;font-size:19px}
+#ov p{margin:0 0 10px;font-size:15px}
+#ov p.l{color:var(--mut);font-size:14px}
+#go{width:100%;height:48px;border-radius:12px;border:none;background:var(--acc);color:var(--accT);font-size:16px;font-weight:600;margin-top:4px}
+@media (hover:hover){.chip:hover,.mini:hover:not(:disabled),.opt:hover,#ctl button:hover{border-color:var(--acc)}#go:hover{filter:brightness(1.08)}}
+@media (prefers-reduced-motion:reduce){.chip.pulse{animation:none;border-width:2.5px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1 id="ttl"></h1><div id="goal"></div></header>
+  <div id="tally"></div>
+  <div id="msg"></div>
+  <canvas id="cv"></canvas>
+  <div id="ctl"><button id="pause">Pause</button><button id="fast">Schneller</button><button id="restart">Neu starten</button></div>
+  <div id="ptitle"><b>Programm – jeder Bot folgt ihm</b><span id="slots"></span></div>
+  <div id="prog"></div>
+</div>
+<div id="sheet"><div class="in"><h2 id="shT"></h2><div class="slow">Zeitlupe, solange du wählst.</div><div id="opts"></div><button id="shx">Abbrechen</button></div></div>
+<div id="ov"><div class="card"><h2 id="ovT"></h2><div id="ovB"></div><button id="go"></button></div></div>
+<script>
+'use strict';
+const C = {
+  wand:  {l:'Wand',         d:'Vor dem Bot ist etwas Festes.'},
+  hoch:  {l:'hohe Wand',    d:'Die Wand vor ihm ist mindestens zwei Kästchen hoch.'},
+  loch:  {l:'Loch',         d:'Vor dem Bot ist kein Boden.'},
+  breit: {l:'breites Loch', d:'Zwei Kästchen oder mehr ohne Boden – zu breit zum Springen.'},
+  stufe: {l:'Stufe runter',  d:'Vor dem Bot geht es ein Kästchen runter. Unten ist fester Boden.'},
+  tor:   {l:'Tor zu',       d:'Vor dem Bot ist ein Tor, und es ist gerade zu.'},
+};
+const A = {
+  umdrehen:{l:'umdrehen',     d:'Er dreht sich um und läuft in die andere Richtung.'},
+  springen:{l:'springen',     d:'Er springt über ein Kästchen hinweg.'},
+  weit:    {l:'weit springen', d:'Er nimmt Anlauf und springt über zwei Kästchen hinweg.'},
+  bruecke: {l:'reinfallen',   d:'Er lässt sich ins Loch vor ihm fallen und schaltet sich dort ab. Er selbst kommt nicht an – die anderen fahren über ihn drüber.'},
+  klettern:{l:'klettern',     d:'Er klettert die Wand hoch, bis er oben drüber kann.'},
+  weiter:  {l:'weiterfahren', d:'Er fährt einfach geradeaus weiter.'},
+  warten:  {l:'warten',       d:'Er bleibt einen Schritt lang stehen. Dann prüft er wieder alle Regeln.'},
+};
+const LV = [
+ {t:'Eine Regel', n:6, need:5, slots:1, dir:1, conds:['wand'], acts:['umdrehen','springen'],
+  intro:['Deine Bots laufen von selbst los. Sie tun genau, was in ihrem Programm steht – nicht mehr.','Ein Programm ist hier eine Liste von Regeln: „Wenn … dann …“. Bring die Bots zur grünen Ladestation.'],
+  lesson:'Der Bot hat nicht „gewusst“, dass er umkehren soll. Er hat nur deine Regel befolgt.',
+  g:['############','#..........#','#..........#','#..........#','#..........#','#E...S.....#','############','############']},
+ {t:'Das Loch', n:8, need:6, slots:2, dir:1, conds:['wand','loch'], acts:['umdrehen','springen'],
+  intro:['Dein Programm von eben ist noch da. Hier wartet etwas Neues.','Jetzt hast du Platz für zwei Regeln. Jeder Bot prüft bei jedem Schritt alle Regeln.'],
+  lesson:'Ein Programm, viele Bots: jeder hat bei jedem Schritt dieselben Regeln geprüft.',
+  g:['############','#..........#','#..........#','#..........#','#..........#','#S........E#','#####.##.###','#####^##^###']},
+ {t:'Der Lückenfüller', n:10, need:6, slots:2, dir:1, conds:['wand','loch'], acts:['umdrehen','springen','bruecke'],
+  intro:['Neu: „reinfallen“. Ein Bot lässt sich ins Loch fallen und schaltet sich ab. Er selbst kommt nicht an – die anderen fahren über ihn drüber.'],
+  lesson:'Dieselbe Regel für alle: Die ersten Bots sind reingefallen, weil für sie die Regel passte. Danach war das Loch voll – für die nächsten passte sie nicht mehr.',
+  g:['############','#..........#','#..........#','#..........#','#..........#','#S........E#','#####..#####','#####^^#####']},
+ {t:'Die Treppe', n:8, need:6, slots:2, dir:1, conds:['wand','loch'], acts:['umdrehen','springen','bruecke','klettern'],
+  intro:['Neu: „klettern“. Der Bot steigt eine Wand hoch, bis er oben drüber kann.'],
+  lesson:'Ein altes Programm in einer neuen Welt tut weiter genau dasselbe. Ob es passt, merkst du erst beim Laufen.',
+  g:['############','#..........#','#.........E#','#........###','#......#####','#S...#######','############','############']},
+ {t:'Wer zuerst passt', n:8, need:6, slots:3, dir:-1, conds:['wand','hoch','loch'], acts:['umdrehen','springen','bruecke','klettern'],
+  intro:['Neu: „hohe Wand“ – eine Wand, die mindestens zwei Kästchen hoch ist.','Jetzt hast du Platz für drei Regeln. Mit ↑ schiebst du eine Regel nach oben.'],
+  lesson:'Die Reihenfolge zählt: Ein Bot liest von oben nach unten und nimmt die erste Regel, die passt. Eine hohe Wand ist auch eine Wand.',
+  g:['############','#..........#','#.........E#','#........###','#......#####','#....S######','##.#########','##^#########']},
+ {t:'Genau hinschauen', n:10, need:7, slots:3, dir:1, conds:['wand','hoch','loch','breit'], acts:['umdrehen','springen','bruecke','klettern'],
+  intro:['Neu: „breites Loch“ – zwei Kästchen oder mehr ohne Boden.','Hier musst du 7 von 10 Bots retten. Jeder Bot im Loch fehlt dir am Ende.'],
+  lesson:'Nach zwei Bots im Loch war es nur noch schmal – da passte auf einmal die Spring-Regel. Je genauer die Bedingung, desto weniger Bots gehen verloren.',
+  g:['############','#..........#','#..........#','#..........#','#.........E#','#S........##','###.#...####','###^#^^^####']},
+ {t:'Das Tor', n:10, need:7, slots:4, dir:1, gate:{shut:14,open:4}, conds:['wand','hoch','loch','breit','tor'], acts:['umdrehen','springen','bruecke','klettern','warten'],
+  intro:['Neu: ein Tor. Es geht von selbst auf und wieder zu. Die Lampe darüber zeigt: grün ist offen, rot ist zu.','Neu: „Tor zu“ und „warten“. Ein Bot, der wartet, bleibt stehen und schaut gleich nochmal.','Jetzt hast du Platz für vier Regeln.'],
+  lesson:'Ein geschlossenes Tor ist auch eine Wand. Darum musste die Tor-Regel über der Wand-Regel stehen – sonst wären die Bots wieder geklettert.',
+  g:['############','#......T...#','#......T...#','#......T...#','#......T..E#','#S.....T..##','###.########','###^########']},
+ {t:'Der Knopf', n:8, need:6, slots:4, dir:1, gate:'knopf', conds:['wand','hoch','loch','breit','tor'], acts:['umdrehen','springen','bruecke','klettern','warten'],
+  intro:['Dieses Tor geht nicht von selbst auf. Es ist nur offen, solange etwas auf dem roten Knopf liegt.'],
+  lesson:'Warten hilft nur, wenn sich von selbst etwas ändert. Hier musste erst ein Bot etwas tun – dann ging es für alle weiter.',
+  g:['############','#......T...#','#......T...#','#......T...#','#......T...#','#S.....T..E#','####.#######','####K#######']},
+ {t:'Zwei Klappen', n:10, need:8, gap:6, slots:4, dir:1, dirs:[1,-1], gate:'knopf', conds:['wand','hoch','loch','breit','tor'], acts:['umdrehen','springen','bruecke','klettern','warten'],
+  intro:['Jetzt kommen Bots aus zwei Klappen – von links und von rechts. Alle haben dasselbe Programm.','Der Knopf liegt rechts, das Tor ist links.'],
+  lesson:'„Vor dem Bot“ heißt immer: da, wohin er gerade schaut. Darum passt eine Regel für Bots aus beiden Richtungen.',
+  g:['############','#.....T....#','#.....T....#','#.....T....#','#.....T....#','#S....TE..S#','##.#.###..##','##^#^###^K##']},
+ {t:'Die Stufe', n:10, need:7, gap:7, slots:5, dir:1, conds:['wand','hoch','loch','breit','tor','stufe'], acts:['umdrehen','springen','bruecke','klettern','warten','weiter'],
+  intro:['Neu: „Stufe runter“ – vor dem Bot geht es ein Kästchen nach unten. Und neu: „weiterfahren“ – er fährt einfach geradeaus weiter.','Jetzt hast du Platz für fünf Regeln.'],
+  lesson:'Für den Bot war die Stufe auch ein breites Loch: Vor ihm war kein Boden. Eine Ausnahme muss über der allgemeinen Regel stehen – sonst kommt sie nie dran.',
+  g:['############','#..........#','#..........#','#..........#','#..........#','#S##......E#','#######..###','#######^^###']},
+ {t:'Der Weg zurück', n:8, need:5, gap:6, slots:5, dir:1, gate:'knopf', conds:['wand','hoch','loch','breit','tor','stufe'], acts:['umdrehen','springen','bruecke','klettern','warten','weiter'],
+  intro:['Hier liegt der Knopf hinter der Klappe. Die Bots fahren aber nach rechts los, zum Tor.'],
+  lesson:'Ein Programm muss nicht geradeaus zum Ziel führen. Die Regel am Tor hat einen Bot erst zurückgeschickt – zum Knopf.',
+  g:['############','#......T...#','#......T...#','#......T...#','#......T..E#','#...S..T.###','##.#########','##K#########']},
+ {t:'Der Weitsprung', n:10, need:8, slots:5, dir:1, conds:['wand','hoch','loch','breit','tor','stufe'], acts:['umdrehen','springen','weit','bruecke','klettern','warten','weiter'],
+  intro:['Neu: „weit springen“. Der Bot springt über zwei Kästchen hinweg.','Hier musst du 8 von 10 Bots retten.'],
+  lesson:'Jeder Bot im Loch fehlt dir am Ende. Mit dem weiten Sprung musste keiner mehr reinfallen – ein besseres Werkzeug, eine Regel geändert.',
+  g:['############','#..........#','#..........#','#..........#','#..........#','#S........E#','##..#..#..##','##^^#^^#^^##']},
+ {t:'Zwei Knöpfe', n:10, need:6, gap:7, slots:5, dir:1, gate:'knopf', conds:['wand','hoch','loch','breit','tor','stufe'], acts:['umdrehen','springen','weit','bruecke','klettern','warten','weiter'],
+  intro:['Dieses Tor hat zwei Knöpfe. Es geht erst auf, wenn auf beiden etwas liegt.','Einer liegt vor der Klappe, einer dahinter.'],
+  lesson:'Das Tor wollte beides: Knopf eins und Knopf zwei. Über einen Knopf drüberspringen hilft keinem – da musste wieder einer rein.',
+  g:['############','#.......T..#','#.......T..#','#.......T..#','#.......T..#','#...S...T.E#','#...#..#####','#^^K#K^#####']},
+ {t:'Aufräumen', n:10, need:6, slots:5, dir:1, conds:['wand','hoch','loch','breit','tor','stufe'], acts:['umdrehen','springen','weit','bruecke','klettern','warten','weiter'],
+  intro:['Die Ladestation ist links. Die Bots fahren aber nach rechts los.','Du hast weiter nur fünf Plätze. Nicht jede alte Regel wird hier gebraucht – mit ✕ löschst du eine.'],
+  lesson:'Hier gab es kein Tor und keine Stufe. Regeln, die nie drankommen, nehmen nur Platz weg. Ein gutes Programm hat nur, was es braucht.',
+  g:['############','#..........#','#..........#','#..........#','#E.........#','##...S.....#','###..#..####','###^^#^^####']},
+];
+const W = 12, H = 8, BAT = 80, START = 3, GAP = 4;
+const FAST = /fast/.test(location.search);
+const BASE = FAST ? 45 : 380;
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const $ = id => document.getElementById(id);
+const S = { phase:'intro', lvl:0, prog:[{c:'wand',a:null}], g:null, bots:[], tick:0, spawned:0, saved:0, lost:0, planks:0, paused:false, fast:false, sheet:null,
+  flags:{}, msg:'', msgKind:'', result:null, tries:0, log:[], fired:-1, firedAt:-9, endAt:0, dirty:false };
+const L = () => LV[S.lvl];
+
+// ---------- world ----------
+const tile = (x,y) => (x<0||x>=W) ? '#' : (y<0) ? '#' : (y>=H) ? '.' : S.g[y][x];
+const solid = (x,y) => { const t = tile(x,y); return t==='#'||t==='='||t==='^'||t==='K'||(t==='T'&&!S.gateOpen); };
+const safe = (x,y) => { const t = tile(x,y); return t==='#'||t==='='||t==='K'; };
+const torAt = (x,y) => tile(x,y)==='T' && !S.gateOpen;
+const lochAt = (x,y) => !solid(x,y) && !safe(x,y+1);
+function sense(b){
+  const ax = b.x + b.dir, w = solid(ax,b.y), l = lochAt(ax,b.y);
+  return { wand:w, hoch:w && solid(ax,b.y-1), loch:l, breit:l && lochAt(ax+b.dir,b.y), tor:torAt(ax,b.y),
+    stufe:l && !solid(ax,b.y+1) && safe(ax,b.y+2) && tile(ax,b.y+2)!=='K' }; // a button pit is a pit, not a step
+}
+const rtext = r => `„Wenn ${C[r.c].l} → ${A[r.a].l}“`;
+function say(t,k=''){ S.msg=t; S.msgKind=k; S.log.push(t); const m=$('msg'); m.textContent=t; m.className=k; }
+function once(key,t,k){ if(!S.flags[key]){ S.flags[key]=1; say(t,k); } }
+
+function startRun(){
+  S.g = L().g.map(r => r.split(''));
+  S.bots=[]; S.tick=0; S.spawned=0; S.saved=0; S.lost=0; S.planks=0; S.flags={}; S.lastBad=''; S.gateOpen=false; S.gateEver=false; S.result=null; S.endAt=0; S.fired=-1;
+  S.tries++; S.phase='play'; S.paused=false; $('pause').classList.remove('on'); $('pause').textContent='Pause';
+  say(S.tries>1 ? 'Neuer Lauf mit deinem Programm.' : 'Die Bots kommen. Schau, was sie tun.');
+  render();
+}
+// hatches 'S' in reading order; a level with several hatches gives each its start direction in lv.dirs
+function hatches(){ const h=[]; L().g.forEach((r,y)=>[...r].forEach((t,x)=>{ if(t==='S') h.push({x,y,dir:(L().dirs||[])[h.length]||L().dir}); })); return h; }
+// Gate ('T', a column of cells): lv.gate={shut,open} runs on a timer (shut first),
+// lv.gate='knopf' is open only while something is on every button ('K'). It never closes on a bot inside.
+const onKnopf = b => b.st==='plank' ? tile(b.tx,b.ty+1)==='K' : active(b) && tile(b.x,b.y+1)==='K';
+const pressed = (x,y) => S.bots.some(b => onKnopf(b) && (b.st==='plank' ? b.tx===x&&b.ty+1===y : b.x===x&&b.y+1===y));
+const knoepfe = () => { const k=[]; S.g.forEach((r,y)=>r.forEach((t,x)=>{ if(t==='K') k.push([x,y]); })); return k; };
+function gateStep(){
+  const g=L().gate; if(!g) return;
+  const knopf = g==='knopf', ks = knopf ? knoepfe() : [], np = ks.filter(([x,y])=>pressed(x,y)).length;
+  const want = knopf ? np===ks.length : S.tick%(g.open+g.shut) >= g.shut;
+  if(knopf && ks.length>1 && np>0 && !want) once('khalb',`Ein Knopf ist gedrückt, das Tor bleibt zu. Es geht erst auf, wenn auf allen ${ks.length} Knöpfen etwas liegt.`);
+  if(want && !S.gateOpen){ S.gateOpen=true; S.gateEver=true; if(knopf) once('kauf',ks.length>1?'Auf allen Knöpfen liegt etwas: Das Tor geht auf.':'Etwas liegt auf dem Knopf: Das Tor geht auf.','ok'); }
+  else if(!want && S.gateOpen && !S.bots.some(b=>active(b)&&tile(b.x,b.y)==='T')){ S.gateOpen=false; if(knopf) once('kzu','Auf dem Knopf liegt nichts mehr: Das Tor geht wieder zu.'); }
+}
+function kill(b,why){
+  b.st='dead'; S.lost++; b.deadAt=S.tick;
+  const r = b.rule!=null ? ` Grund: Regel ${b.rule+1} ${b.rtxt}.` : '';
+  const t = { strom:`Bot ${b.id} ist ins Loch gefallen.`+(b.rule==null?' Keine Regel passte, also lief er einfach weiter.':r),
+    sprung:`Bot ${b.id} ist gesprungen – das Loch war zu breit.`+r,
+    tief:`Bot ${b.id} ist zu tief gefallen und kaputt.`+r,
+    decke:`Bot ${b.id} ist von der Decke abgestürzt.`+r,
+    akku:`Bot ${b.id}: Akku leer`+((b.waits||0)*2>BAT?' – er hat nur gewartet.'+(L().gate&&!S.gateEver?' Das Tor ging nie auf.':''):b.turns>=4?' – er lief nur hin und her.':', er kam nie an.')+r }[why];
+  S.lastBad=t; say(t,'bad');
+}
+function stepBot(b){
+  b.px=b.x; b.py=b.y; b.pdir=b.dir; b.stuck=false;
+  if(b.st==='jump'){
+    const [nx,ny] = b.path.shift();
+    if(solid(nx,ny)){ b.st='walk'; b.path=null; once('hop',`Bot ${b.id} springt, kommt aber nicht über die Wand – er landet wieder davor.`); }
+    else { b.x=nx; b.y=ny; if(!b.path.length) b.st='walk'; }
+    return arrive(b);
+  }
+  if(b.st==='climb'){
+    if(solid(b.x+b.dir,b.y)){
+      if(!solid(b.x,b.y-1)) b.y--; else { b.st='walk'; b.slip=true; }
+    } else { b.x+=b.dir; b.st='walk'; }
+    return arrive(b);
+  }
+  // gravity
+  if(!solid(b.x,b.y+1)){ b.y++; b.fall++; if(b.y>=H){ kill(b,'tief'); } return; }
+  if(b.fall>0){
+    const f=b.fall; b.fall=0;
+    if(tile(b.x,b.y+1)==='^'){ kill(b, (b.act==='springen'||b.act==='weit')&&b.jumpedRecently ? 'sprung':'strom'); return; }
+    if(f>=4){ kill(b, b.slip?'decke':'tief'); return; }
+    b.slip=false;
+  }
+  b.jumpedRecently=false;
+  if(arrive(b)) return;
+  b.age++;
+  if(b.age>BAT){ kill(b,'akku'); return; }
+  const s = sense(b), P = S.prog;
+  let k = -1;
+  for(let i=0;i<P.length;i++){ const r=P[i]; if(r.c&&r.a&&s[r.c]){ k=i; break; } }
+  if(k>=0){
+    const r=P[k]; b.rule=k; b.ruleAt=S.tick; b.rtxt=rtext(r); b.act=r.a; S.fired=k; S.firedAt=S.tick;
+    for(let j=k+1;j<P.length;j++){ const q=P[j]; if(q.c&&q.a&&s[q.c]&&q.a!==r.a){ once('shadow'+k+'_'+j,`Bot ${b.id} nimmt Regel ${k+1}. Regel ${j+1} passt auch – kommt aber nicht dran, weil Regel ${k+1} weiter oben steht.`); break; } }
+    act(b,r.a,s);
+  } else {
+    b.rule=null; b.act=null;
+    if(s.wand){ b.stuck=true; once('stuck',`Bot ${b.id} steht vor der Wand. Keine Regel sagt ihm, was er tun soll.`+stuckHint()); }
+    else b.x+=b.dir;
+  }
+  arrive(b);
+}
+function stuckHint(){
+  const i=S.prog.findIndex(r=>!r.c||!r.a);
+  if(i>=0) return ` Tippe in Regel ${i+1} auf „wählen …“.`;
+  return S.prog.length<L().slots ? ' Tippe unten auf „+ Regel hinzufügen“.' : '';
+}
+function act(b,a,s){
+  if(a==='umdrehen'){
+    b.dir=-b.dir; b.turns++;
+    if(b.turns===4) once('loop',`Bot ${b.id} läuft hin und her – immer wieder. Das nennt man Endlosschleife: Das Programm hört nie auf.`,'bad');
+  } else if(a==='springen'||a==='weit'){
+    if(solid(b.x,b.y-1)){ b.stuck=true; return; }
+    const len = a==='weit' ? 3 : 2;
+    b.path=[[b.x,b.y-1]]; for(let i=1;i<=len;i++) b.path.push([b.x+i*b.dir,b.y-1]);
+    for(let i=1;i<len;i++) if(tile(b.x+i*b.dir,b.y+2)==='K' && !solid(b.x+i*b.dir,b.y+1)) once('ueberK',`Bot ${b.id} springt über den Knopf drüber. So drückt ihn keiner.`,'bad');
+    b.st='jump'; b.jumpedRecently=true; b.jmp={x0:b.x,y0:b.y,d:b.dir,t0:S.tick,len}; const [nx,ny]=b.path.shift(); b.x=nx; b.y=ny;
+  } else if(a==='klettern'){
+    if(s.wand){ b.st='climb'; if(!solid(b.x,b.y-1)) b.y--; else { b.st='walk'; b.stuck=true; } }
+    else b.x+=b.dir;
+  } else if(a==='weiter'){
+    if(s.wand) b.stuck=true; else b.x+=b.dir;
+  } else if(a==='warten'){
+    b.waits=(b.waits||0)+1;
+    if(b.waits===12 && L().gate==='knopf' && !S.gateOpen) once('lange',`Bot ${b.id} wartet und wartet. Dieses Tor geht nicht von selbst auf.`);
+  } else if(a==='bruecke'){
+    const tx=b.x+b.dir, ty=b.y+1;
+    if(!solid(tx,b.y) && !solid(tx,ty) && ty<H){
+      S.g[ty][tx]='='; b.st='plank'; b.px=b.x; b.py=b.y; b.tx=tx; b.ty=ty; b.offAt=S.tick; S.planks++;
+      const why = b.rule!=null ? ` Grund: Regel ${b.rule+1} ${b.rtxt}.` : '';
+      if(s.stufe){ S.lastBad=`Bot ${b.id} hat sich auf der Stufe abgeschaltet: Für ihn war sie ein breites Loch – vor ihm war kein Boden.`+why; once('stufeLoch',`Bot ${b.id} lässt sich fallen: Für ihn ist die Stufe ein breites Loch – vor ihm ist kein Boden.`,'bad'); } else
+      if(!s.breit && L().conds.includes('breit') && tile(tx,ty+1)!=='K'){ S.lastBad=`Bot ${b.id} hat sich in ein schmales Loch fallen lassen. Darüber hätte er springen können.`+why; once('schmal',S.lastBad,'bad'); } else
+      say(S.planks===1 ? `Bot ${b.id} ist ins Loch gefallen und hat sich abgeschaltet. Die anderen fahren über ihn drüber.` : `Bot ${b.id} liegt jetzt auch im Loch. Schon ${S.planks} Bots abgeschaltet.`);
+    } else { b.stuck = s.wand; if(!s.wand) b.x+=b.dir; }
+  }
+}
+function arrive(b){
+  if(b.st!=='dead' && b.st!=='plank' && b.st!=='home' && tile(b.x,b.y)==='E'){
+    b.st='home'; S.saved++; b.homeAt=S.tick;
+    if(S.saved===1) say(`Bot ${b.id} ist an der Ladestation!`,'ok');
+    return true;
+  }
+  return false;
+}
+const active = b => b.st==='walk'||b.st==='jump'||b.st==='climb';
+function tick(){
+  S.tick++;
+  gateStep();
+  if(S.spawned<L().n && S.tick>=START && (S.tick-START)%(L().gap||GAP)===0){
+    const hs=hatches(), p=hs[S.spawned%hs.length]; S.spawned++;
+    S.bots.push({id:S.spawned,x:p.x,y:p.y,px:p.x,py:p.y,dir:p.dir,pdir:p.dir,st:'walk',fall:0,age:0,turns:0,rule:null,born:S.tick});
+  }
+  for(const b of S.bots) if(active(b)) stepBot(b);
+  if(S.spawned===L().n && !S.bots.some(active)){
+    if(!S.endAt) S.endAt=S.tick+3;
+    else if(S.tick>=S.endAt) finish();
+  }
+}
+function finish(){
+  const win = S.saved>=L().need;
+  S.result = win?'win':'fail'; S.phase='result';
+  const lv=L();
+  if(win){
+    show(`Geschafft: ${S.saved} von ${lv.n}`, [ S.lost||S.planks ? `${S.planks?S.planks+' im Loch abgeschaltet, ':''}${S.lost} kaputt.`:'Kein Bot verloren.', lv.lesson ], S.lvl===LV.length-1?'Zum Ende':'Weiter');
+  } else {
+    const parts=[S.planks?`${S.planks} im Loch abgeschaltet`:'',S.lost?`${S.lost} kaputt`:''].filter(Boolean).join(', ');
+    show(`Nur ${S.saved} von ${lv.n} angekommen`, [ `Du brauchst ${lv.need}. ${parts?'Verloren: '+parts+'.':''}`, S.lastBad||'', 'Dein Programm bleibt. Ändere es und lass die Bots nochmal laufen.' ], 'Nochmal');
+  }
+}
+function show(t,ps,btn){
+  $('ovT').textContent=t;
+  $('ovB').innerHTML=ps.filter(Boolean).map((p,i)=>`<p class="${i?'l':''}">${p}</p>`).join('');
+  $('go').textContent=btn; $('ov').classList.add('on');
+}
+function intro(){
+  S.phase='intro'; S.tries=0;
+  const lv=L();
+  while(S.prog.length>lv.slots) S.prog.pop();
+  S.g = lv.g.map(r=>r.split('')); S.bots=[]; S.tick=0; S.spawned=0; S.saved=0; S.lost=0; S.planks=0; S.gateOpen=false;
+  show(`${S.lvl+1}/${LV.length} · ${lv.t}`, [...lv.intro, `Ziel: ${lv.need} von ${lv.n} Bots.`], 'Los');
+  say(''); render(); renderProg();
+}
+$('go').onclick=()=>{
+  $('ov').classList.remove('on');
+  if(S.phase==='intro') startRun();
+  else if(S.phase==='result'){
+    if(S.result==='win'){
+      if(S.lvl<LV.length-1){ S.lvl++; intro(); }
+      else { S.phase='end'; show('Alle Level geschafft', ['Du hast Programme geschrieben: Regeln, die ein Computer Wort für Wort befolgt – für alle Bots gleich.','Wenn etwas schiefging, lag es nie am Bot. Es stand so im Programm.'], 'Von vorn'); }
+    } else startRun();
+  } else if(S.phase==='end'){ S.lvl=0; S.prog=[{c:'wand',a:null}]; intro(); }
+  renderProg();
+};
+$('pause').onclick=()=>{ if(S.phase!=='play') return; S.paused=!S.paused; $('pause').classList.toggle('on',S.paused); $('pause').textContent=S.paused?'Weiter':'Pause'; };
+$('fast').onclick=()=>{ S.fast=!S.fast; $('fast').classList.toggle('on',S.fast); };
+$('restart').onclick=()=>{ if(S.phase==='play') startRun(); };
+
+// ---------- program UI ----------
+function renderProg(){
+  const lv=L(), P=S.prog, el=$('prog');
+  $('slots').textContent = `${P.length} von ${lv.slots} Plätzen`;
+  let h='';
+  P.forEach((r,i)=>{
+    const ce=!r.c, ae=!r.a, pc=ce, pa=!ce&&ae;
+    h+=`<div class="rule${S.fired===i&&S.tick-S.firedAt<2?' fire':''}" id="rule${i}"><div class="n">${i+1}</div>
+      <button class="chip${ce?' empty':''}${pc?' pulse':''}" id="r${i}c"><small>Wenn</small><span>${ce?'wählen …':C[r.c].l}</span></button>
+      <button class="chip${ae?' empty':''}${pa?' pulse':''}" id="r${i}a"><small>→ dann</small><span${!ae&&A[r.a].l.length>11?' class="lg"':''}>${ae?'wählen …':A[r.a].l}</span></button>
+      <button class="mini" id="r${i}up" aria-label="nach oben" ${i===0?'disabled':''}>↑</button>
+      <button class="mini" id="r${i}x" aria-label="Regel löschen">✕</button></div>`;
+  });
+  if(P.length<lv.slots) h+=`<button id="add">+ Regel hinzufügen</button>`;
+  el.innerHTML=h;
+  P.forEach((r,i)=>{
+    $(`r${i}c`).onclick=()=>openSheet(i,'c');
+    $(`r${i}a`).onclick=()=>openSheet(i,'a');
+    $(`r${i}up`).onclick=()=>{ if(i>0){ [P[i-1],P[i]]=[P[i],P[i-1]]; changed(); } };
+    $(`r${i}x`).onclick=()=>{ P.splice(i,1); changed(); };
+  });
+  if($('add')) $('add').onclick=()=>{ P.push({c:null,a:null}); renderProg(); openSheet(P.length-1,'c'); };
+}
+function markFire(){ document.querySelectorAll('.rule').forEach((el,i)=>el.classList.toggle('fire', S.fired===i && S.tick-S.firedAt<2)); }
+function changed(){
+  renderProg();
+  if(S.phase==='play' && S.bots.some(active)) say('Programm geändert – alle Bots folgen sofort der neuen Liste.');
+}
+function openSheet(i,kind){
+  const lv=L(), r=S.prog[i], list = kind==='c'?lv.conds:lv.acts, D = kind==='c'?C:A;
+  S.sheet={i,kind};
+  $('shT').textContent = kind==='c' ? `Regel ${i+1}: Wenn vor dem Bot …` : `Regel ${i+1}: … dann soll er`;
+  $('opts').innerHTML = list.map(k=>`<button class="opt${r[kind]===k?' cur':''}" data-v="${k}"><b>${D[k].l}</b><i>${D[k].d}</i></button>`).join('');
+  $('opts').querySelectorAll('.opt').forEach(o=>o.onclick=()=>{
+    r[kind]=o.dataset.v; closeSheet(); changed();
+    if(kind==='c' && !r.a) openSheet(i,'a');
+  });
+  $('sheet').classList.add('on');
+}
+function closeSheet(){ S.sheet=null; $('sheet').classList.remove('on'); }
+$('shx').onclick=closeSheet;
+$('sheet').onclick=e=>{ if(e.target.id==='sheet') closeSheet(); };
+
+// ---------- drawing ----------
+const cv=$('cv'), cx=cv.getContext('2d');
+let CS=27, col={};
+const CROP=0.75; // show only this much less of the outer wall ring: bigger cells on a phone
+function readCols(){ const s=getComputedStyle(document.documentElement); for(const k of ['wall','wallT','wallD','room','room2','grid','haz','haz2','shaft','shaftT','wire','bot','botL','botD','off','offL','offD','tire','hub','face','eye','exit','exitD','exitL','bad','ok','fg','mut','acc','accT','card','line']) col[k]=s.getPropertyValue('--'+k).trim(); }
+function size(){
+  const w=Math.min(cv.parentElement.clientWidth-32, 420); CS=Math.floor(w/(W-2*CROP));
+  const vw=Math.round(CS*(W-2*CROP)), vh=Math.round(CS*(H-CROP));
+  const d=devicePixelRatio||1; cv.style.width=vw+'px'; cv.style.height=vh+'px';
+  cv.width=vw*d; cv.height=vh*d; const o=Math.round(CROP*CS); cx.setTransform(d,0,0,d,-o*d,-o*d); // whole pixels: no seams between tiles
+}
+function rr(x,y,w,h,r){ cx.beginPath(); cx.roundRect(x,y,w,h,r); }
+// ---- look: a small robot workshop. Back wall with panels, steel floor blocks with a lit walkway,
+// dark shafts with a live cable, a shutter door (hatch) and a charging dock. All drawn here, no assets.
+const shaftAt = (x,y) => { const t=tile(x,y), u=tile(x,y+1); return (t==='.'||t==='='||t==='^') && (t==='^' || u==='^' || u==='K'); };
+function drawRoom(){
+  const g=cx.createLinearGradient(0,0,0,CS*H); g.addColorStop(0,col.room); g.addColorStop(1,col.room2);
+  cx.fillStyle=g; cx.fillRect(0,0,CS*W,CS*H);
+  // big wall panels with screws: quiet texture, never louder than the bots
+  cx.strokeStyle=col.grid; cx.lineWidth=1;
+  for(let x=1;x<W;x+=2){ cx.beginPath(); cx.moveTo(x*CS+.5,0); cx.lineTo(x*CS+.5,CS*H); cx.stroke(); }
+  for(let y=1;y<H;y+=2){ cx.beginPath(); cx.moveTo(0,y*CS+.5); cx.lineTo(CS*W,y*CS+.5); cx.stroke(); }
+  cx.fillStyle=col.grid;
+  for(let x=1;x<W;x+=2) for(let y=1;y<H;y+=2){ for(const [a,b] of [[4,4],[2*CS-4,4],[4,2*CS-4],[2*CS-4,2*CS-4]]){ cx.beginPath(); cx.arc(x*CS+a,y*CS+b,1.3,0,7); cx.fill(); } }
+}
+function hazard(X,Y,w,h){
+  cx.save(); cx.beginPath(); cx.rect(X,Y,w,h); cx.clip(); cx.fillStyle=col.haz2; cx.fillRect(X,Y,w,h); cx.fillStyle=col.haz;
+  for(let i=-2;i<w/h+2;i++){ cx.beginPath(); cx.moveTo(X+i*h*2,Y+h); cx.lineTo(X+i*h*2+h,Y+h); cx.lineTo(X+i*h*2+2*h,Y); cx.lineTo(X+i*h*2+h,Y); cx.fill(); }
+  cx.restore();
+}
+function drawWall(x,y,X,Y){
+  cx.fillStyle=col.wall; cx.fillRect(X,Y,CS,CS);
+  const top=!solid(x,y-1)&&y>0, l=!solid(x-1,y), r=!solid(x+1,y);
+  // plate seams to the neighbouring blocks
+  cx.fillStyle=col.wallD; cx.globalAlpha=.6;
+  if(solid(x+1,y)&&tile(x+1,y)==='#') cx.fillRect(X+CS-1,Y,1,CS);
+  if(tile(x,y+1)==='#') cx.fillRect(X,Y+CS-1,CS,1);
+  cx.globalAlpha=1;
+  if(l){ cx.fillStyle=col.wallT; cx.globalAlpha=.45; cx.fillRect(X,Y,2,CS); cx.globalAlpha=1; }
+  if(r){ cx.fillStyle=col.wallD; cx.fillRect(X+CS-2,Y,2,CS); }
+  if(top){
+    // walkway: lit edge, a darker lip below it, two rivets
+    cx.fillStyle=col.wallT; cx.fillRect(X,Y,CS,Math.max(4,CS*.13));
+    cx.fillStyle=col.wallD; cx.fillRect(X,Y+Math.max(4,CS*.13),CS,1.5);
+    cx.fillStyle=col.wallD; for(const a of [.2,.8]){ cx.beginPath(); cx.arc(X+CS*a,Y+CS*.32,1.6,0,7); cx.fill(); }
+    // warning stripes on the edge of a shaft
+    if(shaftAt(x+1,y)) hazard(X+CS*.5,Y,CS*.5,Math.max(4,CS*.13));
+    if(shaftAt(x-1,y)) hazard(X,Y,CS*.5,Math.max(4,CS*.13));
+  }
+}
+function drawShaft(x,y,X,Y){
+  const top = !shaftAt(x,y-1);
+  const g=cx.createLinearGradient(0,Y,0,Y+CS); g.addColorStop(0,top?col.shaftT:col.shaft); g.addColorStop(1,col.shaft);
+  cx.fillStyle=g; cx.fillRect(X,Y,CS,CS);
+  if(tile(x,y)!=='^') return;
+  // live cable along the bottom; sparks jump up from it
+  const cy=Y+CS*.72, now=performance.now();
+  cx.save();
+  cx.strokeStyle=col.wire; cx.lineWidth=3; cx.lineCap='round'; cx.shadowColor=col.wire; cx.shadowBlur=8;
+  cx.beginPath(); cx.moveTo(X,cy); for(let i=1;i<=4;i++) cx.lineTo(X+CS*i/4, cy+(i%2?2:-2)); cx.stroke();
+  const ph = RM.matches ? 0 : Math.floor(now/140)+x*3;
+  cx.lineWidth=1.6; cx.shadowBlur=6; cx.beginPath();
+  for(let k=0;k<2;k++){ const s=(ph+k*5)%7; if(s>3&&!RM.matches) continue; const sx=X+CS*(.25+.5*k)+((ph*7+k)%5-2)*2, h=CS*(.25+.08*(s%3));
+    cx.moveTo(sx,cy-2); cx.lineTo(sx+4,cy-h*.4); cx.lineTo(sx-3,cy-h*.65); cx.lineTo(sx+2,cy-h); }
+  cx.stroke(); cx.restore();
+  cx.fillStyle=col.shaft; cx.fillRect(X,Y+CS*.86,CS,CS*.14);
+}
+function drawTiles(){
+  drawRoom();
+  // station glow first, so the walls drawn next cover it: it lights the room, never sits cut-off on a wall
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(S.g[y][x]==='E') drawGlow(x*CS,y*CS);
+  const hs=hatches();
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const t=S.g[y][x], X=x*CS, Y=y*CS;
+    if(t==='#') drawWall(x,y,X,Y);
+    else if(shaftAt(x,y)) drawShaft(x,y,X,Y);
+    if(t==='E') drawStation(X,Y);
+    else if(t==='S') drawHatch(X,Y,(hs.find(h=>h.x===x&&h.y===y)||{dir:1}).dir);
+    else if(t==='K') drawKnopf(x,y,X,Y);
+  }
+  drawGate();
+}
+// Button at the bottom of a pit: a steel block with a dome on top, red while free, green while pressed.
+function drawKnopf(x,y,X,Y){
+  drawWall(x,y,X,Y);
+  const on=pressed(x,y), c=on?col.ok:col.bad, h=Math.max(4,CS*.13);
+  cx.fillStyle=col.wallD; rr(X+CS*.18,Y+h-1,CS*.64,CS*.12,2); cx.fill();
+  cx.save(); if(on){ cx.shadowColor=c; cx.shadowBlur=10; }
+  cx.fillStyle=c; cx.beginPath(); cx.ellipse(X+CS/2,Y+h,CS*.26,on?CS*.08:CS*.17,0,Math.PI,0); cx.fill(); cx.restore();
+}
+// Gate: a roll-up shutter in a steel frame, as high as the room. It rolls up into the ceiling when open.
+// A lamp under the ceiling says green = open, red = closed.
+let gateF=0;
+function drawGate(){
+  const cols={}; for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(S.g[y][x]==='T'){ const c=cols[x]||(cols[x]={t:y,b:y}); c.b=y; }
+  const tgt=S.gateOpen?1:0; gateF = RM.matches ? tgt : gateF+(tgt-gateF)*.18; if(Math.abs(gateF-tgt)<.01) gateF=tgt;
+  for(const k in cols){
+    const X=k*CS, T=cols[k].t*CS, B=(cols[k].b+1)*CS, h=Math.max(CS*.3,(B-T)*(1-gateF)), rail=Math.max(3,CS*.12);
+    cx.fillStyle=col.wallD; cx.fillRect(X,T,rail,B-T); cx.fillRect(X+CS-rail,T,rail,B-T);
+    cx.fillStyle=col.wallT; cx.globalAlpha=.5; cx.fillRect(X+rail-1,T,1,B-T); cx.fillRect(X+CS-rail,T,1,B-T); cx.globalAlpha=1;
+    {
+      cx.fillStyle=col.wall; cx.fillRect(X+rail,T,CS-2*rail,h);
+      cx.fillStyle=col.wallT; for(let yy=T+CS*.22;yy<T+h-3;yy+=CS*.22) cx.fillRect(X+rail,Math.round(yy),CS-2*rail,1.5);
+      hazard(X+rail,T+h-Math.max(4,CS*.15),CS-2*rail,Math.max(4,CS*.15));
+    }
+    const lc=S.gateOpen?col.ok:col.bad;
+    cx.save(); cx.shadowColor=lc; cx.shadowBlur=8; cx.fillStyle=lc; cx.beginPath(); cx.arc(X+CS/2,T-CS*.14,CS*.1,0,7); cx.fill(); cx.restore();
+  }
+}
+function drawGlow(X,Y){
+  const a = RM.matches ? .5 : .4+.2*Math.sin(performance.now()/450);
+  const g=cx.createRadialGradient(X+CS/2,Y+CS*.55,2,X+CS/2,Y+CS*.55,CS*1.3);
+  g.addColorStop(0,col.exit); g.addColorStop(1,col.exit+'00');
+  cx.save(); cx.globalAlpha=a; cx.fillStyle=g; cx.fillRect(X-CS*1.5,Y-CS*1.5,CS*4,CS*4); cx.restore();
+}
+function drawStation(X,Y){
+  // dock: base plate, pillar with a screen and a bolt
+  cx.fillStyle=col.wallD; rr(X+1,Y+CS*.84,CS-2,CS*.16,[3,3,0,0]); cx.fill();
+  cx.fillStyle=col.exit; rr(X+CS*.18,Y+CS*.08,CS*.64,CS*.8,[CS*.16,CS*.16,3,3]); cx.fill();
+  cx.fillStyle=col.exitD; rr(X+CS*.26,Y+CS*.17,CS*.48,CS*.56,CS*.1); cx.fill();
+  cx.fillStyle=col.exitL; cx.beginPath();
+  const m=(a,b)=>[X+CS*a,Y+CS*b];
+  cx.moveTo(...m(.56,.21)); cx.lineTo(...m(.36,.5)); cx.lineTo(...m(.49,.5)); cx.lineTo(...m(.44,.69)); cx.lineTo(...m(.65,.4)); cx.lineTo(...m(.52,.4)); cx.closePath(); cx.fill();
+}
+function drawHatch(X,Y,d){
+  // a shutter door in the back wall, half open
+  cx.fillStyle=col.wall; rr(X+1,Y+CS*.06,CS-2,CS*.94,[CS*.2,CS*.2,0,0]); cx.fill();
+  cx.fillStyle=col.shaft; rr(X+CS*.14,Y+CS*.18,CS*.72,CS*.82,[CS*.12,CS*.12,0,0]); cx.fill();
+  cx.save(); cx.beginPath(); cx.rect(X+CS*.14,Y+CS*.18,CS*.72,CS*.34); cx.clip();
+  cx.fillStyle=col.wallT; cx.fillRect(X,Y,CS,CS*.52);
+  cx.fillStyle=col.wallD; for(let i=1;i<4;i++) cx.fillRect(X+CS*.14,Y+CS*.18+i*CS*.085,CS*.72,1.2);
+  cx.restore();
+  cx.fillStyle=col.haz; rr(X+CS*.4,Y+CS*.08,CS*.2,CS*.07,2); cx.fill();
+  // arrow above the hatch: which way the bots start walking
+  const ax=X+CS/2, ay=Y-CS*.28;
+  cx.strokeStyle=col.mut; cx.lineWidth=2; cx.lineCap='round'; cx.lineJoin='round'; cx.beginPath();
+  cx.moveTo(ax-d*CS*.22,ay); cx.lineTo(ax+d*CS*.22,ay); cx.moveTo(ax+d*CS*.08,ay-CS*.12); cx.lineTo(ax+d*CS*.22,ay); cx.lineTo(ax+d*CS*.08,ay+CS*.12); cx.stroke(); cx.lineCap='butt'; cx.lineJoin='miter';
+}
+// A jump takes len+2 ticks in the logic (up, len× over, down; len 2 = springen, 3 = weit springen).
+// While the bot is still on that expected path we draw one smooth arc instead of the boxy tile steps.
+const JUMP_H=1.25;
+function jumpArc(b){
+  const j=b.jmp; if(!j) return null;
+  const n=j.len||2, k=S.tick-j.t0; if(k<0||k>n+1) return null;
+  const E=[[j.x0,j.y0]]; for(let i=0;i<=n;i++) E.push([j.x0+i*j.d,j.y0-1]); E.push([j.x0+n*j.d,j.y0]);
+  if(b.x!==E[k+1][0]||b.y!==E[k+1][1]||b.px!==E[k][0]||b.py!==E[k][1]) return null;
+  return {j,k};
+}
+const arcAt = (j,u) => [j.x0+(j.len||2)*j.d*u, j.y0-JUMP_H*4*u*(1-u)];
+function drawArc(j,u){
+  cx.save(); cx.globalAlpha=.5; cx.fillStyle=col.bot;
+  for(let i=1;i<10;i++){ const v=i/10; if(v<u-.05) continue; const [ax,ay]=arcAt(j,v); cx.beginPath(); cx.arc((ax+.5)*CS,(ay+.94)*CS,1.8,0,7); cx.fill(); }
+  cx.restore();
+}
+// The robot itself, in local units of one cell; origin = bottom middle, facing right.
+// o: {dir, rot, scale, body, eyes:'on'|'x'|'off'|'happy', eye, wheel, shadow, arms}
+function robot(px,py,o){
+  const s=CS*(o.scale||1);
+  cx.save(); cx.translate(px,py);
+  if(o.shadow){ cx.fillStyle='rgba(0,0,0,.2)'; cx.beginPath(); cx.ellipse(0,-1,s*.32,s*.05,0,0,7); cx.fill(); }
+  cx.scale(o.dir,1); cx.rotate(-(o.rot||0)); cx.translate(0,-(o.bob||0));
+  // wheels
+  for(const wx of [-.2,.2]){
+    cx.fillStyle=col.tire; cx.beginPath(); cx.arc(wx*s,-.12*s,.12*s,0,7); cx.fill();
+    cx.fillStyle=col.hub; cx.beginPath(); cx.arc(wx*s,-.12*s,.05*s,0,7); cx.fill();
+    const a=o.wheel||0; cx.strokeStyle=col.hub; cx.lineWidth=1.3; cx.beginPath(); cx.moveTo(wx*s,-.12*s); cx.lineTo(wx*s+Math.cos(a)*.1*s,-.12*s+Math.sin(a)*.1*s); cx.stroke();
+  }
+  // antenna (folded away when switched off)
+  if(!o.noAnt){
+  cx.strokeStyle=o.bodyD; cx.lineWidth=1.6; cx.beginPath(); cx.moveTo(-.05*s,-.72*s); cx.lineTo(-.1*s,-.86*s); cx.stroke();
+  cx.fillStyle=o.tip; if(o.glow){ cx.shadowColor=o.tip; cx.shadowBlur=6; }
+  cx.beginPath(); cx.arc(-.1*s,-.88*s,.055*s,0,7); cx.fill(); cx.shadowBlur=0; }
+  // arms reaching forward (climbing)
+  if(o.arms){ cx.strokeStyle=o.bodyD; cx.lineWidth=2.4; cx.lineCap='round'; cx.beginPath(); cx.moveTo(.28*s,-.45*s); cx.lineTo(.46*s,-.62*s); cx.moveTo(.28*s,-.3*s); cx.lineTo(.46*s,-.36*s); cx.stroke(); cx.lineCap='butt'; }
+  // body
+  const g=cx.createLinearGradient(0,-.72*s,0,-.16*s); g.addColorStop(0,o.bodyL); g.addColorStop(1,o.body);
+  cx.fillStyle=g; rr(-.33*s,-.72*s,.66*s,.56*s,.15*s); cx.fill();
+  cx.strokeStyle=o.bodyD; cx.lineWidth=1; cx.stroke();
+  cx.fillStyle=o.bodyD; rr(-.18*s,-.25*s,.36*s,.05*s,2); cx.fill(); // vent
+  // face screen
+  cx.fillStyle=col.face; rr(-.25*s,-.65*s,.5*s,.3*s,.08*s); cx.fill();
+  cx.fillStyle=o.eye; cx.strokeStyle=o.eye; cx.lineCap='round';
+  if(o.eyes==='on'){ if(o.glow){ cx.shadowColor=o.eye; cx.shadowBlur=5; } for(const ex of [-.02,.14]){ rr(ex*s-.035*s,-.57*s,.07*s,.13*s,.035*s); cx.fill(); } cx.shadowBlur=0; }
+  else if(o.eyes==='happy'){ cx.lineWidth=1.8; for(const ex of [-.02,.14]){ cx.beginPath(); cx.arc(ex*s,-.48*s,.045*s,Math.PI,0); cx.stroke(); } }
+  else if(o.eyes==='x'){ cx.lineWidth=1.8; for(const ex of [-.04,.13]){ const k=.045*s; cx.beginPath(); cx.moveTo(ex*s-k,-.54*s-k); cx.lineTo(ex*s+k,-.54*s+k); cx.moveTo(ex*s+k,-.54*s-k); cx.lineTo(ex*s-k,-.54*s+k); cx.stroke(); } }
+  else { cx.lineWidth=1.6; for(const ex of [-.02,.14]){ cx.beginPath(); cx.moveTo(ex*s-.04*s,-.5*s); cx.lineTo(ex*s+.04*s,-.5*s); cx.stroke(); } }
+  cx.lineCap='butt'; cx.restore();
+}
+function bubble(cxp,top,text,fill,ink,line){
+  const w=CS*.46, h=CS*.4, x=cxp-w/2, y=top-h-CS*.1;
+  cx.fillStyle=fill; rr(x,y,w,h,CS*.12); cx.fill(); if(line){ cx.strokeStyle=line; cx.lineWidth=1; cx.stroke(); }
+  cx.beginPath(); cx.moveTo(cxp-4,y+h-.5); cx.lineTo(cxp,y+h+CS*.09); cx.lineTo(cxp+4,y+h-.5); cx.fill();
+  cx.fillStyle=ink; cx.font=`bold ${CS*.3}px system-ui`; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText(text,cxp,y+h/2+1); cx.textBaseline='alphabetic';
+}
+const OFF_SCALE=1.3; // a switched-off bot wedged in the pit fills it, its head is the new floor
+function drawOff(b,t){
+  // falls from the edge into the pit during its tick, then stays there, dark
+  let u = (S.tick===b.offAt && !RM.matches) ? t : 1;
+  const e=u*u, fx=b.px+(b.tx-b.px)*e, fy=b.py+(b.ty-b.py)*e, sc=1+(OFF_SCALE-1)*u;
+  const on=u<1; // still awake while falling, dark once it lies in the pit
+  robot((fx+.5)*CS, (fy+1)*CS, on ? {dir:b.dir, scale:sc, body:col.bot, bodyL:col.botL, bodyD:col.botD, tip:col.eye, eye:col.eye, eyes:'on', glow:true}
+    : {dir:b.dir, scale:sc, body:col.off, bodyL:col.offL, bodyD:col.offD, tip:col.offD, eye:col.mut, eyes:'off', noAnt:true});
+}
+function drawBot(b,t){
+  if(b.st==='plank') return;
+  let x=b.x, y=b.y;
+  const ja = (b.st==='jump'||b.st==='walk') ? jumpArc(b) : null;
+  let rot=0, u=0;
+  if(ja){
+    const st=(ja.j.len||2)+2; u = RM.matches ? (ja.k+1)/st : (ja.k+t)/st;
+    drawArc(ja.j,u); [x,y]=arcAt(ja.j,u); rot = u<1 ? (.5-u)*.5 : 0;
+  }
+  else if(!RM.matches && (b.st==='walk'||b.st==='jump'||b.st==='climb'||(b.st==='dead'&&b.deadAt===S.tick)||(b.st==='home'&&b.homeAt===S.tick))){ x=b.px+(b.x-b.px)*t; y=b.py+(b.y-b.py)*t; }
+  const PX=(x+.5)*CS+(b.ox||0), PY=(y+1)*CS-1;
+  let a=1;
+  // Home: slide into the station during the arrival tick, fade out in the next one, then gone.
+  if(b.st==='home'){ const k=S.tick-b.homeAt; a = RM.matches ? (k===0?.6:0) : k===0 ? 1-.4*t : k===1 ? .6*(1-t) : 0; if(a<=0) return; }
+  const dead=b.st==='dead';
+  if(dead){ a=Math.max(0,1-(S.tick-b.deadAt)/12); if(a<=0) return; }
+  if(b.born===S.tick && !RM.matches) a=Math.min(a,.25+t); // rolls out of the hatch
+  cx.globalAlpha=a;
+  const lowBat = b.age>BAT*0.75;
+  const ground = !ja && b.st!=='climb' && solid(b.x,b.y+1);
+  const walking = !RM.matches && b.st==='walk' && !b.stuck && !ja && b.x!==b.px;
+  const o={dir:b.dir, rot, body:col.bot, bodyL:col.botL, bodyD:col.botD, tip:lowBat?col.bad:col.eye, eye:lowBat?col.bad:col.eye, eyes:'on', glow:true,
+    wheel:(x*CS)/(CS*.12), shadow:ground, bob: walking ? Math.abs(Math.sin(t*Math.PI))*1.5 : 0};
+  if(b.st==='climb'){ o.rot=.45; o.arms=true; o.shadow=false; }
+  if(b.st==='home'){ o.eyes='happy'; o.eye=col.ok; o.tip=col.ok; }
+  if(dead){
+    const k=S.tick-b.deadAt+(RM.matches?0:t);
+    Object.assign(o,{body:col.off, bodyL:col.offL, bodyD:col.offD, tip:col.offD, eye:col.bad, eyes:'x', glow:false, rot:-.35, shadow:false});
+    // smoke puffs rising from the broken bot
+    cx.fillStyle=col.mut;
+    for(let i=0;i<3;i++){ const q=((k*.5+i*.33)%1); cx.save(); cx.globalAlpha=a*.5*(1-q); cx.beginPath(); cx.arc(PX+Math.sin(i*2+k)*3, PY-CS*.8-q*CS*.6, CS*(.07+q*.1),0,7); cx.fill(); cx.restore(); }
+  }
+  robot(PX,PY,o);
+  const top=PY-CS*.98;
+  if(!b.stuck && !b.fk && !dead && b.st!=='home' && b.rule!=null && S.tick-b.ruleAt<2) bubble(PX,top+CS*.1,b.rule+1,col.acc,col.accT); // which rule this bot just used
+  if(b.stuck && !b.fk) bubble(PX,top+CS*.1,'?',col.card,col.fg,col.line);
+  cx.globalAlpha=1;
+}
+// Bots on the same tile line up behind each other instead of hiding in one spot (eased, so no jumps).
+function fanOut(){
+  const seen={};
+  for(const b of S.bots){
+    let tgt=0;
+    if(b.st!=='dead'&&b.st!=='plank'&&b.st!=='home'){ const k=b.x+','+b.y; const n=seen[k]=(seen[k]||0)+1; tgt=-b.dir*Math.min(n-1,4)*CS*.4; }
+    b.fk = tgt ? 1 : 0;
+    b.ox = RM.matches ? tgt : (b.ox||0)+(tgt-(b.ox||0))*.25;
+  }
+}
+let last=performance.now(), acc=0;
+function tickLen(){ return BASE*(S.sheet?3:1)*(S.fast?0.4:1); }
+function frame(now){
+  const dt=Math.min(250,now-last); last=now;
+  if(S.phase==='play' && !S.paused){
+    acc+=dt/tickLen(); // progress in ticks, so a speed change (sheet, Schnell) never moves bots back
+    let n=0; while(acc>=1 && n<4 && S.phase==='play'){ acc-=1; tick(); n++; }
+    if(acc>1) acc=1;
+    markFire();
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+function render(){
+  if(!S.g) return;
+  drawTiles();
+  const t = S.phase==='play' ? Math.min(1,acc) : 1;
+  fanOut();
+  for(const b of S.bots) if(b.st==='plank') drawOff(b,t); // switched-off bots lie in the pits, under everyone
+  for(let i=S.bots.length-1;i>=0;i--) drawBot(S.bots[i],t); // earlier bots on top: the front of a queue stays visible
+  const lv=L();
+  $('ttl').textContent=`${S.lvl+1}/${LV.length} · ${lv.t}`;
+  $('goal').textContent=`Ziel: ${lv.need} von ${lv.n}`;
+  let h='';
+  const cls=[]; for(let i=0;i<lv.n;i++){ const b=S.bots[i]; cls.push(!b?'':b.st==='home'?'ok':b.st==='dead'?'bad':b.st==='plank'?'pl':'go'); }
+  const ord={ok:0,go:1,'':2,pl:3,bad:3}; cls.sort((a,b)=>ord[a]-ord[b]);
+  cls.forEach((c,i)=>{ h+=`<span class="dot ${c}"></span>`; if(i===lv.need-1&&lv.need<lv.n) h+=`<span class="goal" title="Ziel"></span>`; });
+  h+=`<span id="need">${S.saved} angekommen</span>`;
+  const tl=$('tally'); if(tl.innerHTML!==h) tl.innerHTML=h;
+}
+readCols(); size();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readCols();});
+addEventListener('resize',()=>{size();});
+intro();
+requestAnimationFrame(frame);
+
+window.__proto = {
+  get phase(){return S.phase}, get lvl(){return S.lvl}, get result(){return S.result}, get saved(){return S.saved}, get lost(){return S.lost},
+  get planks(){return S.planks}, get prog(){return S.prog.map(r=>({...r}))}, get msg(){return S.msg}, get log(){return S.log}, get tick(){return S.tick},
+  get slots(){return L().slots}, get levels(){return LV.length}, get need(){return L().need}, get n(){return L().n}, get sheet(){return !!S.sheet},
+  bots:()=>S.bots.map(b=>({id:b.id,x:b.x,y:b.y,st:b.st})),
+  // debug: run level l with prog synchronously, no drawing; returns the result
+  sim:(l,prog)=>{ S.lvl=l; S.prog=prog.map(r=>({...r})); intro(); $('ov').classList.remove('on'); startRun(); let k=0; while(S.phase==='play'&&k++<2000) tick(); return {res:S.result,saved:S.saved,n:L().n,need:L().need,lost:S.lost,planks:S.planks,msg:S.lastBad||S.msg,log:S.log.slice(-8)}; },
+  // debug: like sim, but the player still has prog0 for the first t ticks, then edits to prog1 (human pace)
+  simSwitch:(l,prog0,prog1,t)=>{ S.lvl=l; S.prog=prog0.map(r=>({...r})); intro(); $('ov').classList.remove('on'); startRun(); let k=0; while(S.phase==='play'&&k++<2000){ if(S.tick===t) S.prog=prog1.map(r=>({...r})); tick(); } return {res:S.result,saved:S.saved,n:L().n,need:L().need,lost:S.lost,planks:S.planks}; },
+  jump:(l,prog)=>{ S.lvl=l; if(prog) S.prog=prog; $('ov').classList.remove('on'); intro(); },
+};
+</script>
+</body>
+</html>

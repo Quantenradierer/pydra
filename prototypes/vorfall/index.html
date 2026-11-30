@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Der Vorfall</title>
+<style>
+:root{
+  --bg:#f6f4ef; --card:#fff; --ink:#1d1d1f; --mute:#6a6a70; --line:#dcd8cf;
+  --accent:#2d5bd8; --good:#1d7a45; --bad:#b3261e; --raw:#eef0f3; --mark:#fff2b3;
+  --chip:#fff; --cross:#9a9a9a;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#16171a; --card:#212328; --ink:#ececef; --mute:#a0a2aa; --line:#3a3d44;
+    --accent:#7d9cff; --good:#5fd08f; --bad:#ff7b72; --raw:#2b2e35; --mark:#5a4b10;
+    --chip:#2a2d33; --cross:#777;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;padding:14px 16px 0}
+h1{font-size:20px;margin:2px 0 4px;line-height:1.25}
+.kicker{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+p{margin:6px 0}
+.intro{margin:6px 0 10px}
+.akte{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.akte b{font-weight:600}
+.akte ul{margin:2px 0 6px;padding-left:18px}
+.how{font-size:14px;color:var(--mute);margin:0 0 10px}
+.stats{display:flex;gap:14px;font-size:14px;color:var(--mute);margin:0 0 10px}
+.stats b{color:var(--ink)}
+.trace{width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px;display:block}
+button.trace{cursor:pointer}
+.trace .tt{font-weight:600}
+.trace .ts{font-size:14px;color:var(--mute)}
+.trace.closed .tt::after{content:" · ansehen";font-weight:400;color:var(--accent);font-size:14px}
+.trace.locked{opacity:.45}
+.trace.locked .tt::after{content:""}
+.trace.open{border-color:var(--accent)}
+.fact{margin:6px 0 0}
+.fact strong{background:var(--mark);padding:0 2px;border-radius:3px}
+.raw{background:var(--raw);border-radius:8px;padding:6px 8px;margin:8px 0 0;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;color:var(--mute)}
+.raw::before{content:"So steht es im Original:";display:block;font:11px system-ui,sans-serif;margin-bottom:2px}
+.term{margin:8px 0 0;font-size:14px;border-left:3px solid var(--accent);padding:2px 0 2px 8px}
+.term b{color:var(--accent)}
+.book{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08);padding:8px 16px calc(10px + env(safe-area-inset-bottom));margin-top:8px}
+.book-in{max-width:520px;margin:0 auto}
+.fb{font-size:14px;min-height:40px;margin:0 0 6px;line-height:1.35}
+.fb.good{color:var(--good)} .fb.bad{color:var(--bad)}
+.row{display:flex;align-items:flex-start;gap:6px;margin:0 0 5px}
+.row .lab{width:40px;flex:none;font-size:13px;color:var(--mute);padding-top:7px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font:inherit;font-size:14px;color:var(--ink);background:var(--chip);border:1.5px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:32px}
+.chip.x{color:var(--cross);text-decoration:line-through;border-style:dashed}
+.chip.last{border-color:var(--accent);font-weight:600}
+.chip.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.btns{display:flex;gap:8px;margin-top:4px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#fff;cursor:pointer;flex:1}
+.btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+.btn:disabled{opacity:.4}
+.btn.pulse{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 25%,transparent)}}
+.res{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.res .ok{color:var(--good);font-weight:600}.res .no{color:var(--bad);font-weight:600}
+.big{font-size:22px;font-weight:700;margin:8px 0}
+@media (hover:hover){.chip:hover{border-color:var(--accent)}button.trace.closed:hover{border-color:var(--accent)}}
+@media (prefers-reduced-motion: reduce){.chip.shake,.btn.pulse{animation:none}}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<div class="book" id="book"><div class="book-in" id="bookIn"></div></div>
+<script>
+"use strict";
+const TERMS = {
+  log:["Log","Ein Log ist ein Tagebuch, das ein Gerät von selbst schreibt: Uhrzeit und was passiert ist."],
+  fern:["Fernzugang","Damit benutzt man den Büro-PC von zu Hause aus über das Internet, als säße man davor."],
+  login:["Anmeldung","Anmelden heißt: Name und Passwort eingeben, um hineinzukommen. Jeder Versuch wird mitgeschrieben – auch die falschen."],
+  ip:["IP-Adresse","Jedes Gerät im Internet hat eine Nummer, die IP-Adresse. Sie steht wie ein Absender auf allem, was es schickt."],
+  whois:["Auskunft","Im Internet kann jeder nachsehen, welcher Firma eine IP-Adresse gehört – aber nicht, welcher Mensch dahinter sitzt."],
+  phish:["Phishing","Eine gefälschte Mail, die echt aussieht und dich auf eine falsche Seite lockt, wo du dein Passwort eintippst."],
+  lan:["Adressen im Haus","Geräte im eigenen Netz, auch im Gäste-WLAN, bekommen Adressen, die mit 192.168. beginnen. Andere Adressen kommen von draußen."],
+  isp:["Internet-Anbieter","Die Firma, die deinen Internet-Anschluss stellt, weiß, welcher Anschluss wann welche IP-Adresse hatte. Sie sagt es nur der Polizei."],
+  usb:["USB-Stick","Ein kleiner Speicher zum Anstecken. Der PC schreibt mit, wann einer angesteckt wird."],
+  wlan:["WLAN","Funk-Internet. Ein Gäste-WLAN ist eins für Besucher, getrennt vom Netz der Praxis-Rechner."]
+};
+
+const CASES = [
+{
+  title:"Die verschwundene Kundenliste",
+  intro:"Fahrradladen Speiche. Am Morgen ist die Kundenliste auf dem Büro-PC gelöscht. Wer war das, wie und wann?",
+  budget:4,
+  cols:{
+    wer:[{id:"lena",n:"Lena",s:"Azubi"},{id:"murat",n:"Murat",s:"Verkäufer"},{id:"ober",n:"Frau Ober",s:"Chefin"}],
+    wie:[{id:"buero",n:"Am Büro-PC",s:"jemand saß im Laden davor"},{id:"fern",n:"Fernzugang",s:"von zu Hause über das Internet"}],
+    wann:[{id:"t19",n:"19 Uhr"},{id:"t23",n:"23 Uhr"}]
+  },
+  truth:{wer:"lena",wie:"fern",wann:"t23"},
+  traces:[
+    {id:"pclog",t:"Log des Büro-PCs",s:"Was ist auf dem Rechner wann passiert?",
+     f:"Die Datei „kunden.xlsx“ wurde um <strong>23:12 Uhr</strong> gelöscht.",
+     raw:"2026-11-22 23:12:41  DELETE  C:\\Laden\\kunden.xlsx",terms:["log"]},
+    {id:"tuer",t:"Türschloss",s:"Wann wurde die Ladentür auf- und zugeschlossen?",
+     f:"Frau Ober schließt um <strong>18:05</strong> ab. Danach geht die Tür erst <strong>morgens um 7:30</strong> wieder auf.",
+     raw:"18:05:12  LOCK    schluessel=ober\n07:30:40  UNLOCK  schluessel=murat",terms:[]},
+    {id:"reise",t:"Kalender von Frau Ober",s:"Wo war die Chefin am Abend?",
+     f:"Frau Ober sitzt von <strong>21:30 bis 0:40 Uhr</strong> im Flugzeug nach Lissabon. An Bord gibt es kein Internet.",
+     raw:"Flug TP 573  BER 21:30 → LIS 00:40  Sitz 14C",terms:[]},
+    {id:"zugang",t:"Liste: Wer hat Fernzugang?",s:"Wer kann von zu Hause aus an den Büro-PC?",
+     f:"Fernzugang haben nur <strong>Lena</strong> und <strong>Frau Ober</strong>. Murat nicht.",
+     raw:"fernzugang_erlaubt: lena, ober",terms:["fern"]}
+  ],
+  rules:{
+    t19:[{need:["pclog"],why:"gelöscht wurde um 23:12, nicht um 19 Uhr."}],
+    buero:[{need:["tuer","!t19"],why:"um 23 Uhr war niemand im Laden. Die Tür war zu."}],
+    ober:[{need:["reise","!t19"],why:"um 23 Uhr saß sie im Flugzeug ohne Internet."}],
+    murat:[{need:["zugang","!buero"],why:"er hat keinen Fernzugang, und im Laden war niemand."}]
+  },
+  story:"Lena hatte Ärger mit der Chefin und hat die Liste nachts über den Fernzugang gelöscht. Zum Glück gab es eine Sicherungskopie."
+},
+{
+  title:"Die Webseite zeigt Unsinn",
+  intro:"Bäckerei Brandt. Am Dienstagmorgen steht auf der Webseite nur noch „Gehackt! LOL“. Du hast Zeit für <b>3 Spuren</b> – wähle klug.",
+  budget:3,
+  cols:{
+    wer:[{id:"tom",n:"Tom",s:"Praktikant"},{id:"sina",n:"Sina",s:"baut die Webseite"},{id:"brandt",n:"Herr Brandt",s:"Bäcker und Chef"},{id:"fremd",n:"Ein Fremder",s:"irgendwer aus dem Internet"}],
+    wie:[{id:"raten",n:"Passwort erraten",s:"so lange ausprobieren, bis es passt"},{id:"phish",n:"Phishing-Mail",s:"gefälschte Mail lockt das Passwort heraus"},{id:"laptop",n:"Sinas Laptop",s:"dort ist das Passwort gespeichert"}],
+    wann:[{id:"mo9",n:"Mo 9 Uhr"},{id:"mo14",n:"Mo 14 Uhr"},{id:"di3",n:"Di 3 Uhr"}]
+  },
+  truth:{wer:"fremd",wie:"raten",wann:"di3"},
+  traces:[
+    {id:"login",t:"Anmelde-Log der Webseite",s:"Wer hat sich wann angemeldet?",
+     f:"Dienstag zwischen 2:58 und 3:04 Uhr: <strong>212-mal ein falsches Passwort</strong>, immer von derselben IP-Adresse. Um <strong>3:04</strong> passt es, und <strong>3:05</strong> wird die Seite geändert.",
+     raw:"Di 02:58:11 login FAILED user=admin ip=45.155.204.17\n… 210 weitere FAILED …\nDi 03:04:52 login OK     user=admin ip=45.155.204.17\nDi 03:05:30 seite geaendert user=admin",terms:["login","ip"]},
+    {id:"zettel",t:"Der Kassen-PC",s:"Wer kennt das Passwort der Webseite?",
+     f:"Auf dem Bildschirm klebt ein Zettel mit dem Webseiten-Passwort. <strong>Tom, Sina und Herr Brandt</strong> sehen ihn jeden Tag.",
+     raw:"Zettel: „Webseite: admin / brandt1“",terms:[]},
+    {id:"whois",t:"Wem gehört die IP-Adresse?",s:"Eine Auskunft im Internet zur Adresse 45.155.204.17.",
+     f:"Die Adresse gehört einem <strong>Server-Vermieter im Ausland</strong>. Dort kann jeder für ein paar Euro einen Rechner mieten.",
+     raw:"whois 45.155.204.17\norg: Example Hosting Ltd.  country: SC",terms:["whois"]},
+    {id:"mail",t:"Postfach der Bäckerei",s:"Gab es verdächtige Mails?",
+     f:"Der Spamfilter hat alle gefälschten Mails aussortiert. <strong>Niemand hat auf einen fremden Link geklickt.</strong>",
+     raw:"spam: 14 aussortiert  ·  geklickte Links: 0",terms:["phish"]},
+    {id:"cam",t:"Kamera in der Backstube",s:"Wer war wann in der Backstube?",
+     f:"Herr Brandt knetet von <strong>1:30 bis 5:00 Uhr</strong> durchgehend Teig. Ein Handy hat er nicht dabei.",
+     raw:"cam1  Di 01:30–05:00  Bewegung: 1 Person",terms:[]},
+    {id:"sleep",t:"Log von Sinas Laptop",s:"Wann war Sinas Laptop an?",
+     f:"Der Laptop ist von <strong>Montag 23:10 bis Dienstag 7:45</strong> zugeklappt und schläft.",
+     raw:"Mo 23:10:02  Ruhezustand\nDi 07:45:19  Aufgewacht",terms:["log"]}
+  ],
+  rules:{
+    mo9:[{need:["login"],why:"die Seite wurde Dienstag um 3:05 geändert."}],
+    mo14:[{need:["login"],why:"die Seite wurde Dienstag um 3:05 geändert."}],
+    phish:[{need:["login"],why:"wer das Passwort ergaunert hat, kennt es – er muss nicht 212-mal raten."},{need:["mail"],why:"niemand hat auf eine gefälschte Mail geklickt."}],
+    laptop:[{need:["login"],why:"auf dem Laptop ist das Passwort gespeichert – damit tippt keiner 212-mal falsch."},{need:["sleep","!mo9","!mo14"],why:"um 3 Uhr schlief der Laptop zugeklappt."}],
+    tom:[{need:["login","zettel"],why:"Tom kennt das Passwort vom Zettel. Er hätte nicht 212-mal raten müssen."}],
+    sina:[{need:["login","zettel"],why:"Sina kennt das Passwort. Sie hätte nicht 212-mal raten müssen."}],
+    brandt:[{need:["login","zettel"],why:"er kennt das Passwort vom Zettel. Er hätte nicht 212-mal raten müssen."},{need:["cam","!mo9","!mo14"],why:"um 3 Uhr knetete er ohne Handy Teig."}]
+  },
+  story:"Ein Angriffs-Programm auf einem gemieteten Server probiert bei vielen Webseiten Passwörter durch. „brandt1“ war schnell erraten. Ein langes Passwort hätte es gestoppt."
+},
+{
+  title:"Die Patientenliste im Netz",
+  intro:"Tierarztpraxis Pfote. Die Adressen aller Kunden werden im Internet verkauft. Irgendwer hat die Patientenliste vom Praxis-Server geholt. Du hast Zeit für <b>4 Spuren</b>.",
+  budget:4,
+  cols:{
+    wer:[{id:"anna",n:"Anna",s:"Empfang"},{id:"kuehn",n:"Dr. Kühn",s:"Tierärztin"},{id:"ben",n:"Ben",s:"hilft bei Computern"},{id:"rolf",n:"Rolf",s:"hat im März gekündigt"}],
+    wie:[{id:"usb",n:"USB-Stick",s:"in der Praxis auf einen Stick kopiert"},{id:"wlan",n:"Gäste-WLAN",s:"über das Funknetz im Wartezimmer"},{id:"phish3",n:"Phishing-Mail",s:"gefälschte Mail lockt ein Passwort heraus"},{id:"alt",n:"Altes Konto",s:"ein Zugang, der nie gelöscht wurde"}],
+    wann:[{id:"fr17",n:"Fr 17 Uhr"},{id:"sa11",n:"Sa 11 Uhr"},{id:"so20",n:"So 20 Uhr"}]
+  },
+  truth:{wer:"rolf",wie:"alt",wann:"so20"},
+  traces:[
+    {id:"srv",t:"Anmelde-Log des Servers",s:"Wer hat sich angemeldet und die Liste geholt?",
+     f:"<strong>Sonntag 20:03</strong>: Anmeldung mit dem Konto „rolf“, Passwort gleich richtig, von der Adresse <strong>91.64.120.8</strong>. 20:05: Die Patientenliste wird heruntergeladen – das einzige Mal überhaupt.",
+     raw:"So 20:03:17 login OK  user=rolf ip=91.64.120.8\nSo 20:05:02 download patienten.csv user=rolf",terms:["lan"]},
+    {id:"post",t:"Annas Postfach",s:"Gab es verdächtige Mails?",
+     f:"Anna klickt am Freitag auf eine gefälschte Paket-Mail und <strong>tippt ihr Passwort ein</strong>.",
+     raw:"Fr 09:12  Von: paket-info@dh1-versand.top\n„Ihr Paket wartet – hier anmelden“  [geklickt]",terms:["phish"]},
+    {id:"isp",t:"Anfrage beim Internet-Anbieter",s:"Die Polizei fragt, wem die Adresse 91.64.120.8 gehörte.",
+     f:"Am Sonntag um 20 Uhr gehörte die Adresse zum Anschluss von <strong>Rolf Peters</strong>, zu Hause in Kassel.",
+     raw:"91.64.120.8  So 19:12–23:40  Kunde: Peters, Rolf",terms:["isp"]},
+    {id:"usblog",t:"USB-Log der Praxis-PCs",s:"Wurde ein Stick angesteckt?",
+     f:"Seit Mittwoch wurde an keinem Praxis-PC ein USB-Stick angesteckt.",
+     raw:"usb: letztes Gerät Mi 10:41 (Maus)",terms:["usb"]},
+    {id:"router",t:"Einstellungen des Routers",s:"Wann ist das Gäste-WLAN an?",
+     f:"Das Gäste-WLAN läuft nur <strong>Montag bis Freitag, 8 bis 18 Uhr</strong>.",
+     raw:"gast-wlan zeitplan: Mo–Fr 08:00–18:00",terms:["wlan"]},
+    {id:"op",t:"OP-Buch",s:"Wer hat am Wochenende operiert?",
+     f:"Sonntag <strong>19:40 bis 21:00</strong>: Notfall-OP am Hund Bello. Es operiert <strong>Dr. Kühn</strong>.",
+     raw:"So 19:40–21:00  Bello (Labrador)  Ärztin: Kühn",terms:[]},
+    {id:"fotos",t:"Annas Handyfotos",s:"Was hat Anna am Wochenende gemacht?",
+     f:"Fotos mit Uhrzeit: Anna ist Sonntag von <strong>19:30 bis 22:15</strong> auf einem Konzert.",
+     raw:"IMG_4471.jpg  So 19:34  ·  IMG_4502.jpg  So 22:11",terms:[]}
+  ],
+  rules:{
+    fr17:[{need:["srv"],why:"die Liste wurde Sonntag um 20:05 geholt – das einzige Mal."}],
+    sa11:[{need:["srv"],why:"die Liste wurde Sonntag um 20:05 geholt – das einzige Mal."}],
+    usb:[{need:["srv"],why:"die Liste ging über das Internet nach draußen, nicht auf einen Stick."},{need:["usblog"],why:"es wurde kein Stick angesteckt."}],
+    wlan:[{need:["srv"],why:"die Adresse 91.64.… kommt von draußen. Im Gäste-WLAN hätte sie mit 192.168. begonnen."},{need:["router","!fr17"],why:"am Wochenende ist das Gäste-WLAN aus."}],
+    phish3:[{need:["post","srv"],why:"die Mail hat Annas Passwort erbeutet – benutzt wurde aber das Konto „rolf“."}],
+    anna:[{need:["isp","srv"],why:"angemeldet wurde von Rolfs Anschluss zu Hause."},{need:["fotos","!fr17","!sa11"],why:"um 20 Uhr war sie auf einem Konzert."}],
+    kuehn:[{need:["isp","srv"],why:"angemeldet wurde von Rolfs Anschluss zu Hause."},{need:["op","!fr17","!sa11"],why:"um 20 Uhr operierte sie Bello."}],
+    ben:[{need:["isp","srv"],why:"angemeldet wurde von Rolfs Anschluss zu Hause."}]
+  },
+  story:"Rolf hat im März gekündigt, aber sein Konto wurde nie gelöscht. Am Sonntag meldete er sich von zu Hause an und verkaufte die Liste. Darum: Wer geht, dessen Zugang wird sofort gelöscht."
+}
+];
+
+const COLS = [["wer","Wer"],["wie","Wie"],["wann","Wann"]];
+let S;
+function fresh(){
+  S = {ci:0, phase:"play", opened:[], crossed:{}, fehl:0, fb:"", fbk:"", accuse:null, seen:new Set(), results:[], shake:null, termAt:{}};
+  render();
+}
+function C(){return CASES[S.ci]}
+function optName(id){for(const [k] of COLS){const o=C().cols[k].find(o=>o.id===id); if(o) return o.n;} return id;}
+function colOf(id){for(const [k] of COLS){if(C().cols[k].some(o=>o.id===id)) return k;}}
+function left(k){return C().cols[k].filter(o=>!S.crossed[o.id])}
+function proof(id,seen=[]){
+  if(seen.includes(id)) return null;
+  const rs=C().rules[id]||[];
+  return rs.find(r=>r.need.every(n=>n[0]==="!"?(!!S.crossed[n.slice(1)]||!!proof(n.slice(1),[...seen,id])):S.opened.includes(n)));
+}
+function openTrace(id){
+  if(S.phase!=="play"||S.opened.includes(id)||S.opened.length>=C().budget) return;
+  S.opened.push(id);
+  S.fb="Neue Spur. Wen oder was kannst du jetzt unten streichen?"; S.fbk="";
+  render();
+  const el=document.getElementById("tr-"+id); if(el) el.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+}
+function tapChip(id){
+  if(S.phase==="accuse"){
+    if(S.crossed[id]) return;
+    S.accuse[colOf(id)]=id; render(); return;
+  }
+  if(S.phase!=="play") return;
+  if(S.crossed[id]){S.fb=optName(id)+" ist gestrichen: "+S.crossed[id]; S.fbk="good"; render(); return;}
+  const k=colOf(id);
+  if(left(k).length===1){S.fb=optName(id)+" ist als Einziges übrig – nicht streichen, anklagen!"; S.fbk=""; render(); return;}
+  const r=proof(id);
+  if(r){S.crossed[id]=r.why; S.fb="✓ "+optName(id)+" gestrichen: "+r.why; S.fbk="good";}
+  else{S.fehl++; S.shake=id; S.fb="✗ Fehlschluss. Deine Spuren beweisen noch nicht, dass es nicht "+optName(id)+" war."; S.fbk="bad";}
+  render(); S.shake=null;
+}
+function startAccuse(){
+  S.phase="accuse"; S.accuse={};
+  for(const [k] of COLS){const l=left(k); if(l.length===1) S.accuse[k]=l[0].id;}
+  S.fb="Tippe je einen Verdacht für Wer, Wie und Wann an."; S.fbk=""; render();
+}
+function cancelAccuse(){S.phase="play"; S.accuse=null; S.fb=""; render();}
+function doAccuse(){
+  const c=C(), a=S.accuse, ok=COLS.every(([k])=>a[k]===c.truth[k]);
+  S.results.push({ok, spuren:S.opened.length, fehl:S.fehl, pick:{...a}});
+  S.phase="result"; render(); window.scrollTo(0,0);
+}
+function next(){
+  if(S.ci<CASES.length-1){S.ci++; S.phase="play"; S.opened=[]; S.crossed={}; S.fehl=0; S.fb=""; S.fbk=""; S.accuse=null; render(); window.scrollTo(0,0);}
+  else{S.phase="end"; render(); window.scrollTo(0,0);}
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+function render(){
+  const m=document.getElementById("main"), b=document.getElementById("bookIn"), book=document.getElementById("book");
+  const c=C();
+  if(S.phase==="end"){
+    book.hidden=true;
+    const solved=S.results.filter(r=>r.ok).length, f=S.results.reduce((a,r)=>a+r.fehl,0);
+    m.innerHTML=`<div class="kicker">Ende der Ermittlungen</div><div class="big">${solved} von ${CASES.length} Fällen gelöst</div>
+      ${S.results.map((r,i)=>`<div class="res"><b>Fall ${i+1}: ${esc(CASES[i].title)}</b><br><span class="${r.ok?"ok":"no"}">${r.ok?"gelöst":"falsch beschuldigt"}</span> · ${r.spuren} Spuren · ${r.fehl} Fehlschlüsse</div>`).join("")}
+      <p>${f===0?"Kein einziger Fehlschluss – saubere Detektivarbeit.":"Fehlschlüsse insgesamt: "+f+"."}</p>
+      <div class="btns" style="margin:14px 0 24px"><button class="btn" data-act="again">Nochmal</button></div>`;
+    return;
+  }
+  if(S.phase==="result"){
+    book.hidden=true;
+    const r=S.results[S.ci];
+    const lines=COLS.map(([k,l])=>{const p=r.pick[k], t=c.truth[k]; return `<div>${l}: ${p===t?`<span class="ok">✓ ${esc(optName(t))}</span>`:`<span class="no">✗ ${esc(optName(p))}</span> – richtig: <b>${esc(optName(t))}</b>`}</div>`}).join("");
+    let hint="";
+    if(!r.ok){
+      const wrong=COLS.map(([k])=>r.pick[k]).filter((p,i)=>p!==c.truth[COLS[i][0]]);
+      hint=wrong.map(p=>{const rule=(c.rules[p]||[])[0]; const tn=rule.need.filter(n=>n[0]!=="!").map(n=>"„"+c.traces.find(t=>t.id===n).t+"“").join(" und "); return `<p><b>${esc(optName(p))}</b> war es nicht. Das zeigen ${tn}: ${esc(rule.why)}</p>`}).join("");
+    }
+    m.innerHTML=`<div class="kicker">Fall ${S.ci+1} von ${CASES.length}</div><h1>${r.ok?"Gelöst!":"Falsch beschuldigt"}</h1>
+      <div class="res">${lines}</div>${hint}<p><b>Was geschah:</b> ${esc(c.story)}</p>
+      <p class="how">${r.spuren} Spuren angesehen · ${r.fehl} Fehlschlüsse</p>
+      <div class="btns" style="margin:14px 0 24px"><button class="btn" data-act="next">${S.ci<CASES.length-1?"Nächster Fall":"Zum Ergebnis"}</button></div>`;
+    return;
+  }
+  book.hidden=false;
+  const full=S.opened.length>=c.budget;
+  const akte=`<div class="akte"><b>Verdächtig:</b> ${c.cols.wer.map(o=>`${esc(o.n)} (${esc(o.s)})`).join(", ")}.<br>
+    <b>So könnte es gelaufen sein:</b><ul>${c.cols.wie.map(o=>`<li>${esc(o.n)} – ${esc(o.s)}</li>`).join("")}</ul></div>`;
+  const how=S.ci===0?`<p class="how">Sieh dir Spuren an. Unten streichst du, wer, wie oder wann es <b>nicht</b> gewesen sein kann – aber nur, was eine Spur beweist. Bleibt je eins übrig: anklagen.</p>`:"";
+  const traces=c.traces.map(t=>{
+    if(S.opened.includes(t.id)){
+      const terms=t.terms.filter(x=>!S.seen.has(x)||S.termAt[x]===t.id).map(x=>{S.seen.add(x);S.termAt[x]=S.termAt[x]||t.id;return `<div class="term"><b>${TERMS[x][0]}:</b> ${TERMS[x][1]}</div>`}).join("");
+      return `<div class="trace open" id="tr-${t.id}"><div class="tt">${esc(t.t)}</div><p class="fact">${t.f}</p><div class="raw">${esc(t.raw)}</div>${terms}</div>`;
+    }
+    return `<button class="trace closed${full?" locked":""}" id="tr-${t.id}" data-trace="${t.id}" ${full?"disabled":""}><div class="tt">${esc(t.t)}</div><div class="ts">${esc(t.s)}</div></button>`;
+  }).join("");
+  m.innerHTML=`<div class="kicker">Fall ${S.ci+1} von ${CASES.length}</div><h1>${esc(c.title)}</h1><p class="intro">${c.intro}</p>${akte}${how}
+    <div class="stats"><span>Spuren: <b>${S.opened.length} von ${c.budget}</b></span><span>Fehlschlüsse: <b>${S.fehl}</b></span></div>
+    ${full&&S.opened.length<c.traces.length?`<p class="how">Keine Zeit mehr für weitere Spuren. Denk mit dem, was du hast.</p>`:""}${traces}`;
+  const rows=COLS.map(([k,l])=>{
+    const one=left(k).length===1;
+    return `<div class="row"><div class="lab">${l}</div><div class="chips">${c.cols[k].map(o=>{
+      let cl="chip"; if(S.crossed[o.id]) cl+=" x"; else if(one&&S.phase==="play") cl+=" last";
+      if(S.phase==="accuse"&&S.accuse[k]===o.id) cl+=" sel"; if(S.shake===o.id) cl+=" shake";
+      return `<button class="${cl}" data-chip="${o.id}">${esc(o.n)}</button>`}).join("")}</div></div>`;
+  }).join("");
+  const allOne=COLS.every(([k])=>left(k).length===1);
+  const btns=S.phase==="accuse"
+    ? `<div class="btns"><button class="btn ghost" data-act="back">Zurück</button><button class="btn" data-act="accuse" ${COLS.every(([k])=>S.accuse[k])?"":"disabled"}>Anklage erheben</button></div>`
+    : `<div class="btns"><button class="btn${allOne?" pulse":" ghost"}" data-act="start">Anklagen${allOne?"":" (noch unsicher)"}</button></div>`;
+  b.innerHTML=`<div class="fb ${S.fbk}">${esc(S.fb||"Tippe eine Spur an, um sie anzusehen.")}</div>${rows}${btns}`;
+}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-trace],[data-chip],[data-act]"); if(!t) return;
+  if(t.dataset.trace) openTrace(t.dataset.trace);
+  else if(t.dataset.chip) tapChip(t.dataset.chip);
+  else ({again:fresh,next,start:startAccuse,back:cancelAccuse,accuse:doAccuse})[t.dataset.act]();
+});
+window.__proto={get state(){return S}, CASES, proof:id=>!!proof(id), openTrace, tapChip, startAccuse, doAccuse};
+fresh();
+</script>
+</body>
+</html>

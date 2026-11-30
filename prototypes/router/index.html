@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Router-Schalter</title>
+<style>
+:root{
+  --bg:#e9eef0; --desk:#d5dfe2; --ink:#1d2a30; --muted:#5d6f77; --card:#fffdf6; --cardline:#e3dccb;
+  --accent:#0f7c7a; --a:#2f7d4f; --b:#2f6fd6; --net:#7a52c7; --drop:#4b5559;
+  --bad:#b3261e; --badbg:#fde8e6; --good:#1f7a3a; --chip:#fff1b8; --chipink:#3a2f00;
+  --shadow:0 6px 18px rgba(20,40,50,.18);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#11181b; --desk:#1a2428; --ink:#e6eef0; --muted:#93a6ad; --card:#232f34; --cardline:#33434a;
+    --accent:#3cc0bc; --a:#6fd096; --b:#6c9dff; --net:#b393ff; --drop:#a3aeb2;
+    --bad:#ff8a80; --badbg:#3a1f1d; --good:#7ad395; --chip:#4a3f12; --chipink:#ffe9a0;
+    --shadow:0 6px 18px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+#app{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+
+.screen{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 20px;text-align:center;gap:16px;overflow:auto}
+.screen h1{margin:0;font-size:28px}
+.screen p{margin:0;font-size:17px;line-height:1.45;max-width:340px}
+.big{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:16px 32px;font-size:19px;font-weight:700;cursor:pointer}
+@media (prefers-color-scheme: dark){.big{color:#0b1a1a}}
+.memo{background:var(--card);border:1px solid var(--cardline);border-radius:12px;padding:16px 18px;text-align:left;box-shadow:var(--shadow);max-width:350px;width:100%}
+.memo h2{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.memo ul{margin:0;padding-left:20px;font-size:17px;line-height:1.5}
+.memo li+li{margin-top:6px}
+.stats{display:grid;grid-template-columns:1fr auto;gap:6px 20px;font-size:18px;text-align:left;min-width:240px}
+.stats b{text-align:right}
+.fails{font-size:14.5px;text-align:left;max-width:340px;color:var(--muted);margin:0;padding-left:18px}
+
+#top{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;font-weight:600;font-size:15px}
+#clock{font-size:22px;font-variant-numeric:tabular-nums;font-weight:800}
+#clock.late{color:var(--net)}
+#score{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+#rules{margin:0 10px;background:var(--card);border:1px solid var(--cardline);border-radius:12px;overflow:hidden}
+#rulesHead{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:6px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;text-transform:uppercase;letter-spacing:.05em}
+#rulesBody{padding:0 10px 8px;font-size:14px}
+#rules.closed #rulesBody{display:none}
+.dir{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dcol{border-radius:8px;padding:5px 7px;background:color-mix(in srgb, var(--c) 12%, transparent);border:1px solid color-mix(in srgb, var(--c) 40%, transparent)}
+.dcol h3{margin:0 0 3px;font-size:14px;color:var(--c);display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap}
+.dcol h3 .mono{font-weight:700;font-size:11.5px;background:var(--chip);color:var(--chipink);border-radius:4px;padding:0 3px}
+.dev{display:flex;gap:5px;align-items:center;line-height:1.35;font-size:13.5px;white-space:nowrap}
+.dev .mono{color:var(--muted);font-size:12px;margin-left:auto}
+.else{margin-top:5px;font-size:13.5px}
+.droprules{margin-top:6px;border-top:1px dashed var(--cardline);padding-top:5px;font-size:13.5px;line-height:1.4}
+.droprules b{color:var(--ink)}
+.door{display:inline-block;padding:0 7px;border-radius:6px;color:#fff;font-weight:700;font-size:13px}
+@media (prefers-color-scheme: dark){.door{color:#111}}
+.dA{background:var(--a)}.dB{background:var(--b)}.dN{background:var(--net)}.dX{background:var(--drop)}
+
+#desk{flex:1;position:relative;margin:8px 10px;border-radius:16px;background:var(--desk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;overflow:hidden;min-height:250px;padding:8px 0 22px}
+#queue{position:absolute;bottom:6px;right:10px;font-size:12px;color:var(--muted);font-weight:600;display:flex;gap:3px;align-items:center}
+.qdot{width:9px;height:13px;border-radius:2px;background:var(--muted);opacity:.55}
+.qdot.full{background:var(--bad);opacity:1}
+#slot{width:100%;display:flex;justify-content:center}
+#card{width:92%;background:var(--card);border:1px solid var(--cardline);border-radius:12px;box-shadow:var(--shadow);padding:10px 12px 12px;position:relative}
+#card .no{font-size:11px;color:var(--muted);letter-spacing:.08em}
+.row{display:grid;grid-template-columns:36px 1fr;gap:2px 8px;align-items:baseline;margin-top:6px}
+.lab{font-size:13px;color:var(--muted);font-weight:600}
+.ip{font-size:17px}
+.ip.to{font-size:25px;font-weight:700}
+.ip .net{background:var(--chip);color:var(--chipink);border-radius:5px;padding:0 3px;font-weight:800}
+.ip .host{font-weight:700}
+.who{grid-column:2;font-size:16px;font-weight:600;display:flex;gap:6px;align-items:center}
+.who.to{font-size:18px}
+.who .ic{font-size:20px}
+.who.unk{color:var(--bad)}
+.via{display:inline-flex;gap:5px;align-items:center;font-size:14px;font-weight:700;border-radius:999px;padding:1px 9px;border:2px solid var(--c);color:var(--c)}
+.msg{margin-top:8px;padding-top:7px;border-top:1px dashed var(--cardline);font-size:15.5px;line-height:1.35;min-height:40px}
+.stampMark{position:absolute;right:12px;bottom:10px;transform:rotate(-12deg);border:3px solid currentColor;border-radius:8px;padding:2px 10px;font-weight:800;font-size:20px;opacity:0;text-transform:uppercase;background:var(--card)}
+.stampMark.on{opacity:.95}
+#card.in{animation:slideIn .25s ease-out}
+@keyframes slideIn{from{transform:translateY(-40px) rotate(-3deg);opacity:0}to{transform:none;opacity:1}}
+#card.out{transition:transform .28s ease-in,opacity .28s;opacity:0}
+#card.outA{transform:translateX(-120%) rotate(-10deg)}
+#card.outB{transform:translateX(120%) rotate(10deg)}
+#card.outNET{transform:translateY(-140%)}
+#card.outDROP{transform:translateY(120%) scale(.6)}
+.empty{color:var(--muted);font-size:16px}
+
+#slip{display:none;width:94%;background:var(--badbg);color:var(--ink);border-left:5px solid var(--bad);border-radius:8px;padding:6px 10px;font-size:14px;line-height:1.3;box-shadow:var(--shadow)}
+#slip.on{display:block;animation:slipIn .18s ease-out}
+@keyframes slipIn{from{opacity:0;transform:translateY(-8px)}}
+#slip b{color:var(--bad)}
+#slip.info{border-left-color:var(--muted)}
+#slip.info b{color:var(--muted)}
+
+#stamps{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 10px 12px}
+.st{border:0;border-radius:14px;padding:0;height:60px;font-size:19px;font-weight:800;color:#fff;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+@media (prefers-color-scheme: dark){.st{color:#111}}
+.st:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.st.A{background:var(--a)}.st.B{background:var(--b)}.st.NET{background:var(--net)}.st.DROP{background:var(--drop)}
+.st.wide{grid-column:1 / span 2}
+#flash{position:absolute;inset:0;pointer-events:none;border-radius:16px;box-shadow:inset 0 0 0 4px var(--good);opacity:0;transition:opacity .25s}
+#flash.on{opacity:1;transition:none}
+
+@media (prefers-reduced-motion: reduce){
+  #card.in{animation:none}
+  #card.out{transition:none;transform:none}
+  #flash{transition:none} #slip.on{animation:none}
+}
+/* ---------- Day 1: living houses ---------- */
+#d1{flex:1;display:flex;flex-direction:column;min-height:0}
+#d1 #top{padding:8px 14px 4px}
+#d1desk{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;padding:4px 12px 10px;min-height:0}
+#chat{width:100%;max-width:370px;display:flex;flex-direction:column;gap:4px;min-height:60px;justify-content:flex-start}
+#chat .hd{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.05em}
+#chat .ln{font-size:13.5px;line-height:1.25;background:color-mix(in srgb,#d9a400 14%,var(--card));border-radius:10px;padding:3px 9px;align-self:flex-start;max-width:95%;animation:pop .25s ease-out}
+#chat .ln.re{align-self:flex-end}
+#chat .ln.old{opacity:.55}
+#chat .ln.sys{background:none;align-self:center;font-size:13px}
+#chat .hd span{font-weight:600;letter-spacing:0}
+#chat .ln.lost{background:var(--badbg);text-decoration:line-through;opacity:.7}
+#d1slot{width:100%;display:flex;justify-content:center;flex:1;align-items:center;padding-bottom:50px}
+#d1slip{position:absolute;top:48px;left:12px;right:12px;z-index:5;background:var(--badbg);border-left:5px solid var(--bad);border-radius:8px;padding:7px 10px;font-size:15px;line-height:1.3;box-shadow:var(--shadow);display:none}
+#d1slip.on{display:block;animation:slipIn .18s ease-out}
+#d1slip b{color:var(--bad)}
+.pc{width:100%;max-width:370px;transition:transform .3s cubic-bezier(.5,0,.8,.4),opacity .3s;background:var(--card);border:1px solid var(--cardline);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px 14px;position:relative;transition:transform .36s cubic-bezier(.5,0,.8,.4),opacity .36s}
+.pc.story{border:2px solid #d9a400;box-shadow:0 0 0 3px color-mix(in srgb,#d9a400 20%,transparent),var(--shadow)}
+.pc .hd{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);letter-spacing:.06em;font-weight:700}
+.pc .hd .tag{color:#a07800;letter-spacing:0;font-size:13px}
+@media (prefers-color-scheme: dark){.pc .hd .tag{color:#ffd24a}}
+.pc .an{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.pc .an .lab{font-size:14px}
+.pc .ip.to{font-size:30px}
+.pc .rcpt{margin:4px 0 0 40px;font-size:18px;font-weight:700;min-height:28px;display:flex;align-items:center;gap:6px}
+.pc .rcpt.q{color:var(--muted);font-weight:600;font-size:15px}
+.pc .rcpt.q span{border:2px dashed var(--cardline);border-radius:8px;padding:0 10px;font-size:18px}
+.pc .rcpt.rev{animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.pc .txt{margin-top:10px;font-size:19px;line-height:1.3;font-weight:600}
+.pc .from{margin-top:8px;font-size:14px;color:var(--muted)}
+.pc .hint{margin-top:8px;font-size:14px;color:var(--accent);font-weight:700}
+.pc.in{animation:slideIn .25s ease-out}
+#world{padding:0 10px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.bld{position:relative;border:0;border-radius:14px 14px 10px 10px;padding:7px 6px 7px;text-align:left;background:color-mix(in srgb,var(--c) 16%,var(--card));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 55%,transparent),0 3px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.bld.net{cursor:pointer}
+.bld.net:active{transform:translateY(2px)}
+.bld .sign{display:flex;justify-content:space-between;align-items:center;gap:3px;font-weight:800;font-size:14px;color:var(--c);margin:0 2px 6px;white-space:nowrap}
+.bld .sign .mono{font-size:12px;background:var(--chip);color:var(--chipink);border-radius:5px;padding:1px 4px}
+.wins{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.win{font:inherit;color:inherit;cursor:pointer;text-align:left;border-radius:8px;background:var(--card);border:1px solid var(--cardline);padding:4px 5px;display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:64px;min-width:0;transition:background .3s;box-shadow:0 2px 0 color-mix(in srgb,var(--c) 45%,transparent)}
+.win:active{transform:translateY(2px);box-shadow:none}
+.win .e{font-size:26px;display:flex;align-items:center;gap:4px;line-height:1.1}
+.win .e b{font-size:20px;color:var(--ink);font-weight:800}
+.win small{font-size:12px;letter-spacing:-.2px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win.lit{background:var(--chip);border-color:#d9a400}
+.win.new{animation:pop .5s ease-out}
+.win.pulse{animation:wpulse 1s ease-in-out infinite}
+.win.right{animation:wpulse .5s ease-in-out 3}
+@keyframes wpulse{50%{box-shadow:0 0 0 4px var(--c)}}
+.bld.net.right{animation:pulse .5s ease-in-out 3}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 4px var(--c),0 0 0 4px color-mix(in srgb,var(--c) 35%,transparent)}}
+.bld.net{grid-column:1 / span 2;display:flex;align-items:center;gap:10px;min-height:56px;border-radius:30px;padding:6px 16px;color:inherit;font:inherit}
+.bld.net .else1{font-size:14px;color:var(--muted);font-weight:600;white-space:nowrap}
+.bld.net .sign{margin:0}
+.bld.net .far{font-size:18px;letter-spacing:2px;margin-left:auto;white-space:nowrap}
+.bub{position:absolute;left:6px;right:6px;bottom:calc(100% + 6px);z-index:4;background:var(--card);color:var(--ink);border:2px solid var(--c);border-radius:12px;padding:5px 8px;font-size:14px;font-weight:600;line-height:1.25;box-shadow:var(--shadow);animation:pop .2s ease-out;pointer-events:none}
+.bld[data-s="A"] .bub{right:-110px}.bld[data-s="B"] .bub{left:-110px}.bld[data-s="B"] .bub:after{left:auto;right:40px}
+.bub:after{content:"";position:absolute;left:24px;top:100%;border:7px solid transparent;border-top-color:var(--c)}
+.bub.bad{border-color:var(--bad)}
+.bub.bad:after{border-top-color:var(--bad)}
+#board{width:100%;max-width:370px;display:flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--cardline);border-radius:12px;padding:4px 8px}
+#board .lb{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+#board .it{position:relative;font-size:21px;line-height:1;filter:grayscale(1);opacity:.22}
+#board .it.got{filter:none;opacity:1;animation:pop .45s ease-out}
+#board .it.lost{filter:none;opacity:1}
+#board .it.lost:after{content:"✗";position:absolute;inset:-2px;display:flex;align-items:center;justify-content:center;color:var(--bad);font-weight:900;font-size:28px;text-shadow:0 0 3px var(--card),0 0 3px var(--card)}
+#oma{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;white-space:nowrap}
+#oma .f{font-size:22px}
+#oma.s1,#oma.s2{color:#a07800}
+#oma.s3{color:var(--bad)}
+#oma.bump{animation:pop .45s ease-out}
+@media (prefers-color-scheme: dark){#oma.s1,#oma.s2{color:#ffd24a}}
+.win.free{cursor:default;border-style:dashed;background:transparent;box-shadow:none;color:var(--muted);font-size:12px;align-items:center}
+.win.free:active{transform:none}
+.party{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:15px}
+.party span{background:var(--card);border:1px solid var(--cardline);border-radius:999px;padding:3px 10px}
+.party span.no{opacity:.45;text-decoration:line-through}
+/* address anatomy: Netz . Haus . Gerät */
+.addr{display:flex;align-items:flex-start;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.addr .seg{display:flex;flex-direction:column;align-items:center;--c:var(--muted)}
+.addr .seg b{font-size:29px;font-weight:800;line-height:1.15;padding:0 5px;border-radius:7px;border:2px solid transparent;transition:background .2s,border-color .2s,color .2s}
+.addr .seg.h b,.addr .seg.g b{border:2px dashed var(--muted);min-width:30px;text-align:center}
+.addr .seg i{font-style:normal;font-family:system-ui,sans-serif;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;margin-top:1px}
+.addr .dot{font-size:29px;font-weight:800;line-height:1.15;padding:0 1px}
+.addr.dec .seg b{border-style:solid}
+.addr.dec .seg.n.ok b{color:var(--good)} .addr.dec .seg.n.ok i{color:var(--good)}
+.addr.dec .seg.n.no b{color:var(--bad);border-color:var(--bad)} .addr.dec .seg.n.no i{color:var(--bad)}
+.addr.dec .seg.h b,.addr.dec .seg.g b{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,var(--card))}
+.addr.dec .seg.h i,.addr.dec .seg.g i{color:var(--c)}
+.addr.dec.netw .seg.h,.addr.dec.netw .seg.g,.addr.dec.netw .dot{opacity:.3}
+.bld .sign .mono b{font-size:16px;background:var(--c);color:#fff;border-radius:4px;padding:0 4px;margin-left:1px}
+@media (prefers-color-scheme: dark){.bld .sign .mono b{color:#111}}
+.memo .addr{justify-content:center;margin:6px 0 2px}
+.memo .addr .seg b{font-size:24px}.memo .addr .dot{font-size:24px}
+@media (prefers-reduced-motion: reduce){
+  .addr .seg b{transition:none}
+}
+@media (prefers-reduced-motion: reduce){
+  #board .it.got,#oma.bump,.pc,.pc.in,.pc .rcpt.rev,.bub,.win.pulse,.win.right,.win.new,.bld.right,#d1slip.on,#chat .ln{animation:none;transition:none}
+  .win.pulse,.win.right{box-shadow:0 0 0 4px var(--c)}
+  .bld.net.right{box-shadow:inset 0 0 0 4px var(--c)}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+// ---------- world ----------
+// door: A = Wohnhaus, B = Büro, NET = Internet
+const DEV = {
+  oma:    {ip:'192.168.1.5', ic:'👵', name:'Omas Tablet',      person:'Oma', door:'A'},
+  lena:   {ip:'192.168.1.7', ic:'👧', name:'Lenas Handy',      person:'Lena', door:'A'},
+  fridge: {ip:'192.168.1.9', ic:'🧊', name:'Kühlschrank',      door:'A'},
+  tv:     {ip:'192.168.1.2', ic:'📺', name:'Fernseher',        door:'A'},
+  papa:   {ip:'192.168.2.3', ic:'💻', name:'Papas Laptop',     person:'Papa', door:'B'},
+  kim:    {ip:'192.168.2.5', ic:'🖥️', name:'Kims PC',          person:'Kim', door:'B'},
+  printer:{ip:'192.168.2.8', ic:'🖨️', name:'Drucker',          door:'B'},
+  // public
+  rosa:   {ip:'84.152.33.10',   ic:'👩', name:'Tante Rosa', door:'NET'},
+  video:  {ip:'142.250.185.78', ic:'🎬', name:'Videoportal', door:'NET'},
+  wetter: {ip:'151.101.66.49',  ic:'⛅', name:'Wetterdienst', door:'NET'},
+  markt:  {ip:'185.15.58.224',  ic:'🛒', name:'Supermarkt', door:'NET'},
+  schule: {ip:'194.25.0.68',    ic:'🏫', name:'Schule', door:'NET'},
+  such:   {ip:'216.58.206.4',   ic:'🔍', name:'Suchmaschine', door:'NET'},
+  chat:   {ip:'157.240.20.35',  ic:'💬', name:'Chat-App', door:'NET'},
+  bot:    {ip:'45.155.205.233', ic:'❓', name:'unbekannt', door:'NET', unknown:true},
+};
+const LOCAL_A = ['oma','lena','fridge','tv'], LOCAL_B = ['papa','kim','printer'];
+const DOOR_NAME = {A:'Wohnhaus', B:'Büro', NET:'Internet', DROP:'Verwerfen'};
+const DOOR_IC = {A:'🏠', B:'🏢', NET:'🌐'};
+const DOOR_VAR = {A:'--a', B:'--b', NET:'--net', DROP:'--drop'};
+
+const DAYS = {
+  1:{len:75, start:3.0, end:1.9, from:17*60},
+  2:{len:80, start:3.2, end:2.2, from:18*60},
+  3:{len:80, start:3.2, end:2.2, from:19*60},
+};
+const BEDTIME = 20*60;
+const MAXQ = 5;
+
+const clockMin = () => DAYS[S.day].from + Math.floor(S.t / DAYS[S.day].len * 120);
+const fmt = m => `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;
+
+// ordinary traffic: [from, to, text, effect]
+const TRAFFIC = [
+  ['oma','rosa','Videoanruf: „Hallo Rosa!“','Omas Videoanruf mit Tante Rosa ruckelt.'],
+  ['rosa','oma','Videoanruf: „Hallo Ilse!“','Omas Videoanruf mit Tante Rosa ruckelt.'],
+  ['schule','lena','Hausaufgabe: Mathe S. 42','Lena verpasst ihre Hausaufgabe.'],
+  ['video','lena','Video: Katzen-Tricks, Bild 812','Lenas Video bleibt hängen.'],
+  ['video','tv','Film, Minute 47','Der Film im Wohnzimmer bleibt stehen.'],
+  ['wetter','tv','Wetter: morgen Sonne','Im Fernseher fehlt das Wetter.'],
+  ['fridge','markt','Milch ist alle. Bitte liefern.','Morgen gibt es keine Milch.'],
+  ['markt','fridge','Lieferung kommt um 9 Uhr.','Der Kühlschrank weiß nichts von der Lieferung.'],
+  ['papa','kim','Bericht.pdf, Teil 2','Kim wartet auf den Bericht.'],
+  ['kim','printer','Druckauftrag: 3 Seiten','Der Drucker druckt nichts.'],
+  ['printer','kim','Papier ist alle!','Kim merkt nicht, dass Papier fehlt.'],
+  ['kim','papa','Mittagessen morgen um 12?','Papa verpasst Kims Frage.'],
+  ['papa','such','Suche: Zug nach Hamburg','Papas Suche lädt nicht.'],
+  ['such','kim','Ergebnis: 12 Treffer','Kims Suche lädt nicht.'],
+  ['lena','papa','Papa, wann kommst du heim?','Papa liest Lenas Frage nicht.'],
+  ['papa','lena','Bin bald da.','Lena wartet umsonst auf Antwort.'],
+  ['oma','lena','Hast du schon gegessen, Schatz?','Oma wartet auf Antwort.'],
+  ['lena','oma','Ja, Nudeln!','Oma wartet auf Antwort.'],
+  ['tv','video','Film weiter abspielen','Der Film im Wohnzimmer bleibt stehen.'],
+  ['papa','printer','Druckauftrag: Fahrkarte','Papas Fahrkarte wird nicht gedruckt.'],
+  ['oma','wetter','Wetter für Samstag?','Oma weiß nicht, ob es regnet.'],
+  ['kim','markt','Bestellung: Kaffee, 2 Packungen','Im Büro gibt es morgen keinen Kaffee.'],
+  ['lena','schule','Hausaufgabe abgeben: Mathe','Lenas Hausaufgabe kommt nicht in der Schule an.'],
+  ['papa','video','Video: Kuchen backen','Papas Video bleibt hängen.'],
+];
+const LENA_NET = [
+  ['lena','chat','Mia, bist du noch wach?','Mia bekommt Lenas Nachricht nicht.'],
+  ['lena','video','Video: Tanz-Challenge','Lenas Video bleibt hängen.'],
+  ['lena','chat','Hast du die Hausaufgabe?','Mia bekommt Lenas Nachricht nicht.'],
+  ['lena','video','Video: noch eins …','Lenas Video bleibt hängen.'],
+];
+const SCAM = ['Schatz, mein Handy ist kaputt. Schick mir 200 Euro!', 'Neue Nummer! Bitte schnell Geld überweisen.', 'Hilfe, ich brauche dringend 300 Euro!', 'Hallo! Hast du kurz Zeit?', 'Wie geht es dir? Melde dich mal.', 'Kannst du mir einen Gefallen tun?'];
+
+// story: [time, from, to, text]  (text may be fn of state)  extra flags
+const STORY = {
+  1:[
+    [3,'lena','papa','Oma wird Samstag 80! Machen wir eine Überraschung?'],
+    [13,'papa','lena','Ja! Ich frage Kim nach Lichterketten.'],
+    [24,'papa','kim','Kim, hast du Lichterketten für Samstag?'],
+    [35,'kim','papa','Drei Stück! Ich bringe sie mit.'],
+    [46,'lena','markt','Bestellung: 80 Luftballons, bunt.'],
+    [57,'lena','papa','Pssst! Oma darf nichts merken.'],
+    [67,'oma','lena','Warum flüstert ihr eigentlich alle?'],
+  ],
+  2:[
+    [3,'oma','lena','Kommst du Samstag zum Kaffee, Schatz?'],
+    [12,'lena','oma','Klar, Oma! Um 15 Uhr.'],
+    [19,'oma','lena','Schatz, mein Handy ist kaputt. Schick mir 200 Euro!', {fake:true}],
+    [36,'lena','papa','Oma will Geld? Sie hat doch ein Tablet …'],
+    [47,'papa','lena', s => s.fakeThrough ? 'Das war nicht Oma! Bloß nichts überweisen!' : 'Komisch. Oma sagt, sie hat nichts geschrieben.'],
+    [57,'kim','papa','Die Ballons sind bei mir im Keller.'],
+    [68,'papa','kim','Super. Den Kuchen backe ich morgen.'],
+  ],
+  3:[
+    [3,'papa','lena','Der Apfelkuchen ist im Ofen!'],
+    [13,'lena','chat','Mia, Samstag ist Omas Party!'],
+    [25,'oma','lena','Hier riecht es nach Apfel. Komisch …'],
+    [45,'lena','video','Video: Ballons knoten lernen'],
+    [55,'papa','lena','Handy weg, Lena! Morgen ist der große Tag.'],
+    [64,'lena','papa','Gute Nacht, Papa.'],
+    [72,'oma','lena','Gute Nacht, Schatz. Ich ahne nichts. ;-)'],
+  ],
+};
+// chatty fridge bursts: [time, count]
+const BURSTS = {1:[], 2:[[27,4],[58,5]], 3:[[33,3]]};
+
+// ---------- rules ----------
+function local(ip){ return ip.startsWith('192.168.'); }
+function routeOf(ip){
+  if (ip.startsWith('192.168.1.')) return 'A';
+  if (ip.startsWith('192.168.2.')) return 'B';
+  return 'NET';
+}
+function why(p, day, min){   // returns {want, reason}
+  if (day >= 2){
+    if (local(p.from.ip) && p.via === 'NET') return {want:'DROP', reason:'fake'};
+    if (p.from === DEV.fridge && p.to.unknown) return {want:'DROP', reason:'bot'};
+  }
+  if (day >= 3 && p.from === DEV.lena && routeOf(p.to.ip) === 'NET' && min >= BEDTIME)
+    return {want:'DROP', reason:'bed'};
+  return {want: routeOf(p.to.ip), reason:'route'};
+}
+
+let S = null, seq = 0;
+
+function packet(fromK, toK, text, effect, extra){
+  const from = DEV[fromK], to = DEV[toK];
+  return Object.assign({id: ++seq, from, to, via: from.door, text, effect}, extra || {});
+}
+function makePacket(day){
+  const r = Math.random();
+  if (day >= 2 && r < .17){
+    const victim = pick(['lena','papa','kim','lena']);
+    const as = pick(['oma','oma','lena','papa'].filter(k => k !== victim));
+    return packet(as, victim, pick(SCAM), '', {via:'NET', scam:true});
+  }
+  if (day >= 3 && r < (clockMin() >= BEDTIME - 10 ? .6 : .42)){
+    // bedtime traffic: Lena on her phone, mostly to Internet
+    if (Math.random() < .82) { const t = pick(LENA_NET); return packet(...t); }
+    const t = pick(TRAFFIC.filter(t => t[0]==='lena')); return packet(...t);
+  }
+  const t = pick(TRAFFIC.filter(t => !(day>=3 && t[0]==='lena'))); return packet(...t);
+}
+function makeStory(day, s){
+  const [, f, t, text, extra] = s;
+  const txt = typeof text === 'function' ? text(S) : text;
+  const p = packet(f, t, txt, '', Object.assign({story:true}, extra || {}));
+  if (p.fake) { p.via = 'NET'; p.scam = true; }
+  const who = p.to.person || p.to.name;
+  p.effect = `${who} bekommt die Nachricht von ${p.from.person || p.from.name} nicht.`;
+  return p;
+}
+function makeBot(){
+  return packet('fridge','bot', `Daten-Paket ${rnd(1000,9999)} ${pick(['AAAA','BBBB','XXXX','####'])}`, '', {bot:true});
+}
+
+// ---------- screens ----------
+function screen(html){ stopLoop(); app.innerHTML = `<div class="screen">${html}</div>`; }
+
+function startScreen(){
+  screen(`<h1>Router-Schalter</h1>
+    <p>Du bist der Router im Haus: Schau, für wen jedes Datenpaket ist, und schick es durch die richtige Tür.</p>
+    <button class="big" id="go">Schicht beginnen</button>`);
+  $('#go').onclick = () => memo(1);
+}
+const MEMOS = {
+  1:['Jedes Paket hat eine <b>Adresse</b> aus 4 Zahlen:<div class="addr"><span class="seg n"><b>192.168</b><i>Netz</i></span><span class="dot">.</span><span class="seg h"><b>2</b><i>Haus</i></span><span class="dot">.</span><span class="seg g"><b>7</b><i>Gerät</i></span></div>',
+     'Netz <b>192.168</b> heißt: bei uns. Dann zeigt die <b>Haus</b>-Zahl das Haus und die letzte Zahl das <b>Gerät</b>.',
+     'Anderes Netz? Dann ab ins <b>Internet</b>.',
+     'Psst: Die Familie plant heimlich Omas 80. Geburtstag.'],
+  2:['Neuer Stempel: <span class="door dX">Verwerfen</span>.',
+     '<b>Falsche Oma:</b> Ein Paket sagt „Von: Omas Tablet“, kam aber durch die Tür <b>Internet</b>? Oma sitzt im Wohnhaus. Das ist ein Betrüger → Verwerfen.',
+     '<b>Kühlschrank:</b> Er wurde gehackt und schickt viele Pakete an eine <b>unbekannte</b> Adresse → Verwerfen. Zum Supermarkt darf er weiter.'],
+  3:['Die Uhr oben läuft durch den Abend.',
+     '<b>Ab 20:00 Uhr</b> darf Lenas Handy nicht mehr ins <b>Internet</b> → Verwerfen.',
+     'Nachrichten von Lena an Papa oder Oma sind weiter okay.',
+     'Falsche Oma und Kühlschrank gelten weiter.'],
+};
+function memo(day){
+  screen(`<h1>Tag ${day}</h1>
+    <div class="memo"><h2>Notiz vom Netzbetrieb</h2><ul>${MEMOS[day].map(i=>`<li>${i}</li>`).join('')}</ul></div>
+    <button class="big" id="go">Schalter öffnen</button>`);
+  $('#go').onclick = () => day === 1 ? startDay1() : startDay(day);
+}
+function summary(){
+  const d = S.day, st = S.stats;
+  const verdict = st.wrong === 0 && st.lost === 0 ? 'Fehlerfrei. Der Netzbetrieb ist begeistert.'
+    : st.wrong <= 5 ? 'Gute Schicht. Ein paar Pakete gingen daneben.'
+    : 'Holprige Schicht. Morgen wird es besser.';
+  const fails = [...new Set(S.fails)].slice(0,3);
+  screen(`<h1>Feierabend, Tag ${d}</h1>
+    <div class="stats">
+      <span>Zugestellt</span><b>${st.ok}</b>
+      ${d>=2?`<span>Richtig verworfen</span><b>${st.dropped}</b>`:''}
+      <span>${d===1?'Falsch zugestellt':'Falsch gestempelt'}</span><b>${st.wrong}</b>
+      ${d>=2?`<span>Puffer voll, verloren</span><b>${st.lost}</b>`:''}
+    </div>
+    ${d===1 && S.items ? partyHtml() : ''}
+    ${fails.length?`<ul class="fails">${fails.map(f=>`<li>${f}</li>`).join('')}</ul>`:''}
+    <p>${verdict}</p>
+    <button class="big" id="go">${d < 3 ? `Weiter zu Tag ${d+1}` : 'Weiter'}</button>`);
+  $('#go').onclick = () => d < 3 ? memo(d+1) : endScreen();
+}
+function endScreen(){
+  screen(`<h1>Samstag, 15 Uhr</h1>
+    <p>Im Hof hängen Kims Lichterketten, 80 Ballons und Papas Apfelkuchen. Oma tut sehr überrascht.</p>
+    <p style="color:var(--muted)">Jede Nachricht dazu ist durch deinen Schalter gegangen.</p>
+    <button class="big" id="go">Nochmal spielen</button>`);
+  $('#go').onclick = startScreen;
+}
+
+// ---------- day ----------
+function devRow(k){ const d = DEV[k]; return `<div class="dev"><span>${d.ic}</span><span>${d.name}</span><span class="mono">.${d.ip.split('.')[3]}</span></div>`; }
+function startDay(day){
+  S = {day, t:0, nextAt:1, queue:[], busy:false, storyIdx:0, burstIdx:0, burstLeft:0, burstNext:0,
+       fakeThrough:false, fails:[], stats:{ok:0, wrong:0, dropped:0, lost:0}, last:performance.now(), slipT:0};
+  const drop = [];
+  if (day >= 2) drop.push('<b>Falsche Oma:</b> Von Hausgerät, kam durch 🌐 Internet', '<b>Kühlschrank</b> an ❓ unbekannt');
+  if (day >= 3) drop.push('<b>Ab 20:00:</b> Lenas Handy → Internet');
+  app.innerHTML = `
+    <div id="top"><span>Tag ${day}</span><span id="clock" class="mono">--:--</span><span id="score">✓ 0 · ✗ 0</span></div>
+    <div id="rules">
+      <button id="rulesHead"><span>Hausverzeichnis</span><span id="rArrow">▲ zu</span></button>
+      <div id="rulesBody">
+        <div class="dir">
+          <div class="dcol" style="--c:var(--a)"><h3><span>Wohnhaus</span><span class="mono">192.168.1</span></h3>${LOCAL_A.map(devRow).join('')}</div>
+          <div class="dcol" style="--c:var(--b)"><h3><span>Büro</span><span class="mono">192.168.2</span></h3>${LOCAL_B.map(devRow).join('')}</div>
+        </div>
+        <div class="else">Alles andere → <span class="door dN">🌐 Internet</span></div>
+        ${drop.length?`<div class="droprules"><span class="door dX">Verwerfen</span> ${drop.map(x=>`<div>• ${x}</div>`).join('')}</div>`:''}
+      </div>
+    </div>
+    <div id="desk"><div id="queue"></div><div id="slip"></div><div id="slot"><div class="empty">Warte auf Pakete …</div></div><div id="flash"></div></div>
+    <div id="stamps">
+      <button class="st A" data-s="A">🏠 Wohnhaus</button>
+      <button class="st B" data-s="B">🏢 Büro</button>
+      <button class="st NET ${day<2?'wide':''}" data-s="NET">🌐 Internet</button>
+      ${day>=2?'<button class="st DROP" data-s="DROP">✖ Verwerfen</button>':''}
+    </div>`;
+  $('#rulesHead').onclick = () => { const r=$('#rules'); r.classList.toggle('closed'); $('#rArrow').textContent = r.classList.contains('closed')?'▼ auf':'▲ zu'; };
+  document.querySelectorAll('.st').forEach(b => b.onclick = () => stamp(b.dataset.s));
+  updateQueue();
+  S.raf = requestAnimationFrame(loop);
+}
+function stopLoop(){ if (S && S.raf) cancelAnimationFrame(S.raf); if (S) S.raf = 0; }
+
+function loop(now){
+  const dt = Math.min(.1, (now - S.last)/1000); S.last = now;
+  S.t += dt * (window.__speed || 1);
+  const D = DAYS[S.day];
+  const st = STORY[S.day];
+  while (S.storyIdx < st.length && S.t >= st[S.storyIdx][0]){ arrive(makeStory(S.day, st[S.storyIdx])); S.storyIdx++; }
+  const bs = BURSTS[S.day];
+  if (S.burstIdx < bs.length && S.t >= bs[S.burstIdx][0]){ S.burstLeft = bs[S.burstIdx][1]; S.burstNext = S.t; S.burstIdx++; S.nextAt = Math.max(S.nextAt, S.t + bs[S.burstIdx-1][1]*1.1); }
+  if (S.burstLeft && S.t >= S.burstNext){ arrive(makeBot()); S.burstLeft--; S.burstNext = S.t + 1.0; }
+  if (S.t >= S.nextAt && S.t < D.len - 2){
+    arrive(makePacket(S.day));
+    const f = S.t / D.len;
+    S.nextAt = S.t + (D.start + (D.end - D.start) * f) * (0.85 + Math.random()*.3);
+  }
+  const m = Math.min(clockMin(), D.from + 120);
+  const c = $('#clock'); c.textContent = fmt(m);
+  c.classList.toggle('late', S.day >= 3 && m >= BEDTIME);
+  if (S.slipT && now > S.slipT){ $('#slip').classList.remove('on'); S.slipT = 0; }
+  if (S.t >= D.len){ S.raf = 0; summary(); return; }
+  S.raf = requestAnimationFrame(loop);
+}
+
+function arrive(p){
+  if (S.queue.length > MAXQ){
+    S.stats.lost++;
+    showSlip(`<b>Puffer voll.</b> Ein Paket ging verloren. Schneller stempeln!`, true);
+    updateQueue(); return;
+  }
+  S.queue.push(p);
+  if (S.queue.length === 1 && !S.busy) render();
+  updateQueue();
+}
+function updateQueue(){
+  if (!$('#queue')) return;
+  const n = Math.max(0, S.queue.length - 1);
+  let h = n ? 'Warten: ' : '';
+  for (let i=0;i<MAXQ;i++) h += `<span class="qdot ${i<n && n>=MAXQ-1?'full':''}" style="${i<n?'':'opacity:.12'}"></span>`;
+  $('#queue').innerHTML = h;
+}
+function ipHtml(ip, cls){
+  if (!local(ip)) return `<span class="ip mono ${cls}">${ip}</span>`;
+  const p = ip.split('.');
+  return `<span class="ip mono ${cls}"><span class="net">${p[0]}.${p[1]}.${p[2]}</span><span class="host">.${p[3]}</span></span>`;
+}
+function addrHtml(ip){
+  const q = ip.split('.');
+  return `<span class="addr" id="addr"><span class="seg n"><b>${q[0]}.${q[1]}</b><i>Netz</i></span><span class="dot">.</span><span class="seg h"><b>${q[2]}</b><i>Haus</i></span><span class="dot">.</span><span class="seg g"><b>${q[3]}</b><i>Gerät</i></span></span>`;
+}
+function decode(p){   // after the tap: the labels turn into the reading
+  const a = $('#addr'); if (!a) return;
+  const n = a.querySelector('.seg.n'), h = a.querySelector('.seg.h'), g = a.querySelector('.seg.g');
+  if (p.want === 'NET'){
+    a.classList.add('netw'); n.classList.add('no');
+    n.querySelector('i').textContent = 'nicht 192.168 → Internet';
+  } else {
+    n.classList.add('ok'); n.querySelector('i').textContent = 'bei uns ✓';
+    const c = `var(${DOOR_VAR[p.want]})`; h.style.setProperty('--c', c); g.style.setProperty('--c', c);
+    h.querySelector('i').textContent = DOOR_NAME[p.want];
+    g.querySelector('i').textContent = p.to.person || p.to.name;
+  }
+  a.classList.add('dec');
+}
+function whoHtml(d, cls){ return `<span class="who ${cls||''} ${d.unknown?'unk':''}"><span class="ic">${d.ic}</span>${d.name}</span>`; }
+function render(){
+  const p = S.queue[0];
+  const slot = $('#slot');
+  if (!slot) return;
+  if (!p){ slot.innerHTML = `<div class="empty">Warte auf Pakete …</div>`; return; }
+  slot.innerHTML = `<div id="card" class="in">
+    <div class="no">PAKET #${String(p.id).padStart(3,'0')}</div>
+    <div class="row"><span class="lab">An</span>${ipHtml(p.to.ip,'to')}${whoHtml(p.to,'to')}</div>
+    <div class="row"><span class="lab">Von</span>${ipHtml(p.from.ip,'')}${whoHtml(p.from,'')}</div>
+    <div class="row"><span class="lab"></span><span style="font-size:13px;color:var(--muted)">kam durch&nbsp; <span class="via" style="--c:var(${DOOR_VAR[p.via]})">${DOOR_IC[p.via]} ${DOOR_NAME[p.via]}</span></span></div>
+    <div class="msg">„${p.text}“</div>
+    <div class="stampMark" id="mark"></div>
+  </div>`;
+}
+
+function stamp(s){
+  if (S.busy || !S.queue.length) return;
+  const p = S.queue[0], min = clockMin(), {want, reason} = why(p, S.day, min);
+  S.busy = true;
+  const card = $('#card'), mark = $('#mark');
+  mark.textContent = DOOR_NAME[s];
+  mark.style.color = getComputedStyle(document.documentElement).getPropertyValue(DOOR_VAR[s]);
+  mark.classList.add('on');
+  if (p.fake && s !== 'DROP') S.fakeThrough = true;
+  if (s === want){
+    if (s === 'DROP') S.stats.dropped++; else S.stats.ok++;
+    const f = $('#flash'); f.classList.add('on'); setTimeout(()=>f.classList.remove('on'), 120);
+  } else {
+    S.stats.wrong++;
+    const [msg, short] = explain(p, s, want, reason, min);
+    S.fails.push(short);
+    showSlip('<b>Netzbetrieb:</b> ' + msg);
+  }
+  $('#score').textContent = `✓ ${S.stats.ok + S.stats.dropped} · ✗ ${S.stats.wrong}`;
+  setTimeout(() => {
+    card.classList.remove('in'); card.classList.add('out', 'out' + s);
+    setTimeout(() => { S.queue.shift(); S.busy = false; render(); updateQueue(); }, RM ? 60 : 250);
+  }, RM ? 120 : 170);
+}
+
+function explain(p, got, want, reason, min){
+  const victim = p.to.person || p.to.name;
+  if (reason === 'fake'){
+    const c = `Der Betrüger hat ${victim} geschrieben, ${victim === 'Papa' ? 'er' : 'sie'} soll Geld überweisen.`;
+    return [`„${p.from.name}“ kam durch die Tür Internet. Das war nicht ${p.from.person || 'das Gerät'}! ${c}`, c];
+  }
+  if (reason === 'bot'){
+    const c = 'Der gehackte Kühlschrank hilft jetzt Hackern, eine Webseite lahmzulegen.';
+    return [`Kühlschrank an unbekannt: verwerfen! ${c}`, c];
+  }
+  if (reason === 'bed'){
+    const c = `Lena ist um ${fmt(min)} noch online. Morgen ist sie müde in der Schule.`;
+    return [`Nach 20:00 kein Internet für Lenas Handy. ${c}`, c];
+  }
+  if (got === 'DROP') return [`Das Paket war echt. Folge: ${p.effect}`, p.effect];
+  return [`${p.to.name} ist ${want === 'NET' ? 'im Internet' : want === 'A' ? 'im Wohnhaus' : 'im Büro'}, nicht ${got === 'NET' ? 'im Internet' : got === 'A' ? 'im Wohnhaus' : 'im Büro'}. Folge: ${p.effect}`, p.effect];
+}
+function showSlip(html, info){
+  const sl = $('#slip'); sl.innerHTML = html; sl.classList.toggle('info', !!info); sl.classList.add('on');
+  S.slipT = performance.now() + 3400;
+}
+
+// ---------- Day 1: scripted deck, living houses ----------
+// Each card is delivered to one exact window (device), or to the Internet strip.
+// Lures: "Von" points elsewhere, the same last number in both houses (.5 = Oma AND Kim),
+// 192.0… is not 192.168…, and Tante Rosa moves from the Internet into the Wohnhaus.
+DEV.rosaH  = {ip:'192.168.1.4', ic:'👩', name:'Rosas Handy', person:'Rosa', door:'A'};
+DEV.box    = {ip:'192.168.2.7', ic:'🔊', name:'Musikbox', door:'B'};
+DEV.ballon = {ip:'192.0.78.24', ic:'🎈', name:'Ballonladen', door:'NET'};
+const D1_A = ['oma','lena','tv'], D1_B = ['papa','kim','printer'];
+const ITEMS = ['💡','✉️','🎵','🍰','🎈'];
+const ITEM_NAME = {'💡':'Lichterketten','✉️':'Einladungen','🎵':'Musik','🍰':'Apfelkuchen','🎈':'Ballons'};
+const D1_STORY = {
+  start:  {f:'lena',t:'papa',text:'Oma wird Samstag 80! Machen wir eine Überraschung?',ok:'Ja! Aber pssst! 🤫',bad:'Papa erfährt nichts von der Party.',secret:1,show:1,hint:1},
+  licht:  {f:'papa',t:'kim',text:'Hast du Lichterketten für Samstag?',ok:'Drei Stück! 💡',bad:'Kim erfährt nichts von den Lichterketten.',secret:1,item:'💡'},
+  karten: {f:'kim',t:'printer',text:'Drucken: 20 Einladungen 🎂',ok:'Rrrrt … 20 Einladungen!',bad:'Die Einladungen werden nicht gedruckt.',secret:1,item:'✉️'},
+  mia:    {f:'lena',t:'chat',text:'Mia! Oma ahnt nichts. 😄',ok:'Haha! Ich halte dicht. 🤐',bad:'Mia bekommt Lenas Nachricht nicht.',secret:1},
+  rosa:   {f:'rosa',t:'oma',text:'Ilse, ich komme heute vorbei! 🚗',ok:'Wie schön! Ich koche Tee. ☕',bad:'Oma weiß nicht, dass Rosa kommt.',arrive:'rosa'},
+  ablenk: {f:'lena',t:'rosaH',text:'Tante Rosa, lenkst du Oma am Samstag ab?',ok:'Klar! Ich zeige ihr Urlaubsfotos. 📷',bad:'Rosa weiß nichts von ihrer Aufgabe.',secret:1},
+  box:    {f:'kim',t:'papa',text:'Ich bringe meine Musikbox mit! 🔊',ok:'Super! Stell sie ins Büro.',bad:'Papa weiß nichts von der Musikbox.',secret:1,arrive:'box'},
+  kuchen: {f:'papa',t:'lena',text:'Ich backe einen Kuchen. Apfel oder Schoko?',ok:'Apfel! Omas Liebling. 🍎',bad:'Papa weiß nicht, welchen Kuchen.',secret:1,item:'🍰'},
+  lied:   {f:'lena',t:'box',text:'Spiel mal Omas Lieblingslied! 🎵',ok:'🎵 Tanze mit mir in den Morgen …',bad:'Die Musikbox kennt Omas Lied nicht.',secret:1,item:'🎵'},
+  ballon: {f:'lena',t:'ballon',text:'Bestellung: 80 Luftballons, bunt',ok:'80 Ballons kommen Samstag! 🎈',bad:'Die Ballons werden nie bestellt.',secret:1,item:'🎈'},
+  sahne:  {f:'papa',t:'rosaH',text:'Bringst du Samstag Sahne mit? Für den Kuchen!',ok:'Mach ich! Pssst. 🤫',bad:'Rosa weiß nichts von der Sahne.',secret:1},
+  ende:   {f:'oma',t:'lena',text:'Warum flüstert ihr eigentlich alle?',ok:()=>S.sus ? 'Ähm … wir flüstern doch gar nicht! 😬' : 'Ähm … nur so! 😅',bad:'Lena bekommt Omas Frage nicht.'},
+};
+const IS_STORY = c => Object.values(D1_STORY).includes(c);
+const D1_FIXED2 = {f:'schule',t:'lena',text:'Hausaufgabe: Mathe, Seite 42',ok:'Och nö. 😩',bad:'Lena verpasst ihre Hausaufgabe.',show:1,hint:2};
+const D1_FIXED3 = {f:'oma',t:'wetter',text:'Regnet es am Samstag?',ok:'Nein. Sonne! ☀️',bad:'Oma weiß nicht, ob es regnet.',show:1,hint:3};
+// fillers: the text never names the receiver; several point somewhere else on purpose
+const D1_FILL = [
+  {f:'printer',t:'kim',text:'Papier ist alle!',ok:'Schon wieder? 🙄',bad:'Kim merkt nicht, dass Papier fehlt.'},
+  {f:'papa',t:'kim',text:'Druckst du mir das bitte aus?',ok:'Klar, mach ich! 🖨️',bad:'Papas Blatt wird nicht gedruckt.'},
+  {f:'video',t:'lena',text:'Film: Der kleine Drache, Teil 2',ok:'Psst, nur kurz! 🐉',bad:'Lenas Film bleibt hängen.'},
+  {f:'lena',t:'oma',text:'Was läuft gerade im Fernsehen?',ok:'Ein Krimi! Spannend. 🕵️',bad:'Oma wartet auf Antwort.'},
+  {f:'schule',t:'papa',text:'Lena war heute sehr fleißig.',ok:'Schön! 😊',bad:'Papa erfährt nichts vom Lob.'},
+  {f:'wetter',t:'papa',text:'Samstag: Sonne, 22 Grad',ok:'Party im Garten! ☀️',bad:'Papa plant die Party im Regen.'},
+  {f:'papa',t:'such',text:'Suche: Kuchen backen ohne Ärger',ok:'12 Treffer! 🔍',bad:'Papas Suche lädt nicht.'},
+  {f:'tv',t:'video',text:'Nächster Film, bitte.',ok:'Kommt sofort! 🎬',bad:'Der Fernseher bleibt schwarz.'},
+  {f:'kim',t:'tv',text:'Oma, schau mal: Kanal 3! 📺',ok:'Läuft! Oma schaut zu.',bad:'Der Fernseher bleibt schwarz.'},
+  {f:'such',t:'kim',text:'Ergebnis: 12 Treffer',ok:'Danke! 🔍',bad:'Kims Suche lädt nicht.'},
+  {f:'lena',t:'video',text:'Video: Katzen-Tricks',ok:'Läuft! 🐱',bad:'Lenas Video bleibt hängen.'},
+];
+const D1_WRONG = {
+  oma:'Hä? Das ist nicht für mich.', lena:'Ist nicht für mich. 🤔',
+  tv:'Steht jetzt groß im Fernseher. 📺', papa:'Das ist nicht für mich.', kim:'Falscher Tisch!',
+  printer:'Rrrrt … druckt es einfach aus. 🖨️', rosaH:'Für mich? Nein. 🤷', box:'Ich lese es laut vor! 🔊',
+};
+const D1_LEAK = {   // a secret lands where Oma can see it
+  oma:'Eine Überraschung? Für wen denn?',
+  tv:'📺 Steht groß im Fernseher. Oma schaut hin!',
+};
+const OMA_FACE = ['👵','🤨','🧐','😲'];
+const OMA_TXT = ['ahnt nichts','wundert sich','wird neugierig','ahnt etwas!'];
+const PLACE = {A:'im Wohnhaus', B:'im Büro', NET:'im Internet'};
+const HOUSE = {A:'das Wohnhaus', B:'das Büro'};
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+
+function buildDeck1(){
+  // pick fillers so that both houses and the Internet all show up
+  let f;
+  do { f = shuffle(D1_FILL).slice(0, 5); }
+  while (new Set(f.map(c => routeOf(DEV[c.t].ip))).size < 3 || f.filter(c => c.t === 'kim').length > 1);
+  const s = D1_STORY;
+  return [s.start, D1_FIXED2, D1_FIXED3, s.licht, f[0], s.karten, f[1], s.mia, s.rosa, s.ablenk, f[2], s.box, s.kuchen, s.lied, f[3], s.ballon, s.sahne, f[4], s.ende];
+}
+
+function win(k, extra){ const d = DEV[k]; return `<button class="win ${extra||''}" id="w-${k}" data-k="${k}" data-s="${d.door}"><span class="e">${k==='oma'?'<span id="omaFace">👵</span>':d.ic}<b class="mono">.${d.ip.split('.')[3]}</b></span><small>${d.person || d.name}</small></button>`; }
+const FREE = '<div class="win free">frei</div>';
+function startDay1(){
+  stopLoop();
+  S = {day:1, dupSeen:false, hidSeen:false, t:0, queue:[], busy:false, fails:[], stats:{ok:0, wrong:0, dropped:0, lost:0}, items:{}, idx:0, streak:0, sus:0, deck:buildDeck1()};
+  app.innerHTML = `<div id="d1">
+    <div id="top"><span>Tag 1</span><span id="clock" class="mono">17:00</span><span id="score">✓ 0</span></div>
+    <div id="d1desk"><div id="d1slip"></div>
+      <div id="board"><span class="lb">Party:</span>${ITEMS.map(i=>`<span class="it" data-i="${i}">${i}</span>`).join('')}<span id="oma"><span class="f">👵</span><span id="omaT">${OMA_TXT[0]}</span></span></div>
+      <div id="chat"><div class="hd">🎂 GEHEIMER PARTY-CHAT <span>· Oma darf nichts sehen!</span></div></div><div id="d1slot"></div></div>
+    <div id="world">
+      <div class="bld" data-s="A" style="--c:var(--a)"><div class="sign"><span>🏠 Wohnhaus</span><span class="mono">192.168.<b>1</b></span></div><div class="wins" id="winsA">${D1_A.map(k=>win(k)).join('')}${FREE}</div></div>
+      <div class="bld" data-s="B" style="--c:var(--b)"><div class="sign"><span>🏢 Büro</span><span class="mono">192.168.<b>2</b></span></div><div class="wins" id="winsB">${D1_B.map(k=>win(k)).join('')}${FREE}</div></div>
+      <button class="bld net" data-s="NET" style="--c:var(--net)"><div class="sign"><span>🌐 Internet</span></div><span class="else1">Netz nicht 192.168</span><span class="far" id="far">👩🛒🎬🔍</span></button>
+    </div></div>`;
+  bind1();
+  S.t0 = performance.now();
+  next1();
+}
+function bind1(){
+  document.querySelectorAll('#world .win:not(.free)').forEach(b => b.onclick = () => stamp1(b.dataset.s, b.dataset.k));
+  document.querySelector('#world .bld.net').onclick = () => stamp1('NET', null);
+}
+function cur1(){ return S && S.day === 1 && S.d1 ? S.d1 : null; }
+function next1(){
+  if (S.idx >= S.deck.length){ S.t = (performance.now() - S.t0)/1000; setTimeout(summary, 1400); return; }
+  const c = S.deck[S.idx];
+  S.d1 = {from:DEV[c.f], to:DEV[c.t], toK:c.t, text:c.text, ok:typeof c.ok === 'function' ? c.ok() : c.ok, bad:c.bad, x:c, want: routeOf(DEV[c.t].ip)};
+  S.idx++;
+  $('#clock').textContent = fmt(17*60 + Math.round((S.idx-1) * 120 / S.deck.length));
+  const p = S.d1, hidden = !c.show, story = IS_STORY(c);
+  const hints = [];
+  if (c.hint === 1) hints.push('👇 Haus 2 ist das Büro, Gerät 3 ist Papa. Tippe auf Papa!');
+  if (c.hint === 2) hints.push('👇 Haus 1 ist das Wohnhaus. Welches Gerät hat die 7?');
+  if (c.hint === 3) hints.push('👇 Das Netz ist nicht 192.168? Dann ab ins Internet.');
+  if (hidden && !S.hidSeen){ S.hidSeen = true; hints.push('Ab jetzt ist der Name verdeckt. Lies die Adresse!'); }
+  const hostN = p.to.ip.split('.')[3];
+  if (hidden && !S.dupSeen && p.want !== 'NET' && document.querySelectorAll(`#world .win b`).length && [...document.querySelectorAll('#world .win .e b')].filter(b => b.textContent === '.'+hostN).length > 1){
+    S.dupSeen = true; hints.push(`⚠️ Gerät ${hostN} gibt es in beiden Häusern. Schau auf die Haus-Zahl!`); }
+  $('#d1slot').innerHTML = `<div class="pc in ${story?'story':''}" id="pc">
+    <div class="hd"><span>PAKET ${S.idx} / ${S.deck.length}</span>${story?'<span class="tag">🎂 Geheim: Omas Party</span>':''}</div>
+    <div class="an"><span class="lab">An</span>${addrHtml(p.to.ip)}</div>
+    <div class="rcpt ${hidden?'q':''}" id="rcpt">${hidden ? '<span>?</span>&nbsp;Wer ist das?' : `${p.to.ic} ${p.to.name}`}</div>
+    <div class="txt">„${p.text}“</div>
+    <div class="from">Von ${p.from.ic} ${p.from.person || p.from.name}</div>
+    ${hints.map(h => `<div class="hint">${h}</div>`).join('')}
+  </div>`;
+  document.querySelectorAll('#world .pulse, #world .right').forEach(b => b.classList.remove('pulse','right'));
+  if (c.hint === 1) $('#w-'+p.toK).classList.add('pulse');
+  S.busy = false;
+}
+function bubble(door, html, bad, winK){
+  const b = document.querySelector(`#world .bld[data-s="${door}"]`);
+  document.querySelectorAll('#world .bub').forEach(x => x.remove());
+  document.querySelectorAll('.win.lit').forEach(w => w.classList.remove('lit'));
+  const el = document.createElement('div'); el.className = 'bub' + (bad ? ' bad' : ''); el.innerHTML = html;
+  b.appendChild(el);
+  if (winK && $('#w-'+winK)) $('#w-'+winK).classList.add('lit');
+  clearTimeout(bubble._t); bubble._t = setTimeout(() => { el.remove(); if (winK && $('#w-'+winK)) $('#w-'+winK).classList.remove('lit'); }, bad ? 3200 : 2300);
+}
+function moveIn(k, box){
+  if ($('#w-'+k)) return;
+  const fr = $(box + ' .win.free');
+  fr.insertAdjacentHTML('afterend', win(k, 'new')); fr.remove();
+  bind1();
+}
+function rosaArrives(){
+  moveIn('rosaH', '#winsA');
+  $('#far').textContent = '🛒🎬🔍';
+  chat1('👩 <i>Tante Rosa ist zu Besuch. Ihr Handy hat jetzt <b class="mono">192.168.1.4</b>.</i>', null, true);
+}
+function boxArrives(){
+  moveIn('box', '#winsB');
+  chat1('🔊 <i>Kims Musikbox steht jetzt im Büro: <b class="mono">192.168.2.7</b>. Gerät 7 gibt es jetzt zweimal!</i>', null, true);
+}
+function setItem(i, ok){
+  const el = document.querySelector(`#board .it[data-i="${i}"]`);
+  if (el) el.className = 'it ' + (ok ? 'got' : 'lost');
+}
+function omaUp(){
+  S.sus++;
+  const n = Math.min(S.sus, 3), o = $('#oma');
+  o.className = 's' + n; void o.offsetWidth; o.classList.add('bump');
+  o.querySelector('.f').textContent = OMA_FACE[n];
+  $('#omaT').textContent = OMA_TXT[n];
+  const f = $('#omaFace'); if (f) f.textContent = OMA_FACE[n];
+}
+function stamp1(s, k){
+  const p = cur1();
+  if (!p || S.busy) return;
+  S.busy = true;
+  const right = s === p.want && (s === 'NET' || k === p.toK);
+  const card = $('#pc'), r = $('#rcpt');
+  r.className = 'rcpt rev'; r.innerHTML = `${p.to.ic} ${p.to.name}`;
+  decode(p);
+  const target = k ? $('#w-'+k) : document.querySelector(`#world .bld[data-s="${s}"]`);
+  setTimeout(() => {
+    if (!RM){
+      const a = card.getBoundingClientRect(), b = target.getBoundingClientRect();
+      card.style.transform = `translate(${(b.left+b.width/2)-(a.left+a.width/2)}px,${(b.top+b.height/2)-(a.top+a.height/2)}px) scale(.15)`;
+    }
+    card.style.opacity = '0';
+  }, RM ? 650 : 800);
+  setTimeout(() => {
+    const who = p.to.person || p.to.name, x = p.x;
+    const fromLine = `${p.from.ic} <b>${p.from.person||p.from.name}:</b> ${p.text}`;
+    if (right){
+      S.stats.ok++; S.streak++;
+      if (x.item && S.items[x.item] !== false){ S.items[x.item] = true; setItem(x.item, true); }
+      bubble(s, `${p.to.ic} ${who}: ${p.ok}`, false, s==='NET'?null:p.toK);
+      if (IS_STORY(x)) chat1(fromLine, `${p.to.ic} <b>${who}:</b> ${p.ok}`);
+    } else {
+      S.stats.wrong++; S.streak = 0;
+      if (x.item){ S.items[x.item] = false; setItem(x.item, false); }
+      const leak = x.secret && (k === 'oma' || k === 'tv');
+      let line;
+      if (leak){ omaUp(); line = D1_LEAK[k]; }
+      else if (k) line = (x.secret && k === 'lena') ? 'Nicht für mich! Aber ich verrate nix. 🤐' : D1_WRONG[k];
+      else line = x.secret ? `Eine Party? Wer ist ${who}? 🤷` : `Wer ist ${who}? 🤷`;
+      bubble(s, `${k === 'oma' ? OMA_FACE[Math.min(S.sus,3)] : k ? DEV[k].ic : '🌐 Ein Fremder:'} ${line}`, true, k);
+      const rightEl = p.want === 'NET' ? document.querySelector('#world .bld.net') : $('#w-'+p.toK);
+      rightEl.classList.add('right');
+      S.fails.push(p.bad);
+      if (IS_STORY(x)) chat1(fromLine, null);
+      const ip = p.to.ip, parts = ip.split('.'), host = '.' + parts[3];
+      let rule;
+      if (s === p.want) rule = `<b>Falsches Gerät!</b> Gerät ${parts[3]} ${PLACE[p.want]} ist ${who}.`;
+      else if (p.want !== 'NET') rule = `<b>Falsches Haus!</b> Haus ${parts[2]} ist ${HOUSE[p.want]}.`;
+      else rule = `<b>Falsch!</b> Netz ${parts[0]}.${parts[1]} ist nicht 192.168. Also: Internet.`;
+      if (s !== p.want && routeOf(p.from.ip) === s && p.from.door !== p.want) rule += ' Nur „An“ zählt.';
+      if (k && k !== p.toK && DEV[k].ip.split('.')[3] === parts[3]) rule += ` Gerät ${parts[3]} gibt es in beiden Häusern!`;
+      if (leak) rule += ' Oma hat etwas gesehen!';
+      else rule += ' ' + p.bad;
+      const sl = $('#d1slip');
+      sl.innerHTML = rule;
+      sl.classList.add('on'); clearTimeout(sl._t); sl._t = setTimeout(() => sl.classList.remove('on'), 3600);
+    }
+    if (x.arrive === 'rosa') setTimeout(rosaArrives, 500);
+    if (x.arrive === 'box') setTimeout(boxArrives, 500);
+    $('#score').textContent = `✓ ${S.stats.ok}` + (S.stats.wrong ? ` · ✗ ${S.stats.wrong}` : '') + (S.streak >= 3 ? ` · 🔥${S.streak}` : '');
+    setTimeout(next1, right ? 60 : 1100);
+  }, RM ? 700 : 1120);
+}
+function chat1(a, b, sys){
+  const c = $('#chat'); c.querySelectorAll('.ln').forEach(l => l.classList.add('old'));
+  c.insertAdjacentHTML('beforeend', `<div class="ln ${b||sys?'':'lost'} ${sys?'sys':''}">${a}</div>` + (b ? `<div class="ln re">${b}</div>` : ''));
+  const ls = c.querySelectorAll('.ln'); for (let i = 0; i < ls.length - 4; i++) ls[i].remove();
+}
+function partyHtml(){
+  const n = ITEMS.filter(i => S.items[i]).length;
+  const oma = S.sus === 0 ? '🤫 Oma ahnt nichts.' : S.sus < 3 ? '🤨 Oma ist ein bisschen misstrauisch.' : '😲 Oma ahnt etwas!';
+  return `<p style="font-size:15px;color:var(--muted)">Für Omas Party: ${n} von ${ITEMS.length}</p><div class="party">${ITEMS.map(i=>`<span class="${S.items[i]?'':'no'}">${i} ${ITEM_NAME[i]}</span>`).join('')}</div><p style="font-size:17px;font-weight:700">${oma}</p>`;
+}
+
+window.__game = { get S(){ return S; }, why, clockMin, cur1 };
+startScreen();
+</script>
+</body>
+</html>

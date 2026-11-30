@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Geheimbotschaft</title>
+<style>
+:root{--bg:#f3f1ea;--fg:#1c1c1f;--muted:#7d7a72;--line:#cfcabe;--panel:#fff;--panel2:#e7e3d8;--acc:#2d5bd0;--accbg:#d9e3ff;--ok:#1f8a50;--okbg:#d5f2e1;--bad:#cc3328;--badbg:#fbdcd8;--ci:#a0522d;--de:#6f7889;--s0:#d23a6e;--s1:#1f8fb8;--s2:#b07800;--s3:#6b4fd0;--s4:#2f9a5a;--heart:#d8344a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131418;--fg:#ececf0;--muted:#8d8d97;--line:#3d404a;--panel:#22242b;--panel2:#2e3139;--acc:#7d9bff;--accbg:#28345a;--ok:#4cc27a;--okbg:#173a27;--bad:#ff6a5e;--badbg:#4a2120;--ci:#e0a070;--de:#7e889e;--s0:#ff6b9c;--s1:#4fc3ea;--s2:#f2b632;--s3:#a993ff;--s4:#5fd38c;--heart:#ff5a6e}}
+:root[data-theme=dark]{--bg:#131418;--fg:#ececf0;--muted:#8d8d97;--line:#3d404a;--panel:#22242b;--panel2:#2e3139;--acc:#7d9bff;--accbg:#28345a;--ok:#4cc27a;--okbg:#173a27;--bad:#ff6a5e;--badbg:#4a2120;--ci:#e0a070;--de:#7e889e;--s0:#ff6b9c;--s1:#4fc3ea;--s2:#f2b632;--s3:#a993ff;--s4:#5fd38c;--heart:#ff5a6e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;position:relative;overflow:hidden;padding:0 16px}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+#top{display:flex;align-items:center;gap:8px;padding:10px 0 0;min-height:34px}
+#lvl{font-size:13px;font-weight:700;color:var(--muted);flex:1}
+#hearts{display:flex;gap:3px}
+#hearts svg{width:19px;height:19px;fill:var(--heart);transition:opacity .3s,transform .3s}
+#hearts svg.gone{fill:var(--line)}
+#hearts svg.lose{animation:hb .6s}
+@keyframes hb{30%{transform:scale(1.5)}}
+#hint{min-height:48px;font-size:16px;font-weight:600;text-align:center;padding:4px 0;display:flex;align-items:center;justify-content:center}
+#hint b{color:var(--acc)}
+#hint .ok{color:var(--ok)}#hint .bad{color:var(--bad)}
+.ci{color:var(--ci);font-family:ui-monospace,Menlo,monospace;text-transform:lowercase;font-weight:800;font-size:18px;background:var(--panel);padding:0 5px;border-radius:5px}
+.pat{font-family:ui-monospace,Menlo,monospace;letter-spacing:2px;background:var(--panel);padding:1px 6px;border-radius:6px}
+#mine{font-size:13px;text-align:center;color:var(--muted);min-height:0}
+#mine b{color:var(--fg);letter-spacing:.5px}
+#msg{flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:9px 11px;padding:4px 0;min-height:0}
+.w{display:flex;gap:2px;border-radius:8px;padding:2px;transition:background .25s}
+.w.ok{background:var(--okbg)}
+.w.pop{animation:pop .45s}
+@keyframes pop{40%{transform:scale(1.15)}}
+.cell{width:23px;display:flex;flex-direction:column;align-items:center;border-radius:5px}
+.cell .p{height:27px;width:100%;font-size:22px;font-weight:800;text-align:center;line-height:25px;border-bottom:2px solid var(--line)}
+.cell .c{text-transform:lowercase;font-size:15px;font-weight:800;color:var(--ci);line-height:17px;font-family:ui-monospace,Menlo,monospace}
+.cell.sel{background:var(--accbg)}
+.cell.sel .p{border-bottom-color:var(--acc)}
+.cell.kn .p{border-bottom-color:transparent}
+.w.ok .p{color:var(--ok)}
+.cell.fr .p{color:var(--bad)}
+.cell.fg .p{color:var(--ok)}
+.cell.spy .p{color:var(--bad);border-bottom-color:transparent}
+.cell.flip .p{animation:fl .35s both}
+@keyframes fl{0%{transform:rotateX(90deg);opacity:0}100%{transform:none;opacity:1}}
+.cell.st0 .c{color:var(--s0)}.cell.st1 .c{color:var(--s1)}.cell.st2 .c{color:var(--s2)}.cell.st3 .c{color:var(--s3)}.cell.st4 .c{color:var(--s4)}
+.cell.st0 .p{border-bottom-color:var(--s0)}.cell.st1 .p{border-bottom-color:var(--s1)}.cell.st2 .p{border-bottom-color:var(--s2)}.cell.st3 .p{border-bottom-color:var(--s3)}.cell.st4 .p{border-bottom-color:var(--s4)}
+.punct{font-size:21px;font-weight:800;align-self:flex-start;line-height:27px;margin-left:-10px}
+.sec{background:var(--panel);border-radius:14px;padding:6px;margin-bottom:8px}
+.sec h3{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--muted);text-align:center}
+#per{display:flex;gap:6px;justify-content:center;align-items:center;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--muted)}
+#per button{font-size:15px;font-weight:800;width:44px;height:34px;border-radius:10px;background:var(--panel2);border:2px solid transparent}
+#per button.on{border-color:var(--acc);color:var(--acc)}
+#per button.pulse{animation:kp 1.2s infinite}
+#charts{display:flex;gap:6px;justify-content:center}
+.chart{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center;height:92px;border-radius:8px;min-width:0}
+.chart.col{border-bottom:3px solid}
+.chart.c0{border-color:var(--s0)}.chart.c1{border-color:var(--s1)}.chart.c2{border-color:var(--s2)}.chart.c3{border-color:var(--s3)}.chart.c4{border-color:var(--s4)}
+.chart.done{opacity:.45}
+.bar{flex:0 1 26px;min-width:9px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;border-radius:6px;padding:0 0 2px}
+.bar i{display:block;width:72%;background:var(--ci);border-radius:3px 3px 0 0;min-height:3px;transition:height .3s}
+.bar .n{font-size:10px;color:var(--muted);line-height:12px}
+.bar .l{text-transform:lowercase;font-size:15px;font-weight:800;color:var(--ci);font-family:ui-monospace,Menlo,monospace;line-height:16px}
+.bar .g{font-size:12px;font-weight:800;line-height:14px;height:14px;color:var(--ok)}
+.bar.kn i{background:var(--line)}
+.bar.kn .l{color:var(--muted)}
+.bar.sel{background:var(--accbg)}
+.bar.sel i{background:var(--acc)}
+.bar.pulse{animation:pu 1.2s infinite}
+@keyframes pu{50%{background:var(--accbg)}}
+#keys{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;gap:4px;justify-content:center}
+.key{flex:0 1 36px;height:50px;border-radius:9px;background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:3px;position:relative}
+.key i{display:block;width:60%;background:var(--de);border-radius:2px 2px 0 0;margin-bottom:2px}
+.key b{font-size:17px;line-height:19px}
+.key.used{opacity:.3}
+.key.no b{color:var(--bad);text-decoration:line-through}
+.key.no{opacity:.55}
+.key:active{outline:2px solid var(--acc)}
+.locks{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lock{border-radius:12px;background:var(--panel2);padding:9px 8px;text-align:left;min-height:66px;display:flex;flex-direction:column;gap:2px;border:2px solid transparent}
+.lock b{font-size:15px}
+.lock span{font-size:12px;color:var(--muted)}
+.lock.cr{border-color:var(--bad)}
+.lock.cr span{color:var(--bad);font-weight:700}
+.lock.on{border-color:var(--acc)}
+.lock:disabled{opacity:.6}
+#card{position:absolute;left:12px;right:12px;bottom:14px;background:var(--panel);border-radius:18px;padding:16px 18px 18px;box-shadow:0 6px 30px #0005;text-align:center;z-index:5}
+#card h2{margin:0 0 6px;font-size:21px}
+#card p{margin:6px 0;font-size:15px}
+#card .m{color:var(--muted);font-size:13px}
+#card button{font-weight:800;font-size:18px;border-radius:14px;padding:13px 34px;margin-top:10px;background:var(--acc);color:#fff}
+@keyframes kp{50%{border-color:var(--acc)}}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bar.pulse{background:var(--accbg)}#per button.pulse{border-color:var(--acc)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span id="lvl"></span><span id="hearts"></span></div>
+  <div id="hint"></div>
+  <div id="mine"></div>
+  <div id="msg"></div>
+  <div class="sec" id="barsec">
+    <h3 id="barh">Geheimzeichen · wie oft?</h3>
+    <div id="per" class="hidden"></div>
+    <div id="charts"></div>
+  </div>
+  <div class="sec" id="keysec">
+    <h3 id="keyh">Deutsch · wie oft?</h3>
+    <div id="keys"></div>
+  </div>
+  <div id="card" class="hidden"><h2 id="cT"></h2><div id="cB"></div><button id="cBtn"></button></div>
+</div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const ix=c=>c.charCodeAt(0)-65, ch=i=>A[(i%26+26)%26];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DE={E:17.4,N:9.8,I:7.6,S:7.3,R:7.0,A:6.5,T:6.2,D:5.1,H:4.8,U:4.4,L:3.4,C:3.1,G:3.0,M:2.5,O:2.5,B:1.9,W:1.9,F:1.7,K:1.2,Z:1.1,P:.8,V:.7,J:.3,Y:.1,X:.1,Q:.1};
+const DEK=Object.keys(DE);
+const HEARTS=5;
+const CN=['Rot','Blau','Gelb','Lila','Grün'];
+
+const LEVELS=[
+ {kind:'caesar',plain:'DER SCHATZ LIEGT UNTER DER EICHE.',shift:3},
+ {kind:'sub',plain:'NIEMAND DARF ES SEHEN.',seed:7},
+ {kind:'sub',plain:'DIE TRUHE IST LEER. WER WAR SCHNELLER?',seed:11},
+ {kind:'roll',plain:'WIR HABEN DIE TRUHE. DIESEN CODE KNACKT IHR NIE, DENN DER SCHLUESSEL WECHSELT.',shifts:[1,8,10]},
+ {kind:'final',plain:'DIE ECHTE BEUTE LIEGT HINTER DER MUEHLE.'},
+];
+// locks for the last level: the player encrypts, the spy attacks
+const LOCKS=[
+ {id:'shift',name:'Verschieben',sub:'wie Botschaft 1'},
+ {id:'sub',name:'Ersetzen',sub:'wie Botschaft 2 und 3'},
+ {id:'roll',name:'3 Schlüssel im Wechsel',sub:'wie Botschaft 4'},
+ {id:'otp',name:'Jeder Buchstabe ein neuer Schlüssel',sub:'der Schlüssel wiederholt sich nie'},
+];
+const OTP=[18,4,11,1,22,23,13,22,25,11,8,11,23,24,1,2,18,7,12,4,12,18,18,6,2,23,12,4,13,16,21,11,19];
+
+function rng(s){return()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;}}
+function derange(seed){const r=rng(seed);for(;;){const p=[...Array(26).keys()];for(let i=25;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]];}if(p.every((v,i)=>v!==i))return p;}}
+
+function parse(plain){
+  const cells=[],words=[];let cur=null,li=0;
+  for(const c of plain){
+    if(/[A-Z]/.test(c)){if(!cur){cur={cells:[],punct:''};words.push(cur);}cur.cells.push(cells.length);cells.push({p:c,c:null,li:li++,w:words.length-1});}
+    else if(c===' ')cur=null;else if(cur)cur.punct+=c;
+  }
+  return{cells,words};
+}
+function encrypt(cells,kind,o){
+  const perm=kind==='sub'?derange(o.seed):null;
+  cells.forEach(x=>{const p=ix(x.p);x.c=ch(kind==='caesar'?p+o.shift:kind==='sub'?perm[p]:kind==='roll'?p+o.shifts[x.li%o.shifts.length]:p+OTP[x.li%OTP.length]);});
+}
+
+let L,G,timers=[];
+const later=(fn,ms)=>{const t=setTimeout(fn,ms);timers.push(t);return t;};
+function load(n){
+  timers.forEach(clearTimeout);timers=[];
+  L=LEVELS[n];
+  const{cells,words}=parse(L.plain);
+  if(L.kind!=='final')encrypt(cells,L.kind,L);
+  G={n,cells,words,kn:cells.map(()=>null),flash:{},hearts:HEARTS,lost:0,sel:null,tried:{},P:null,phase:L.kind==='roll'?'A':null,
+     aTries:0,done:false,say:null,justKn:new Set(),pulseTop:n===0,wpop:new Set(),
+     lock:null,cracked:new Set(),spy:null,busy:false,seenP:new Set()};
+  $('#card').classList.add('hidden');
+  if(n===0){const t=counts(G.cells)[0][0];G.sel={c:t,col:null};}
+  render();
+}
+
+// ---------- helpers ----------
+const colOf=x=>G.P?x.li%G.P:null;
+function counts(list){const k={};for(const x of list)k[x.c]=(k[x.c]||0)+1;return Object.entries(k).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));}
+function selCells(){if(!G.sel)return[];return G.cells.map((x,i)=>i).filter(i=>G.cells[i].c===G.sel.c&&(G.sel.col==null||colOf(G.cells[i])===G.sel.col));}
+function triedKey(){return G.sel?G.sel.c+(G.sel.col==null?'':'@'+G.P+'/'+G.sel.col):'';}
+function isKnownSel(){const s=selCells();return s.length&&s.every(i=>G.kn[i]);}
+function solved(){return G.kn.every(Boolean);}
+function wordStr(w,withSel){return G.words[w].cells.map(i=>G.kn[i]||(withSel&&selCells().includes(i)?'?':'_')).join('');}
+
+// ---------- player actions ----------
+function select(c,col){
+  if(G.done||G.busy||L.kind==='final')return;
+  if(G.phase==='P'&&G.P==null){G.say='<span>Wähle erst oben, wie viele Farben.</span>';render();return;}
+  G.sel={c,col};G.pulseTop=false;G.say=null;
+  if(isKnownSel()){const i=selCells()[0];G.say=`<span><span class="ci">${c}</span> ist schon geknackt: ${G.kn[i]}.</span>`;G.sel=null;}
+  render();
+}
+function guess(p){
+  if(G.done||G.busy||L.kind==='final')return;
+  if(!G.sel){G.say='<span>Tippe zuerst ein <b>Geheimzeichen</b> an: in der Botschaft oder bei den Balken.</span>';render();return;}
+  const tk=triedKey();
+  if(G.tried[tk]&&G.tried[tk].has(p))return;
+  const c=G.sel.c,sc=selCells();
+  // what is right?
+  if(L.kind==='caesar'){
+    const sh=(ix(c)-ix(p)+26)%26;
+    if(sh===L.shift){revealWhere(()=>true);return win();}
+    // show what the whole message would say with this shift
+    miss(p,tk,`<span class="bad">${p}?</span> Dann hieße es <span class="pat">${G.words[0].cells.map(i=>ch(ix(G.cells[i].c)-sh)).join('')} ${G.words[1].cells.map(i=>ch(ix(G.cells[i].c)-sh)).join('')} …</span> Kein Deutsch.`,G.cells.map((x,i)=>i),i=>ch(ix(G.cells[i].c)-sh));
+    return;
+  }
+  if(L.kind==='sub'){
+    if(G.cells[sc[0]].p===p){revealWhere((x,i)=>sc.includes(i));return afterHit(p);}
+    if(G.kn.includes(p)){G.say=`<span>${p} ist schon vergeben.</span>`;render();return;}
+    miss(p,tk,`<span><span class="ci">${c}</span> ist nicht <span class="bad">${p}</span>.</span>`,sc,()=>p);
+    return;
+  }
+  // roll
+  if(G.phase==='A'){
+    const good=sc.filter(i=>G.cells[i].p===p),bad=sc.filter(i=>G.cells[i].p!==p);
+    good.forEach(i=>{G.kn[i]=p;G.justKn.add(i);});
+    bad.forEach(i=>G.flash[i]={t:p,k:'fr'});
+    G.aTries++;G.sel=null;
+    if(!good.length){G.say=`<span><span class="ci">${c}</span> ist nirgends <span class="bad">${p}</span>. Probier ein anderes Zeichen.</span>`;}
+    else if(!bad.length){G.say=`<span class="ok">Treffer!</span>&nbsp;Weiter so.`;}
+    else G.say=`<span><span class="ci">${c}</span> ist <span class="ok">${good.length}-mal ${p}</span>, aber <span class="bad">${bad.length}-mal nicht</span>?!</span>`;
+    render();later(()=>{G.flash={};render();},1300);
+    if(good.length&&bad.length)G.mixed=true;
+    if((G.aTries>=2&&G.mixed)||G.aTries>=3)later(whyCard,RM?900:1800);
+    return;
+  }
+  // phase P with a chosen number of colours
+  if(G.P!==3){
+    const good=sc.filter(i=>G.cells[i].p===p),bad=sc.filter(i=>G.cells[i].p!==p);
+    sc.forEach(i=>G.flash[i]={t:p,k:G.cells[i].p===p?'fg':'fr'});
+    G.say=good.length&&bad.length?`<span>Mal ${p}, mal nicht: Mit <b>${G.P} Farben</b> passt es noch nicht.</span>`:`<span><span class="ci">${c}</span> ist hier nicht <span class="bad">${p}</span>. Stimmt die Farbzahl?</span>`;
+    G.sel=null;render();later(()=>{G.flash={};render();},1300);return;
+  }
+  const col=G.sel.col,sh=(ix(c)-ix(p)+26)%26;
+  if(sh===L.shifts[col]){revealWhere(x=>x.li%3===col);G.sel=null;
+    if(solved())return win();
+    G.say=`<span class="ok">${CN[col]} ist geknackt!</span>&nbsp;Ein Buchstabe genügte.`;render();return;}
+  miss(p,tk,`<span><span class="ci">${c}</span> ist hier nicht <span class="bad">${p}</span>.</span>`,sc,()=>p);
+}
+function revealWhere(f){G.cells.forEach((x,i)=>{if(f(x,i)&&!G.kn[i]){G.kn[i]=x.p;G.justKn.add(i);}});}
+function afterHit(p){
+  G.sel=null;
+  if(solved())return win();
+  // point at a word that misses just one sign
+  let best=null;
+  G.words.forEach((wd,w)=>{const u=new Set(wd.cells.filter(i=>!G.kn[i]).map(i=>G.cells[i].c));if(u.size===1&&wd.cells.length>1&&(!best||wd.cells.length>best.len))best={w,len:wd.cells.length};});
+  G.say=best?`<span><span class="ok">Richtig!</span> In <span class="pat">${wordStr(best.w)}</span> fehlt nur noch ein Zeichen.</span>`:'<span><span class="ok">Richtig!</span> Welches Zeichen als Nächstes?</span>';
+  render();
+}
+function miss(p,tk,say,cellsToFlash,txt){
+  (G.tried[tk]=G.tried[tk]||new Set()).add(p);
+  G.hearts--;G.lost++;G.say=say;
+  cellsToFlash.forEach(i=>{if(!G.kn[i])G.flash[i]={t:txt(i),k:'fr'};});
+  G.heartAnim=true;render();G.heartAnim=false;
+  later(()=>{G.flash={};render();},1300);
+  if(G.hearts<=0){G.done=true;later(lose,RM?500:1100);}
+}
+function setP(p){
+  if(G.done||G.busy)return;
+  G.P=p;G.sel=null;G.seenP.add(p);
+  const hint=p===3?'<span>Jede Farbe hat wieder <b>einen klaren höchsten Balken</b>.</span>':'<span>Hm, die Balken jeder Farbe sind ziemlich flach.</span>';
+  G.say=G.seenP.size===1&&p!==3?hint+'&nbsp;Probier eine andere Zahl.':hint;
+  render();
+}
+
+// ---------- cards ----------
+const WIN=[
+ ['Geknackt!','<p>Jeder Buchstabe war um <b>3 Stellen</b> verschoben: aus A wurde d, aus B wurde e …</p><p>Darum verriet ein einziger Buchstabe alle anderen.</p><p class="m">Nächste Botschaft: Jetzt bekommt jeder Buchstabe ein eigenes, zufälliges Zeichen.</p>'],
+ ['Geknackt!','<p>Ein Treffer verrät jetzt nur noch sich selbst. Aber das E war trotzdem der höchste Balken, und den Rest haben die Wörter verraten.</p>'],
+ ['Geknackt!','<p>Hohe Balken zuerst, dann fast fertige Wörter: So knackt man jede Ersetzung.</p><p class="m">Die anderen haben das auch gemerkt. Ihre nächste Botschaft ist anders …</p>'],
+ ['Geknackt!','<p>Drei Schlüssel im Wechsel, und jede Farbe war wieder so einfach wie Botschaft 1.</p><p>Ihr Fehler: <b>Der Schlüssel wiederholt sich.</b> Darum gab es in jeder Farbe wieder ein E zum Zählen.</p><p class="m">Jetzt schickst du eine Botschaft, und die anderen lesen mit.</p>'],
+];
+function stats(){return`<p class="m">${G.lost?`${G.lost} Fehlversuch${G.lost>1?'e':''}`:'Ohne einen Fehlversuch!'}</p>`;}
+function win(){
+  G.done=true;G.sel=null;G.say='<b>Geknackt!</b>';render();
+  later(()=>{const[t,b]=WIN[G.n];card(t,b+stats(),'Nächste Botschaft',()=>load(G.n+1));},RM?300:1300);
+}
+function lose(){card('Aufgeflogen!','<p>Zu viele falsche Versuche.</p><p class="m">Hohe Balken zuerst. Dann die Wörter, in denen nur noch ein Zeichen fehlt.</p>','Noch mal',()=>load(G.n));}
+function whyCard(){
+  if(G.phase!=='A')return;
+  card('Was ist hier los?','<p>Dasselbe Zeichen steht hier für <b>verschiedene Buchstaben</b>. Die anderen wechseln den Schlüssel von Buchstabe zu Buchstabe.</p><p>Aber vielleicht wiederholt er sich? Dann gehören jeder 2., 3. oder 4. Buchstabe zusammen.</p><p class="m">Färbe die Botschaft und finde heraus, wie viele Schlüssel sich abwechseln.</p>','Färben',()=>{G.phase='P';G.kn=G.cells.map(()=>null);G.wpop.clear();G.say=null;render();});
+}
+function card(t,b,btn,fn){
+  $('#cT').textContent=t;$('#cB').innerHTML=b;$('#cBtn').textContent=btn;
+  $('#cBtn').onclick=()=>{$('#card').classList.add('hidden');fn();};
+  $('#card').classList.remove('hidden');
+}
+
+// ---------- the last level: the spy attacks the player's message ----------
+function chooseLock(id){
+  if(G.busy||G.done)return;
+  G.lock=id;G.busy=true;G.kn=G.cells.map(()=>null);G.P=null;G.spy=null;
+  const o={shift:5,seed:23,shifts:[4,17,9]};
+  encrypt(G.cells,id==='shift'?'caesar':id,o);
+  const steps=[];
+  const say=(s,ms,fx)=>steps.push({s,ms,fx});
+  say('Die anderen fangen sie ab und zählen …',RM?900:1300,()=>{G.spy=null;});
+  const attempt=p=>{ // one colour count p: in every colour the highest bar is E
+    const sh=[];
+    for(let s=0;s<p;s++){const c=counts(G.cells.filter(x=>x.li%p===s));if(c[1]&&c[1][1]===c[0][1])return{ok:false,flat:true};sh.push((ix(c[0][0])-4+26)%26);}
+    const d=G.cells.map(x=>ch(ix(x.c)-sh[x.li%p]));
+    return{ok:d.every((v,i)=>v===G.cells[i].p),d};
+  };
+  if(id==='sub'){
+    const top=counts(G.cells)[0][0];
+    say(`<span>Höchster Balken: <span class="ci">${top}</span>. Das ist bestimmt E.</span>`,1500,()=>{G.cells.forEach((x,i)=>{if(x.c===top)G.kn[i]='E';});});
+    say('<span>Dann die nächsten Balken, dann die Wörter …</span>',1500,()=>{G.cells.forEach((x,i)=>{if('ERTH'.includes(x.p))G.kn[i]=x.p;});});
+    say('<span>Lesbar!</span>',1200,()=>{G.cells.forEach((x,i)=>G.kn[i]=x.p);G.spy='cracked';});
+  }else{
+    let won=false;
+    for(let p=1;p<=5&&!won;p++){
+      const r=attempt(p);
+      const lead=p===1?'Höchster Balken = E?':`Vielleicht ${p} Schlüssel im Wechsel? ${p} Farben, in jeder der höchste Balken = E?`;
+      if(r.flat){say(`<span>${lead} Kein klarer höchster Balken.</span>`,p>1?1000:1300,()=>{G.P=p>1?p:null;G.kn=G.cells.map(()=>null);});continue;}
+      if(r.ok){say(`<span>${lead} <b>Lesbar!</b></span>`,1400,()=>{G.P=p>1?p:null;G.kn=r.d.slice();G.spy='cracked';});won=true;}
+      else say(`<span>${lead} Kein Deutsch.</span>`,p>1?1000:1300,()=>{G.P=p>1?p:null;G.kn=r.d.slice();G.spy='try';});
+    }
+    if(!won)say('<span>Mehr Farben? Dann bleiben pro Farbe kaum Zeichen zum Zählen.</span>',RM?1100:1400,()=>{G.P=null;G.kn=G.cells.map(()=>null);G.spy='safe';});
+  }
+  let k=0;
+  const run=()=>{const st=steps[k++];if(!st){finishLock();return;}st.fx&&st.fx();G.say=st.s;render();later(run,st.ms);};
+  run();
+}
+function finishLock(){
+  G.busy=false;
+  if(G.spy==='cracked'){
+    G.cracked.add(G.lock);G.kn=G.cells.map(x=>x.p);
+    G.say='<span class="bad">Geknackt! Die anderen wissen jetzt, wo die Beute liegt.</span>';
+    render();
+    later(()=>{if(G.lock&&!G.busy){G.say='<span>Nimm ein anderes Schloss.</span>';render();}},2600);
+    return;
+  }
+  G.done=true;G.kn=G.cells.map(()=>null);G.P=null;
+  G.say='<span class="ok">Die anderen geben auf. Nichts zu zählen!</span>';render();
+  later(()=>card('Sicher!',`<p>Wenn sich der Schlüssel <b>nie</b> wiederholt, sind die Balken flach. Es gibt kein E zum Zählen, auch nicht in Farben.</p><p>So arbeitet moderne Verschlüsselung, zum Beispiel das Schloss im Browser: Sie mischt so gründlich, dass Zählen nie hilft.</p><p class="m">${G.cracked.size?`Vorher geknackt: ${G.cracked.size} Schloss${G.cracked.size>1?'er':''}.`:'Gleich beim ersten Versuch!'}</p>`,'Noch mal von vorn',()=>load(0)),RM?600:1500);
+}
+
+// ---------- hints ----------
+function hint(){
+  if(G.say!=null)return G.say;
+  const s=G.sel;
+  if(L.kind==='final'){
+    if(!G.lock)return'<span>Schick deiner Bande diese Nachricht. Die anderen lesen mit. <b>Wähle ein Schloss</b>, das sie nicht knacken.</span>';
+    return'';
+  }
+  if(L.kind==='caesar'&&s&&s.c===counts(G.cells)[0][0]&&!G.lost)return`<span>Abgefangen! <span class="ci">${s.c}</span> kommt am häufigsten vor. Welcher Buchstabe ist das wohl?</span>`;
+  if(G.phase==='A')return'<span>Neue Botschaft, von den anderen. Knack sie wie gewohnt.</span>';
+  if(G.phase==='P'&&G.P==null)return'<span>Wie viele Schlüssel wechseln sich ab? <b>Probier eine Zahl.</b></span>';
+  if(s){const n=selCells().length;return`<span>Was ist <span class="ci">${s.c}</span>${s.col!=null?` in ${CN[s.col]}`:''}? (${n}-mal)</span>`;}
+  if(G.phase==='P')return G.P===3?'<span>Tippe in einer Farbe den höchsten Balken an.</span>':'<span>Tippe ein Zeichen an, oder probier eine andere Zahl.</span>';
+  if(G.n===1&&!G.kn.some(Boolean))return'<span>Jetzt hat jeder Buchstabe ein <b>eigenes Zeichen</b>. Tippe ein Zeichen an.</span>';
+  return'<span>Tippe ein Zeichen an.</span>';
+}
+
+// ---------- render ----------
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.7-9.3C.8 8.4 2.7 4.5 6.4 4.5c2.2 0 3.6 1.2 4.6 2.6 1-1.4 2.4-2.6 4.6-2.6 3.7 0 5.6 3.9 4.1 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+function render(){
+  $('#lvl').textContent=`Botschaft ${G.n+1} von ${LEVELS.length}`;
+  const hs=$('#hearts');
+  if(L.kind==='final')hs.innerHTML='';
+  else{hs.innerHTML=HEART.repeat(HEARTS);[...hs.children].forEach((h,k)=>{if(k>=G.hearts)h.classList.add('gone');if(G.heartAnim&&k===G.hearts)h.classList.add('lose');});}
+  $('#mine').innerHTML=L.kind==='final'&&G.lock?`Deine Nachricht: <b>${L.plain}</b>`:'';
+  // message
+  const msg=$('#msg');msg.innerHTML='';
+  const sc=new Set(selCells());
+  const showCipher=L.kind!=='final'||G.lock;
+  G.words.forEach((wd,w)=>{
+    const el=document.createElement('div');el.className='w';
+    const ok=L.kind!=='final'&&wd.cells.every(i=>G.kn[i]);
+    if(ok){el.classList.add('ok');if(!G.wpop.has(w)){G.wpop.add(w);if(G.n>0||G.phase)el.classList.add('pop');}}
+    wd.cells.forEach((i,j)=>{
+      const x=G.cells[i];const b=document.createElement('button');b.className='cell';b.dataset.i=i;
+      if(G.P)b.classList.add('st'+(x.li%G.P));
+      if(sc.has(i))b.classList.add('sel');
+      let top=G.kn[i]||'';
+      if(G.flash[i]){top=G.flash[i].t;b.classList.add(G.flash[i].k);}
+      else if(G.kn[i])b.classList.add('kn');
+      if(L.kind==='final'){if(!G.lock){top=x.p;b.classList.add('kn');}else if(G.kn[i])b.classList.add('spy');}
+      if(G.justKn.has(i)){b.classList.add('flip');b.style.animationDelay=RM?'0s':Math.min(600,i*18)+'ms';}
+      b.innerHTML=`<span class="p">${top}</span><span class="c">${showCipher?x.c:''}</span>`;
+      b.onclick=()=>select(x.c,G.P?x.li%G.P:null);
+      el.appendChild(b);
+    });
+    msg.appendChild(el);
+    if(wd.punct){const p=document.createElement('span');p.className='punct';p.textContent=wd.punct;msg.appendChild(p);}
+  });
+  G.justKn.clear();
+  // colour count picker
+  const per=$('#per');const showPer=G.phase==='P';per.classList.toggle('hidden',!showPer);
+  if(showPer){per.innerHTML='<span>Farben:</span>';[2,3,4,5].forEach(p=>{const b=document.createElement('button');b.textContent=p;b.dataset.p=p;if(G.P===p)b.classList.add('on');if(G.P==null)b.classList.add('pulse');b.onclick=()=>setP(p);per.appendChild(b);});}
+  // charts
+  const charts=$('#charts');charts.innerHTML='';
+  $('#barsec').classList.toggle('hidden',L.kind==='final'&&!G.lock);
+  $('#barh').textContent=G.P&&G.phase==='P'?'Geheimzeichen · wie oft, je Farbe':'Geheimzeichen · wie oft?';
+  const groups=G.P&&G.phase==='P'?[...Array(G.P).keys()].map(s=>({col:s,list:G.cells.map((x,i)=>i).filter(i=>G.cells[i].li%G.P===s)})):[{col:null,list:G.cells.map((x,i)=>i)}];
+  const maxN=G.P&&G.phase==='P'?6:99;
+  const globalMax=Math.max(...groups.map(g=>counts(g.list.map(i=>G.cells[i]))[0][1]));
+  groups.forEach(g=>{
+    const ch_=document.createElement('div');ch_.className='chart'+(g.col!=null?' col c'+g.col:'');
+    const cs=counts(g.list.map(i=>G.cells[i])).slice(0,maxN);
+    if(g.col!=null&&g.list.every(i=>G.kn[i]))ch_.classList.add('done');
+    cs.forEach(([c,n],k)=>{
+      const b=document.createElement('button');b.className='bar';b.dataset.c=c;if(g.col!=null)b.dataset.col=g.col;
+      const idx=g.list.filter(i=>G.cells[i].c===c);
+      const known=L.kind!=='roll'&&L.kind!=='final'&&idx.every(i=>G.kn[i]);
+      if(known)b.classList.add('kn');
+      if(G.sel&&G.sel.c===c&&G.sel.col===g.col)b.classList.add('sel');
+      if(k===0&&G.pulseTop&&G.sel&&G.sel.c===c)b.classList.add('pulse');
+      b.innerHTML=`<span class="g">${known?G.kn[idx[0]]:''}</span><i style="height:${Math.round(n/globalMax*50)}px"></i><span class="n">${n}</span><span class="l">${c}</span>`;
+      b.onclick=()=>select(c,g.col);
+      ch_.appendChild(b);
+    });
+    charts.appendChild(ch_);
+  });
+  // keys or locks
+  const keys=$('#keys');keys.innerHTML='';
+  if(L.kind==='final'){
+    $('#keyh').textContent='Schlösser';
+    const g=document.createElement('div');g.className='locks';
+    LOCKS.forEach(l=>{const b=document.createElement('button');b.className='lock';b.dataset.lock=l.id;
+      if(G.cracked.has(l.id))b.classList.add('cr');
+      if(G.lock===l.id&&G.busy)b.classList.add('on');
+      b.disabled=G.busy||G.done;
+      b.innerHTML=`<b>${l.name}</b><span>${G.cracked.has(l.id)?'geknackt':l.sub}</span>`;
+      b.onclick=()=>chooseLock(l.id);g.appendChild(b);});
+    keys.appendChild(g);
+  }else{
+    $('#keyh').textContent='Deutsch · wie oft?';
+    const used=new Set(L.kind==='sub'?G.kn.filter(Boolean):[]);
+    const tried=G.tried[triedKey()]||new Set();
+    [DEK.slice(0,9),DEK.slice(9,18),DEK.slice(18)].forEach(r=>{
+      const row=document.createElement('div');row.className='row';
+      r.forEach(p=>{const b=document.createElement('button');b.className='key';b.dataset.p=p;
+        if(used.has(p))b.classList.add('used');
+        if(tried.has(p))b.classList.add('no');
+        b.innerHTML=`<i style="height:${Math.max(2,Math.round(DE[p]/17.4*24))}px"></i><b>${p}</b>`;
+        b.onclick=()=>guess(p);row.appendChild(b);});
+      keys.appendChild(row);
+    });
+  }
+  $('#hint').innerHTML=hint();
+}
+
+const Q=new URLSearchParams(location.search);
+window.__geheim={get G(){return G},get L(){return L},load,solved,LEVELS};
+load(Math.max(0,Math.min(LEVELS.length-1,(+Q.get('level')||1)-1)));
+})();
+</script>
+</body>
+</html>

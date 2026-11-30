@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Uptime</title>
+<style>
+:root{--bg:#f4f2ec;--fg:#1d1d1f;--muted:#8a877f;--line:#bdb8ad;--ok:#2f9e5a;--warn:#c27c00;--bad:#d6382f;--acc:#3456c8;--panel:#ffffff;--panel2:#e6e2d8;--gob:#3f9a3a;--mon:#8a46c8;--saas:#0f8c9c}
+@media (prefers-color-scheme:dark){:root{--bg:#141519;--fg:#ececf0;--muted:#8b8b95;--line:#4a4d57;--ok:#4cc27a;--warn:#f0b429;--bad:#ff5d52;--acc:#8299ff;--panel:#23252c;--panel2:#2e3139;--gob:#79d36c;--mon:#bb8cff;--saas:#3fc6d6}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;position:relative;overflow:hidden}
+#hud{display:flex;gap:10px;align-items:center;padding:8px 16px 2px;font-variant-numeric:tabular-nums}
+.box{display:flex;flex-direction:column;line-height:1.05}
+.box small{color:var(--muted);font-size:12px}
+#money{font-size:24px;font-weight:800}
+#money.neg{color:var(--bad)}
+#hearts{display:flex;gap:3px;flex:1;justify-content:center;font-size:21px;letter-spacing:1px}
+#hearts .off{opacity:.2}
+.adm{align-items:flex-end;min-width:110px}
+#busyL{font-size:14px;font-weight:800;white-space:nowrap}
+.bbar{width:110px;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;margin-top:3px}
+.bbar i{display:block;height:100%;width:0;background:var(--acc)}
+#hint{min-height:38px;padding:3px 14px 0;font-size:15px;font-weight:600;text-align:center}
+#hint b{color:var(--bad)}#hint b.w{color:var(--warn)}#hint b.g{color:var(--ok)}
+#cv{flex:1;width:100%;display:block;touch-action:manipulation;min-height:0}
+#panel{height:236px;flex:none;background:var(--panel2);border-radius:18px 18px 0 0;padding:8px 8px 10px;display:flex;flex-direction:column;gap:6px}
+#ph{display:flex;align-items:baseline;gap:8px;padding:0 4px}
+#ph b{font-size:16px}
+#ph span{color:var(--muted);font-size:13px;flex:1;text-align:right}
+#tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+#tabs button{flex:none;font-size:13px;padding:6px 10px;border-radius:14px;background:var(--panel);color:var(--fg);margin:0;font-weight:700}
+#tabs button.on{background:var(--acc);color:#fff}
+#tabs button.dot::after{content:"";display:inline-block;width:7px;height:7px;border-radius:4px;background:var(--bad);margin-left:5px;vertical-align:1px}
+#acts{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:5px}
+.act{display:flex;align-items:center;gap:8px;text-align:left;margin:0;padding:8px 11px;border-radius:12px;background:var(--panel);color:var(--fg);font-size:15px;border:2px solid transparent;touch-action:manipulation}
+.act .l{flex:1;display:flex;flex-direction:column;gap:1px}
+.act .l small{font-size:12px;font-weight:500;color:var(--muted)}
+.act .c{font-size:13px;font-weight:800;text-align:right;white-space:nowrap}
+.act.hot{border-color:var(--bad)}
+.act.hot .c{color:var(--bad)}
+.act:disabled{opacity:.45}
+.act:not(:disabled):active{border-color:var(--acc)}
+#log{font-size:13px;color:var(--muted);padding:2px 6px;display:flex;flex-direction:column;gap:4px}
+#log div:first-child{color:var(--fg);font-weight:600}
+button{font:inherit;font-weight:800;font-size:18px;border:0;border-radius:14px;padding:13px 34px;margin-top:10px;background:var(--acc);color:#fff;cursor:pointer}
+#end{position:absolute;left:12px;right:12px;bottom:14px;background:var(--panel);border-radius:18px;padding:16px 18px 18px;box-shadow:0 6px 30px #0004;text-align:center;z-index:5}
+#end h2{margin:0 0 4px;font-size:21px}#end p{margin:4px 0}#end .m{color:var(--muted);font-size:14px}
+.hidden{display:none!important}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="box"><span id="money">0 €</span><small id="rate">+0 €/min</small></div>
+    <div id="hearts"></div>
+    <div class="box adm"><span id="busyL">Du: frei</span><div class="bbar"><i id="bbar"></i></div><small id="day">Tag 1</small></div>
+  </div>
+  <div id="hint"></div>
+  <canvas id="cv"></canvas>
+  <div id="panel"><div id="ph"><b id="pt"></b><span id="ps"></span></div><div id="tabs"></div><div id="acts"></div></div>
+  <div id="end" class="hidden"><h2 id="endT"></h2><p id="endWhy"></p><p class="m" id="endStats"></p><button id="again">Noch mal</button></div>
+</div>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Q=new URLSearchParams(location.search);
+const SPEED=+(Q.get('speed')||1);
+let W=390,H=560;const C={};
+function readColors(){const s=getComputedStyle(document.documentElement);for(const k of['bg','fg','muted','line','ok','warn','bad','acc','panel','panel2','gob','mon','saas'])C[k]=s.getPropertyValue('--'+k).trim();}
+function resize(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;const d=devicePixelRatio||1;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);
+addEventListener('resize',resize);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+// ---------- tuning ----------
+const DAY=60;                 // seconds per day
+const HEART_OUT=40;           // seconds of outage that cost a heart
+const COMPLAIN=6;             // seconds until customers complain (without monitoring)
+const EUR_REQ=0.1;            // € per served request
+const RENT=45/60, DD=12/60, UR=4/60, CF=25/60, B2=6/60; // €/s
+const T={ // tools: name on the chip, load, category
+ shop:{n:'Shop',cpu:0,ram:28},pg:{n:'Postgres',cpu:8,ram:18},docker:{n:'Docker',cpu:2,ram:4},
+ kuma:{n:'Uptime Kuma',cpu:1,ram:5,m:1},prom:{n:'Prometheus',cpu:6,ram:14,m:1},nodeexp:{n:'node_exp.',cpu:1,ram:2,m:1},dd:{n:'DD-Agent',cpu:2,ram:5,m:1},
+ loki:{n:'Loki',cpu:4,ram:10},logrotate:{n:'logrotate',cpu:0,ram:0},restic:{n:'restic',cpu:2,ram:3},borg:{n:'Borg',cpu:2,ram:3},
+ fail2ban:{n:'fail2ban',cpu:1,ram:2},crowdsec:{n:'CrowdSec',cpu:3,ram:7},unatt:{n:'auto-upd.',cpu:0,ram:0},
+ nginx:{n:'nginx',cpu:3,ram:4},haproxy:{n:'HAProxy',cpu:3,ram:4}};
+const ORDER=['shop','pg','docker','nginx','haproxy','prom','nodeexp','kuma','dd','loki','logrotate','restic','borg','fail2ban','crowdsec','unatt'];
+const CAUSE={oom:'Speicher voll: der Shop hat ein Speicherleck',disk:'Disk voll: Logs',overload:'Überlastet: zu viel Traffic',update:'Ein Auto-Update hat den Shop kaputt gemacht',deaddisk:'Festplatte tot',miner:'Fremder Prozess: Krypto-Miner'};
+
+let G=null,last=0,running=false,sel=null,tab=null,panelKey='';
+
+function newServer(name,own,slot){return {name,own,slot,cap:own?100:160,tools:new Set(),fail:null,aware:false,causeKnown:false,disk:own?86:8,diskRate:own?0.8:0.12,leak:0,leakRate:0,overT:0,blip:0,cve:null,comp:false,minerAt:0,miner:false,minerKnown:false,peek:0,warn:{},backup:null,cpu:0,ram:0,box:null,cp:{},rebuild:false};}
+function newGame(){
+  const k=newServer('Keller',true,0);k.tools.add('shop');k.tools.add('pg');
+  G={t:0,money:40,hearts:3,servers:[k,null,null],saas:{ur:false,dd:false,cf:false,b2:false},busy:null,outT:0,slowT:0,complained:false,cloudBang:0,spike:null,
+    hacker:null,gob:{x:0,y:0,st:'home',k:0,target:null,trick:null},nextTrick:2,firstTrick:true,lastTrick:null,lastCve:-999,lastDead:-999,restarts:0,
+    log:[],pk:[],fx:[],income:0,cost:0,over:false,negT:0,stats:{incidents:0}};
+  sel=k;tab=null;panelKey='';say('Dein Shop ist live. Im Keller wohnt ein Kobold.');
+  layout();G.gob.x=G.home.x;G.gob.y=G.home.y;
+}
+const servers=()=>G.servers.filter(Boolean);
+const has=(s,t)=>s&&s.tools.has(t);
+const alive=s=>s&&!(s.fail&&s.fail.whole)&&!s.rebuild;
+const dock=s=>has(s,'docker');
+function say(m,cls){G.log.unshift(m);G.log.length=Math.min(G.log.length,5);$('#hint').innerHTML=cls?'<b class="'+cls+'">'+m+'</b>':m;panelKey='';}
+
+// ---------- monitoring logic ----------
+const promHosts=(ex)=>servers().filter(s=>has(s,'prom')&&alive(s)&&s!==ex);
+const lokiOn=()=>servers().some(s=>has(s,'loki')&&alive(s));
+function metrics(s,ex){ // does a metrics tool see this server?  ex: a server that just died
+  if(has(s,'dd')&&G.saas.dd)return {src:'dd'};
+  if(has(s,'prom')&&s!==ex&&alive(s))return {src:s,key:'prom'};
+  if(has(s,'nodeexp')){const h=promHosts(ex);if(h.length)return {src:h[0],key:'prom'};}
+  return null;
+}
+const sees=s=>alive(s)&&!!metrics(s)||s.peek>G.t;
+function uptimeWatch(ex){if(G.saas.ur)return {src:'ur'};const k=servers().find(s=>has(s,'kuma')&&alive(s)&&s!==ex);return k?{src:k,key:'kuma'}:null;}
+const relevant=s=>has(s,'shop')||has(s,'pg')||has(s,'nginx')||has(s,'haproxy');
+
+function fail(s,cause,whole){
+  if(s.fail)return;
+  s.fail={cause,whole,at:G.t};s.aware=false;s.causeKnown=false;G.stats.incidents++;
+  const ex=whole?s:null;
+  const m=metrics(s,ex),u=uptimeWatch(ex);
+  if(whole){ // monitoring that lived on this server dies with it
+    const dead=['prom','kuma'].filter(t=>has(s,t)&&(t==='kuma'||servers().some(o=>o===s||has(o,'nodeexp'))));
+    if(dead.length&&!(m||u&&relevant(s)))fxAt(s,dead[0],'Alarm stirbt mit');
+  }
+  const srcAt=x=>x.src==='dd'?'dd':x.src==='ur'?'ur':{s:x.src,t:x.key};
+  if(m)alert(srcAt(m),s.name+' down: '+CAUSE[cause]+'.','bad',()=>{s.aware=true;s.causeKnown=true;});
+  else if(u&&(relevant(s)||u.src!=='ur'))alert(srcAt(u),(u.src==='ur'?'UptimeRobot':'Uptime Kuma')+': '+s.name+' antwortet nicht. Grund unbekannt.','bad',()=>{s.aware=true;});
+}
+function alert(from,msg,cls,onArrive){G.pk.push({from,t0:G.t,dur:1.1,msg,cls,onArrive});}
+function fxAt(s,tool,txt){G.fx.push({s,tool,txt,t0:G.t});}
+function warnOnce(s,key,on,msg){
+  if(!on){if(s.warn[key]&&on===false)s.warn[key]=false;return;}
+  if(s.warn[key])return;
+  const m=metrics(s);if(!m)return;s.warn[key]=true;
+  alert(m.src==='dd'?'dd':{s:m.src,t:m.key},msg,'w',()=>{});
+}
+
+// ---------- simulation ----------
+function traffic(){return 10*(1+G.t/110)*(G.spike?G.spike.m:1);}
+const buyers=()=>10*(1+G.t/110)*(G.spike?1.3:1);
+function step(dt){
+  if(G.over)return;
+  G.t+=dt;
+  if(G.spike&&G.t>G.spike.until){G.spike=null;say('Der Hacker-News-Ansturm ist vorbei.');}
+  const Tr=traffic(),load=Tr*(G.saas.cf?(G.spike?0.45/G.spike.m*1.6:0.6):1); // Cloudflare caches most and soaks spikes
+  // routing
+  const lb=servers().find(s=>has(s,'nginx')||has(s,'haproxy'));
+  const shops=servers().filter(s=>has(s,'shop'));
+  const pgS=servers().find(s=>has(s,'pg'));
+  const shopOk=s=>!s.fail&&!s.rebuild&&s.blip<=G.t;
+  let targets;
+  if(lb&&!(lb.fail&&lb.fail.whole)&&!lb.rebuild){targets=has(lb,'haproxy')?shops.filter(shopOk):shops;}
+  else if(lb)targets=[];else targets=shops.slice(0,1);
+  const share=targets.length?load/targets.length:0;
+  for(const s of servers()){
+    let cpu=0,ram=0;for(const t of s.tools){if(T[t])cpu+=T[t].cpu;ram+=T[t].ram;}
+    if(has(s,'pg'))cpu+=load*0.25;
+    if(targets.includes(s)&&shopOk(s))cpu+=share*2.4*(lb&&has(lb,'nginx')?0.7:1);
+    if(s.miner)cpu+=75;
+    if(has(s,'shop'))ram+=s.leak;
+    s.cpu=cpu/s.cap*100;s.ram=Math.min(100,ram/(s.own?1:1.5));
+    if(s.fail&&s.fail.whole||s.rebuild){s.cpu=0;continue;}
+    // leak
+    s.leak+=s.leakRate*dt;
+    if(has(s,'shop')&&s.ram>=100){
+      if(dock(s)){s.leak=0;s.blip=G.t+1.5;if(metrics(s))say('Docker: Shop-Container lief ins Speicherlimit und wurde neu gestartet.','g');s.warn.ram=false;}
+      else fail(s,'oom',true);
+    }
+    // disk
+    const capD=lokiOn()?30:has(s,'logrotate')&&!(s.flood>G.t)?45:101;
+    s.disk=Math.min(capD,s.disk+s.diskRate*dt);if(s.disk>=capD&&capD<100)s.diskRate=Math.min(s.diskRate,0.25);
+    if(s.disk>=100&&!s.fail&&relevant(s))fail(s,'disk',false);
+    // overload
+    if(s.cpu>125&&!s.fail){s.overT+=dt;if(s.overT>5)fail(s,'overload',false);}else s.overT=Math.max(0,s.overT-dt);
+    // compromise
+    if(s.cve&&!s.cve.patched){
+      if(!s.comp&&Math.random()<dt*(has(s,'crowdsec')?0.0015:0.004)){s.comp=true;s.minerAt=G.t+rnd(8,220);}
+      if(has(s,'unatt')&&G.t>s.cve.auto){s.cve.patched=true;
+        if(has(s,'shop')&&Math.random()<0.3){say('unattended-upgrades hat '+s.name+' gepatcht.');fail(s,'update',false);}
+        else say('unattended-upgrades hat '+s.name+' gepatcht.','g');}
+    }
+    if(s.comp&&!s.miner&&G.t>s.minerAt){s.miner=true;}
+    // early warnings (only if a metrics tool looks at this server)
+    warnOnce(s,'ram',has(s,'shop')&&!dock(s)&&s.ram>=85?true:s.ram<70?false:null,'Warnung: RAM '+Math.round(s.ram)+' % auf '+s.name+', der Shop wächst.');
+    warnOnce(s,'disk',s.disk>=85&&s.disk<100?true:s.disk<70?false:null,'Warnung: Disk '+Math.round(s.disk)+' % auf '+s.name+'.');
+    warnOnce(s,'miner',s.miner?true:null,'CPU 100 % auf '+s.name+': unbekannter Prozess „xmrig“.');
+    if(s.miner&&s.warn.miner&&metrics(s))s.minerKnown=true;
+    warnOnce(s,'cpu',s.cpu>=100&&!s.miner?true:s.cpu<85?false:null,'Warnung: CPU '+Math.round(s.cpu)+' % auf '+s.name+', zu viel Traffic.');
+  }
+  // income
+  let served=0;
+  const pgOk=pgS&&!pgS.fail&&!pgS.rebuild;
+  if(pgOk&&targets.length){
+    const perf=s=>shopOk(s)?Math.min(1,100/Math.max(1,s.cpu)):0;
+    served=targets.reduce((a,s)=>a+perf(s),0)/targets.length;
+  }
+  G.served=served;
+  G.income=buyers()*served*EUR_REQ;
+  G.cost=servers().filter(s=>!s.own).length*RENT+(G.saas.dd?DD*servers().filter(s=>has(s,'dd')).length:0)+(G.saas.ur?UR:0)+(G.saas.cf?CF:0)+(G.saas.b2?B2:0);
+  G.money+=(G.income-G.cost)*dt;
+  // outage → complaints → hearts
+  if(served<0.25){G.outT+=dt;
+    if(G.outT>=COMPLAIN&&!G.complained){G.complained=true;G.cloudBang=G.t;
+      if(servers().some(s=>s.fail&&relevant(s)&&!s.aware)||!servers().some(s=>s.fail))alert('cloud','Kunden beschweren sich: der Shop geht nicht!','bad',()=>{for(const s of servers())if(s.fail&&relevant(s))s.aware=true;});}
+    if(G.outT>=HEART_OUT){G.outT=0;G.complained=false;loseHeart('Zu lange offline. Kunden gehen zur Konkurrenz.');}
+  }else{G.outT=0;G.complained=false;}
+  if(served>=0.25&&served<0.75){G.slowT+=dt;if(G.slowT>14){G.slowT=-30;G.cloudBang=G.t;
+    alert('cloud','Kunden: der Shop ist furchtbar lahm.','w',()=>{for(const s of targets)if(!sees(s))s.suspect=true;});}}
+  else if(G.slowT>0)G.slowT=0;else G.slowT=Math.min(0,G.slowT+dt);
+  if(G.money<0){G.negT+=dt;if(G.negT>15)end('Pleite. Die Rechnungen sind höher als der Umsatz.');}else G.negT=0;
+  // busy admin
+  if(G.busy){G.busy.left-=dt;if(G.busy.left<=0){const b=G.busy;G.busy=null;b.done();panelKey='';}}
+  // packets
+  for(const p of G.pk)if(!p.done&&G.t-p.t0>=p.dur){p.done=true;p.onArrive();say(p.msg,p.cls);}
+  G.pk=G.pk.filter(p=>!p.done||G.t-p.t0<p.dur+0.6);
+  G.fx=G.fx.filter(f=>G.t-f.t0<2.5);
+  hackerStep(dt);goblinStep(dt);
+}
+function loseHeart(why){G.hearts--;say(why+' (−1 ♥)');if(G.hearts<=0)end(why);}
+function end(why){if(G.over)return;G.over=true;$('#endT').textContent=G.hearts<=0?'Vertrauen verspielt':'Pleite';$('#endWhy').textContent=why;
+  $('#endStats').textContent='Tag '+(Math.floor(G.t/DAY)+1)+' erreicht · '+Math.max(0,Math.round(G.money))+' € · '+G.stats.incidents+' Ausfälle';$('#end').classList.remove('hidden');}
+
+// ---------- hacker ----------
+function hackerStep(dt){
+  const h=G.hacker;if(!h)return;h.k+=dt/h.dur;
+  if(has(h.s,'crowdsec')&&h.k>0.12){G.hacker=null;say('CrowdSec: die IP steht auf der Blockliste. Abgewiesen.','g');return;}
+  if(h.k>=1){G.hacker=null;
+    if(!alive(h.s))return;
+    if(has(h.s,'fail2ban')){say('fail2ban: nach 5 Fehlversuchen gesperrt.','g');return;}
+    h.s.comp=true;h.s.minerAt=G.t+rnd(4,12);fxAt(h.s,'shop','eingeloggt');
+  }
+}
+// ---------- the goblin ----------
+function weak(){ // what the goblin can break right now
+  const w=[];const ss=servers().filter(alive).filter(s=>!s.fail);
+  for(const s of ss){
+    if(has(s,'shop')&&!dock(s))w.push({k:'leak',s});
+    if(relevant(s)&&!lokiOn()&&!has(s,'logrotate'))w.push({k:'logs',s});
+    if(!has(s,'fail2ban')&&!has(s,'crowdsec')&&!G.hacker)w.push({k:'ssh',s});
+    if(relevant(s)&&!lokiOn()&&has(s,'logrotate')&&G.t>4*DAY)w.push({k:'flood',s});
+  }
+  const lb=servers().find(s=>has(s,'haproxy')||has(s,'nginx'));
+  if(!G.saas.cf&&!G.spike&&!(lb&&servers().filter(s=>has(s,'shop')).length>1))w.push({k:'spike'});
+  return w;
+}
+function goblinStep(dt){
+  const g=G.gob;
+  if(g.st==='home'&&G.t>=G.nextTrick){
+    let pick=null;const w=weak();
+    if(G.firstTrick){pick=w.find(x=>x.k==='leak');G.firstTrick=false;}
+    else{
+      const day=G.t/DAY;
+      const extra=[];
+      if(G.t-G.lastCve>Math.max(55,110-day*8)&&G.t>70)extra.push({k:'cve'});
+      if(day>3&&G.t-G.lastDead>160&&Math.random()<0.5){const ss=servers().filter(s=>alive(s)&&!s.fail);extra.push({k:'dead',s:ss.find(s=>has(s,'pg'))||ss[0]});}
+      if(extra.length&&Math.random()<0.6)pick=extra[Math.floor(Math.random()*extra.length)];
+      else{const rep=w.filter(x=>x.k===G.lastTrick);pick=rep.length&&Math.random()<0.7?rep[0]:w[Math.floor(Math.random()*w.length)];}
+      if(!pick)pick=extra[0]||null;
+    }
+    G.nextTrick=G.t<20?60:G.t+Math.max(16,40-G.t/DAY*4)+rnd(0,10);
+    if(!pick){if(!G.saidNothing){G.saidNothing=1;say('Der Kobold findet gerade keine Schwachstelle. Er wartet.','g');}return;}
+    G.lastTrick=pick.k;g.trick=pick;g.st='walk';g.k=0;
+    const to=pick.s?{x:pick.s.box.x+pick.s.box.w/2,y:pick.s.box.y+pick.s.box.h+6}:pick.k==='cve'||pick.k==='spike'?{x:W/2+70,y:G.cloud.y+18}:G.home;
+    g.from={x:g.x,y:g.y};g.to=to;
+  }
+  if(g.st==='walk'){g.k+=dt/1.8;const k=Math.min(1,g.k);g.x=g.from.x+(g.to.x-g.from.x)*k;g.y=g.from.y+(g.to.y-g.from.y)*k;if(k>=1){g.st='act';g.k=0;trick(g.trick);}}
+  else if(g.st==='act'){g.k+=dt;if(g.k>1.4){g.st='back';g.k=0;g.from={x:g.x,y:g.y};}}
+  else if(g.st==='back'){g.k+=dt/1.8;const k=Math.min(1,g.k);g.x=g.from.x+(G.home.x-g.from.x)*k;g.y=g.from.y+(G.home.y-g.from.y)*k;if(k>=1)g.st='home';}
+}
+function trick(p){
+  const s=p.s;
+  if(p.k==='leak')s.leakRate=G.t<20?6.5:3.2;
+  else if(p.k==='logs')s.diskRate=2.4;
+  else if(p.k==='flood'){s.flood=G.t+40;s.diskRate=3;}
+  else if(p.k==='ssh')G.hacker={s,k:0,dur:14,ip:'185.'+Math.floor(rnd(10,250))+'.'+Math.floor(rnd(1,250))+'.'+Math.floor(rnd(1,250))};
+  else if(p.k==='spike'){G.spike={m:p.big?4:3,until:G.t+35};say('Dein Shop ist auf Hacker News! Dreimal so viel Traffic.','w');}
+  else if(p.k==='cve'){G.lastCve=G.t;
+    const kinds=[{n:'OpenSSH',f:()=>true},{n:'PostgreSQL',f:s=>has(s,'pg')},{n:'nginx',f:s=>has(s,'nginx')}];
+    let k=kinds[Math.floor(Math.random()*kinds.length)];if(!servers().some(k.f))k=kinds[0];
+    const id='CVE-2026-'+Math.floor(rnd(10000,49999));
+    alert('cloud','Sicherheitswarnung '+id+' in '+k.n+', kritisch.','w',()=>{for(const s of servers())if(k.f(s)&&!s.rebuild)s.cve={id,n:k.n,patched:false,auto:G.t+rnd(12,25)};});
+  }
+  else if(p.k==='dead'&&s&&alive(s)){G.lastDead=G.t;fail(s,'deaddisk',true);
+    if(has(s,'pg')&&!backupOk(s)){s.dataLost=true;G.fx.push({s,tool:'pg',txt:'Daten weg',t0:G.t});loseHeart('Festplatte tot, kein Backup: alle Bestellungen weg.');}}
+}
+const backupOk=s=>s.backup&&(s.backup==='b2'?G.saas.b2:alive(s.backup));
+
+// ---------- actions ----------
+function job(label,secs,fn,onStart){if(G.busy||G.over)return false;G.busy={label,left:secs,total:secs,done:fn};if(onStart)onStart();panelKey='';return true;}
+const f=n=>n+' s';
+function actions(s){ // returns {tab:[actions]}
+  const A={Jetzt:[],'Überwachen':[],Absichern:[],Daten:[],Leistung:[]};
+  const add=(tb,a)=>A[tb].push(a);
+  const inst=(tool,secs,sub,extra)=>({label:T[tool].n.replace('.',''),sub,secs,run:()=>job(T[tool].n+' installieren',secs,()=>{s.tools.add(tool);extra&&extra();say(sub2(tool,s),'g');}),...(extra&&extra.o||{})});
+  const dk=x=>dock(s)?Math.ceil(x/2):x;
+  if(s.rebuild){add('Jetzt',{label:'Wird neu aufgesetzt …',sub:'',secs:0,dis:'läuft'});return A;}
+  if(s.fail&&s.aware){
+    const c=s.fail.cause,known=s.causeKnown;
+    if(known&&c==='disk')add('Jetzt',{hot:1,label:'Logs löschen',sub:'Disk wieder frei. Die Logs wachsen nach.',secs:4,run:()=>job('Logs löschen',4,()=>{s.disk=30;s.diskRate=Math.min(s.diskRate,0.35);s.fail=null;s.warn.disk=false;say('Logs gelöscht. Shop läuft wieder.','g');})});
+    if(known&&c==='deaddisk'){
+      if(backupOk(s)){const sec=s.backup==='b2'?20:has(s,'borg')?10:15;add('Jetzt',{hot:1,label:'Neue Disk + Backup zurückspielen',sub:(has(s,'borg')?'BorgBackup':'restic')+' von '+(s.backup==='b2'?'Backblaze B2':s.backup.name),secs:sec,run:()=>rebuild(s,sec,'Backup zurückgespielt. Keine Bestellung verloren.')});}
+      else add('Jetzt',{hot:1,label:'Neue Disk, neu aufsetzen',sub:has(s,'pg')?'Ohne Backup: die Daten sind weg.':'Server neu installieren.',secs:dk(25),run:()=>rebuild(s,dk(25),s.name+' läuft wieder, leer.')});
+    }
+    if(!(known&&(c==='disk'||c==='deaddisk')))add('Jetzt',{hot:!known||c!=='miner',label:'Neustarten',sub:known?'Hilft gegen: '+(c==='oom'?'das Leck, für eine Weile':c==='overload'?'den Absturz, nicht gegen den Traffic':c==='update'?'das kaputte Update':'?'):'Vielleicht hilft’s.',secs:5,run:()=>job('Neustarten',5,()=>restart(s))});
+    if(!known&&G.restarts>=1)add('Jetzt',{label:'Untersuchen',sub:'Logs und Prozesse ansehen: was ist los?',secs:lokiOn()?3:8,run:()=>job('Untersuchen',lokiOn()?3:8,()=>investigate(s))});
+  }
+  if(!s.fail){
+    if(G.hacker&&G.hacker.s===s)add('Jetzt',{hot:1,label:'IP '+G.hacker.ip+' sperren',sub:'Der hier kommt nicht rein. Der nächste schon.',secs:3,run:()=>job('IP sperren',3,()=>{if(G.hacker&&G.hacker.s===s){G.hacker=null;say('Gesperrt. Der Kobold sucht sich eine neue IP.');}})});
+    if(s.cve&&!s.cve.patched)add('Jetzt',{hot:1,label:'Patchen: '+s.cve.n,sub:s.cve.id+' · kurz offline beim Neustart',secs:dk(6),run:()=>job('Patchen',dk(6),()=>{s.cve.patched=true;s.blip=G.t+3;say(s.name+' gepatcht: dieses Loch ist zu.','g');})});
+    if(s.minerKnown||(s.miner&&s.peek>G.t))add('Jetzt',{hot:1,label:'Säubern: neu aufsetzen',sub:'Jemand ist eingebrochen. Patchen allein wirft ihn nicht raus.',secs:dk(30),run:()=>rebuild(s,dk(30),s.name+' ist sauber neu aufgesetzt.')});
+    if(sees(s)&&s.disk>60&&!lokiOn()&&!has(s,'logrotate'))add('Jetzt',{label:'Logs löschen',sub:'Disk '+Math.round(s.disk)+' %',secs:4,run:()=>job('Logs löschen',4,()=>{s.disk=30;s.diskRate=Math.min(s.diskRate,0.35);s.warn.disk=false;say('Logs gelöscht.','g');})});
+    if(has(s,'shop')&&!dock(s)&&sees(s)&&s.ram>70)add('Jetzt',{label:'Shop neu starten',sub:'RAM '+Math.round(s.ram)+' %: Leck leeren, 2 s offline',secs:3,run:()=>job('Shop neu starten',3,()=>{s.leak=0;s.leakRate=Math.min(s.leakRate,0.6);s.blip=G.t+2;s.warn.ram=false;say('Shop frisch gestartet.','g');})});
+    if(!sees(s)&&G.restarts>=1)add('Jetzt',{label:'Untersuchen',sub:'Wie geht’s dem Server? Kurzer Blick, keine Überwachung.',secs:lokiOn()?3:8,run:()=>job('Untersuchen',lokiOn()?3:8,()=>investigate(s))});
+  }
+  // hardening
+  const pH=servers().find(o=>has(o,'prom'));
+  if(!has(s,'kuma'))add('Überwachen',inst('kuma',dk(8),'Pingt deine Server. Sagt nur „down“, nicht warum.'));
+  if(!has(s,'prom')&&!pH)add('Überwachen',{label:'Prometheus + Grafana',sub:'Kurven und Frühwarnungen. Braucht RAM.',secs:dk(24),run:()=>job('Prometheus installieren',dk(24),()=>{s.tools.add('prom');s.tools.delete('nodeexp');say('Prometheus sieht jetzt '+s.name+'. Andere Server brauchen node_exporter.','g');})});
+  if(pH&&pH!==s&&!has(s,'nodeexp'))add('Überwachen',inst('nodeexp',3,'Liefert die Werte an Prometheus auf '+pH.name+'.'));
+  if(!has(s,'dd'))add('Überwachen',G.saas.dd?inst('dd',3,'Datadog sieht alles, auch wenn der Server stirbt. 12 €/min.'):{label:'Datadog-Agent',sub:'Erst Datadog abonnieren (oben: Draußen).',secs:3,dis:'Draußen'});
+  if(!has(s,'logrotate')&&!lokiOn())add('Daten',inst('logrotate',6,'Alte Logs werden gepackt und gelöscht. Pro Server.'));
+  if(!servers().some(o=>has(o,'loki')))add('Daten',{label:'Loki',sub:'Sammelt die Logs aller Server hier. Untersuchen geht schneller.',secs:dk(14),run:()=>job('Loki installieren',dk(14),()=>{s.tools.add('loki');say('Loki sammelt jetzt alle Logs. Disks bleiben frei.','g');})});
+  if(has(s,'pg')){
+    const others=servers().filter(o=>o!==s);
+    if(s.backup)add('Daten',{label:'Backup läuft',sub:(has(s,'borg')?'BorgBackup':'restic')+' → '+(s.backup==='b2'?'Backblaze B2':s.backup.name),secs:0,dis:'aktiv'});
+    else{
+      add('Daten',{label:'restic → Backblaze B2',sub:'Backup außer Haus. B2 kostet 6 €/min.',secs:6,run:()=>job('restic einrichten',6,()=>{s.tools.add('restic');s.backup='b2';G.saas.b2=true;say('Backup läuft: restic nach Backblaze B2.','g');})});
+      for(const o of others){
+        add('Daten',{label:'restic → '+o.name,sub:'Backup auf deinen anderen Server. Gratis.',secs:6,run:()=>job('restic einrichten',6,()=>{s.tools.add('restic');s.backup=o;say('Backup läuft: restic nach '+o.name+'.','g');})});
+        add('Daten',{label:'BorgBackup → '+o.name,sub:'Braucht nur einen Server als Ziel. Zurückspielen geht schneller.',secs:8,run:()=>job('Borg einrichten',8,()=>{s.tools.add('borg');s.backup=o;say('Backup läuft: Borg nach '+o.name+'.','g');})});
+      }
+      if(!others.length)add('Daten',{label:'BorgBackup',sub:'Braucht einen zweiten Server als Ziel.',secs:8,dis:'2. Server'});
+    }
+  }
+  if(!dock(s))add('Absichern',{label:'Docker',sub:'Shop im Container mit Speicherlimit. Installieren danach doppelt so schnell.',secs:20,run:()=>job('Docker einrichten',20,()=>{s.tools.add('docker');say('Docker läuft. Der Shop zieht in den Container um (4 s offline).','g');if(has(s,'shop'))s.blip=G.t+4;})});
+  if(!has(s,'fail2ban')&&!has(s,'crowdsec'))add('Absichern',inst('fail2ban',5,'Sperrt IPs nach ein paar falschen Passwörtern.'));
+  if(!has(s,'crowdsec')&&!has(s,'fail2ban'))add('Absichern',inst('crowdsec',dk(10),'Blockliste der Community: Angreifer kommen gar nicht erst ran. Auch weniger Exploits.'));
+  if(!has(s,'unatt'))add('Absichern',inst('unatt',4,'Spielt Sicherheits-Updates selbst ein. Manchmal geht dabei was kaputt.'));
+  // scaling
+  const lb=servers().find(o=>has(o,'nginx')||has(o,'haproxy'));
+  if(!has(s,'shop'))add('Leistung',{label:'Shop hier deployen',sub:dock(s)?'Mit Docker: schnell.':'Ohne Docker: alles von Hand.',secs:dk(20),run:()=>job('Shop deployen',dk(20),()=>{s.tools.add('shop');say(lb?'Zweiter Shop läuft, '+(has(lb,'nginx')?'nginx':'HAProxy')+' verteilt.':'Zweiter Shop läuft. Ohne Load Balancer bekommt er aber keinen Traffic.','g');})});
+  if(!lb){add('Leistung',inst('nginx',8,'Load Balancer mit Cache: 30 % weniger Last. Merkt tote Shops nicht.'));add('Leistung',inst('haproxy',10,'Load Balancer mit Health-Checks: ein toter Shop fällt nicht auf.'));}
+  if(!s.own)add('Leistung',{label:'Kündigen',sub:'Spart 45 €/min. Alles darauf ist weg.',secs:2,run:()=>job('Kündigen',2,()=>{G.servers[s.slot]=null;for(const o of servers())if(o.backup===s)o.backup=null;sel=null;say(s.name+' gekündigt.');})});
+  return A;
+}
+function sub2(tool,s){return {kuma:'Uptime Kuma läuft auf '+s.name+'.',nodeexp:'Prometheus sieht jetzt '+s.name+'.',dd:'Datadog sieht '+s.name+'.',logrotate:'logrotate hält die Disk auf '+s.name+' klein.',fail2ban:'fail2ban wacht über SSH auf '+s.name+'.',crowdsec:'CrowdSec schützt '+s.name+'.',unatt:'Updates kommen jetzt von selbst.',nginx:'nginx steht vor dem Shop.',haproxy:'HAProxy steht vor dem Shop.'}[tool]||T[tool].n+' läuft.';}
+function restart(s){G.restarts++;
+  if(!s.fail){return;}
+  const c=s.fail.cause;
+  if(c==='deaddisk'){s.causeKnown=false;say('Der Server bootet nicht.','');return;}
+  if(c==='disk'&&s.disk>=100){say('Neustart hilft nicht: der Shop stürzt sofort wieder ab.');return;}
+  if(c==='miner'){s.fail=null;return;}
+  if(c==='oom'){s.leak=0;s.leakRate=Math.min(s.leakRate,0.6);s.warn.ram=false;}
+  if(c==='overload')s.overT=0;
+  s.fail=null;s.aware=false;say(s.name+' läuft wieder.','g');
+}
+function investigate(s){
+  if(s.fail){s.causeKnown=true;if(s.fail.cause==='deaddisk'&&!s.dataLost&&has(s,'pg')&&!backupOk(s)){}say(s.name+': '+CAUSE[s.fail.cause]+'.','w');return;}
+  s.peek=G.t+20;s.suspect=false;
+  if(s.miner){s.minerKnown=true;say(s.name+': fremder Prozess „xmrig“ frisst die CPU. Jemand ist drin!','w');}
+  else say(s.name+': CPU '+Math.round(s.cpu)+' %, RAM '+Math.round(s.ram)+' %, Disk '+Math.round(s.disk)+' %.');
+}
+function rebuild(s,secs,msg){return job('Neu aufsetzen',secs,()=>{s.rebuild=false;s.fail=null;s.miner=false;s.comp=false;s.minerKnown=false;s.leak=0;s.leakRate=Math.min(s.leakRate,0.6);s.disk=20;s.diskRate=Math.min(s.diskRate,0.35);if(s.cve)s.cve.patched=true;s.warn={};s.dataLost=false;say(msg,'g');},()=>{s.rebuild=true;});}
+function saasActions(){
+  const A={Draußen:[]};const add=a=>A['Draußen'].push(a);const sv=G.saas;
+  const sub=(k,label,secs,txt,cost)=>add(sv[k]?{label:label+' kündigen',sub:'Spart '+cost+'.',secs:1,run:()=>job('Kündigen',1,()=>{sv[k]=false;if(k==='b2')for(const s of servers())if(s.backup==='b2')s.backup=null;say(label+' gekündigt.');})}:
+    {label,sub:txt,secs,cost,run:()=>job(label+' einrichten',secs,()=>{sv[k]=true;say(label+' läuft.','g');})});
+  sub('ur','UptimeRobot',2,'Pingt den Shop von außen. Billig, sagt nicht warum.','4 €/min');
+  sub('dd','Datadog',3,'Sieht alles und überlebt jeden Ausfall. Agent pro Server.','12 €/min pro Server');
+  sub('cf','Cloudflare',5,'CDN vor dem Shop: weniger Last, schluckt Ansturm.','25 €/min');
+  if(sv.b2)sub('b2','Backblaze B2',1,'','6 €/min');
+  return A;
+}
+function slotActions(i){return {Mieten:[{label:'Server mieten (Hetzner)',sub:'Leer, stärker als der Keller. Gehört nicht dir.',secs:5,cost:'45 €/min',run:()=>job('Server mieten',5,()=>{const s=newServer('Hetzner '+i,false,i);G.servers[i]=s;sel=s;tab=null;say('Hetzner '+i+' ist da. Noch leer.','g');})}]};}
+
+// ---------- panel ----------
+function panelData(){
+  if(sel==='saas')return {title:'Draußen',sub:'SaaS: läuft woanders, kostet pro Minute',A:saasActions()};
+  if(typeof sel==='number')return G.servers[sel]?(sel=G.servers[sel],panelData()):{title:'Freier Platz',sub:'',A:slotActions(sel)};
+  if(sel&&G.servers.includes(sel)){const s=sel;let st=s.rebuild?'wird neu aufgesetzt':s.fail&&s.aware?(s.causeKnown?'down: '+CAUSE[s.fail.cause]:'down, Grund unbekannt'):sees(s)?'CPU '+Math.round(s.cpu)+' % · RAM '+Math.round(s.ram)+' % · Disk '+Math.round(s.disk)+' %':s.suspect?'irgendwas stimmt nicht':'keine Überwachung';
+    return {title:s.name+(s.own?' · eigener Server':' · gemietet 45 €/min'),sub:st,A:actions(s)};}
+  sel=null;return null;
+}
+function renderPanel(){
+  const d=panelData();
+  if(!d){const k='log|'+G.log.join('|');if(k===panelKey)return;panelKey=k;$('#pt').textContent='Tippe einen Server an';$('#ps').textContent='oder „Draußen“ für SaaS';$('#tabs').innerHTML='';
+    $('#acts').innerHTML='<div id="log">'+G.log.map(m=>'<div>'+m+'</div>').join('')+'</div>';return;}
+  const names=Object.keys(d.A).filter(k=>d.A[k].length);
+  if(!names.includes(tab))tab=names[0];
+  if(d.A.Jetzt&&d.A.Jetzt.some(a=>a.hot)&&tab!=='Jetzt'&&!G.tabPinned)tab='Jetzt';
+  const acts=d.A[tab]||[];
+  const busy=!!G.busy;
+  const k=[d.title,d.sub,tab,busy,names.join(),acts.map(a=>a.label+a.sub+a.secs+a.dis).join()].join('|');
+  if(k===panelKey)return;panelKey=k;G.cur=acts;
+  $('#pt').textContent=d.title;$('#ps').textContent=d.sub;
+  $('#tabs').innerHTML=names.length>1?names.map(n=>'<button data-t="'+n+'" class="'+(n===tab?'on':'')+(n==='Jetzt'&&d.A.Jetzt.some(a=>a.hot)?' dot':'')+'">'+n+'</button>').join(''):'';
+  $('#acts').innerHTML=acts.map((a,i)=>'<button class="act'+(a.hot?' hot':'')+'" data-a="'+i+'"'+(a.dis||busy?' disabled':'')+'><span class="l">'+a.label+'<small>'+a.sub+'</small></span><span class="c">'+(a.dis?a.dis:(a.secs?a.secs+' s':'')+(a.cost?'<br>'+a.cost:''))+'</span></button>').join('')||'<div id="log"><div>Hier gibt es gerade nichts zu tun.</div></div>';
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;G.tabPinned=tab!=='Jetzt';panelKey='';renderPanel();});
+$('#acts').addEventListener('click',e=>{const b=e.target.closest('.act');if(!b||b.disabled)return;const a=G.cur[+b.dataset.a];if(a&&a.run){if(a.run()===false)shake();G.tabPinned=false;panelKey='';renderPanel();}});
+function shake(){const el=$('#busyL');el.classList.remove('shake');void el.offsetWidth;if(!RM)el.classList.add('shake');}
+
+// ---------- layout & drawing ----------
+function layout(){
+  const sy=Math.max(0,Math.min(40,(H-480)/2));G.cloud={x:W/2,y:34+sy*.3};G.band={x:8,y:70+sy*.5,w:W-16,h:46};
+  G.du={x:W/2,y:H-34};G.home={x:34,y:H-36};
+  const bw=(W-16-12)/3;
+  for(let i=0;i<3;i++){const s=G.servers[i];const x=8+i*(bw+6),y=140+sy;
+    if(!s){G['slot'+i]={x,y,w:bw,h:70};continue;}
+    const list=ORDER.filter(t=>s.tools.has(t));
+    const rows=Math.ceil(list.length/2);
+    const h=72+rows*25+6;s.box={x,y,w:bw,h};
+    s.cp={};list.forEach((t,j)=>{const cw=(bw-12)/2;s.cp[t]={x:x+4+(j%2)*(cw+4),y:y+72+Math.floor(j/2)*25,w:cw,h:21};});
+  }
+  // SaaS chips
+  G.sc={};let x=G.band.x+8;for(const [k,n] of [['cf','Cloudflare'],['ur','UptimeRobot'],['dd','Datadog'],['b2','B2']]){if(!G.saas[k])continue;ctx.font='700 11px system-ui';const w=ctx.measureText(n).width+14;G.sc[k]={x,y:G.band.y+20,w,h:18,n};x+=w+6;}
+}
+const ctr=r=>({x:r.x+r.w/2,y:r.y+r.h/2});
+function chipPos(ref){if(ref==='cloud')return {x:G.cloud.x,y:G.cloud.y+12};if(typeof ref==='string')return G.sc[ref]?ctr(G.sc[ref]):{x:W/2,y:G.band.y+22};const r=ref.s.cp[ref.t];return r?ctr(r):ctr(ref.s.box||{x:0,y:0,w:0,h:0});}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function line(a,b,col,w,dash){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';if(dash)ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();}
+function flow(a,b,n,col,r,spd,now){if(n<=0)return;ctx.fillStyle=col;for(let i=0;i<n;i++){const fr=RM?(i+.5)/n:((now/1000)*spd+i/n)%1;ctx.beginPath();ctx.arc(a.x+(b.x-a.x)*fr,a.y+(b.y-a.y)*fr,r,0,7);ctx.fill();}}
+function text(t,x,y,col,font,al){ctx.font=font||'700 11px system-ui,sans-serif';ctx.fillStyle=col;ctx.textAlign=al||'center';ctx.textBaseline='middle';ctx.fillText(t,x,y);}
+function badge(x,y,t,col){ctx.font='800 11px system-ui';const w=Math.max(18,ctx.measureText(t).width+10);ctx.fillStyle=col;rr(x-w/2,y-9,w,18,9);ctx.fill();text(t,x,y+.5,'#fff','800 11px system-ui');}
+function draw(){
+  const now=performance.now(),pulse=RM?.5:(Math.sin(now/200)+1)/2;
+  layout();
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  const ss=servers();
+  const lb=ss.find(s=>has(s,'nginx')||has(s,'haproxy'));
+  const shops=ss.filter(s=>has(s,'shop'));const pgS=ss.find(s=>has(s,'pg'));
+  // --- lines (under everything) ---
+  const entry=lb?{s:lb,t:has(lb,'nginx')?'nginx':'haproxy'}:shops[0]?{s:shops[0],t:'shop'}:null;
+  let top={x:G.cloud.x,y:G.cloud.y+14};
+  const flowN=Math.min(9,Math.round(traffic()/4));
+  const shopOkDraw=s=>!s.fail&&!s.rebuild&&s.blip<=G.t&&(!pgS||!pgS.fail);
+  if(G.saas.cf){const c=ctr(G.sc.cf);line(top,c,C.saas,3);flow(top,c,flowN,C.saas,2.5,.8,now);top=c;}
+  if(entry){const e=chipPos(entry);const ok=lb?!(lb.fail&&lb.fail.whole)&&!lb.rebuild:shopOkDraw(entry.s);
+    line(top,e,ok||!G.complained?C.line:C.bad,ok?3:2,ok?null:[4,5]);if(ok||!G.complained)flow(top,e,G.saas.cf?Math.ceil(flowN/2):flowN,C.acc,2.6,.7,now);
+    if(lb)for(const s of shops){const b=chipPos({s,t:'shop'});const ok2=shopOkDraw(s);line(e,b,ok2?C.line:C.bad,2,ok2?null:[3,4]);if(ok2)flow(e,b,3,C.acc,2.2,1,now);}}
+  if(pgS)for(const s of shops){const a=chipPos({s,t:'shop'}),b=chipPos({s:pgS,t:'pg'});if(s===pgS){line(a,b,C.line,2);}else line(a,b,C.line,2,[2,4]);if(shopOkDraw(s))flow(a,b,2,C.muted,1.8,.9,now);}
+  const ph=ss.find(s=>has(s,'prom'));
+  for(const s of ss){
+    if(ph&&has(s,'nodeexp'))line(chipPos({s,t:'nodeexp'}),chipPos({s:ph,t:'prom'}),C.mon,1.5,[3,4]);
+    if(has(s,'dd')&&G.sc.dd)line(chipPos({s,t:'dd'}),ctr(G.sc.dd),C.mon,1.5,[3,4]);
+    if(s.backup){const a=chipPos({s,t:has(s,'borg')?'borg':'restic'});const b=s.backup==='b2'?(G.sc.b2?ctr(G.sc.b2):null):s.backup.box?{x:s.backup.box.x+s.backup.box.w/2,y:s.backup.box.y+s.backup.box.h}:null;
+      if(b){ctx.save();ctx.strokeStyle=C.ok;ctx.lineWidth=1.5;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(a.x,a.y);if(s.backup==='b2')ctx.lineTo(b.x,b.y);else{const yy=Math.max(s.box.y+s.box.h,b.y)+10;ctx.lineTo(a.x,yy);ctx.lineTo(b.x,yy);ctx.lineTo(b.x,b.y);}ctx.stroke();ctx.restore();}}
+  }
+  // monitoring → Du (faint)
+  const mons=[];for(const s of ss){if(has(s,'prom'))mons.push({ref:{s,t:'prom'},ok:alive(s)});if(has(s,'kuma'))mons.push({ref:{s,t:'kuma'},ok:alive(s)});}
+  for(const k of ['ur','dd'])if(G.sc[k])mons.push({ref:k,ok:true});
+  for(const m of mons){const a=chipPos(m.ref);line(a,G.du,m.ok?C.mon:C.bad,1,m.ok?[1,6]:[2,3]);if(!m.ok){const mx=(a.x+G.du.x)/2,my=(a.y+G.du.y)/2;line({x:mx-5,y:my-5},{x:mx+5,y:my+5},C.bad,2.5);line({x:mx+5,y:my-5},{x:mx-5,y:my+5},C.bad,2.5);}}
+  // --- cloud ---
+  const cl=G.cloud;ctx.fillStyle=C.panel;ctx.beginPath();for(const [dx,dy,r] of [[-34,4,16],[-12,-4,20],[14,-2,18],[36,5,14],[0,8,18]])ctx.arc(cl.x+dx,cl.y+dy,r,0,7);ctx.fill();
+  text('Internet',cl.x,cl.y+4,C.muted,'700 12px system-ui');
+  if(G.spike)badge(cl.x+62,cl.y-6,'HN ×'+G.spike.m,C.warn);
+  if(G.complained&&G.served<0.25){badge(cl.x-58,cl.y-4,'!',C.bad);const k=G.outT/HEART_OUT;ctx.save();ctx.strokeStyle=C.bad;ctx.lineWidth=3;ctx.beginPath();ctx.arc(cl.x-58,cl.y-4,13,-Math.PI/2,-Math.PI/2+k*Math.PI*2);ctx.stroke();ctx.restore();}
+  // --- band ---
+  const bd=G.band;ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle=C.saas;ctx.globalAlpha=sel==='saas'?1:.6;ctx.lineWidth=sel==='saas'?2.5:1.5;rr(bd.x,bd.y,bd.w,bd.h,10);ctx.stroke();ctx.restore();
+  text('Draußen · SaaS',bd.x+8,bd.y+9,C.saas,'700 10px system-ui','left');
+  if(!Object.keys(G.sc).length)text('tippen zum Abonnieren',bd.x+bd.w/2,bd.y+29,C.muted,'600 12px system-ui');
+  for(const k in G.sc){const c=G.sc[k];ctx.fillStyle=C.saas;rr(c.x,c.y,c.w,c.h,9);ctx.fill();text(c.n,c.x+c.w/2,c.y+c.h/2+.5,'#fff','700 11px system-ui');}
+  // --- servers ---
+  for(let i=0;i<3;i++){const s=G.servers[i];
+    if(!s){const r=G['slot'+i];ctx.save();ctx.setLineDash([4,5]);ctx.strokeStyle=sel===i?C.acc:C.line;ctx.lineWidth=sel===i?2.5:1.5;rr(r.x,r.y,r.w,r.h,10);ctx.stroke();ctx.restore();text('+ Server',r.x+r.w/2,r.y+r.h/2-7,C.muted,'700 13px system-ui');text('mieten',r.x+r.w/2,r.y+r.h/2+9,C.muted,'600 11px system-ui');continue;}
+    drawServer(s,pulse);
+  }
+  // --- hacker ---
+  if(G.hacker){const h=G.hacker,b=h.s.box;const a={x:G.cloud.x-30,y:G.cloud.y+18},z={x:b.x+b.w/2,y:b.y-4};const k=Math.min(1,h.k);
+    line(a,z,C.bad,1.5,[2,5]);const x=a.x+(z.x-a.x)*k,y=a.y+(z.y-a.y)*k;
+    ctx.fillStyle=C.fg;ctx.beginPath();ctx.arc(x,y-6,6,0,7);ctx.fill();rr(x-7,y,14,11,4);ctx.fill();ctx.fillStyle=C.bad;ctx.fillRect(x-4,y-7,2.5,2.5);ctx.fillRect(x+1.5,y-7,2.5,2.5);
+    badge(x,y+20,'ssh root@'+h.s.name,C.bad);G.hackXY={x,y};}
+  else G.hackXY=null;
+  // --- Du ---
+  const du=G.du;ctx.fillStyle=C.fg;rr(du.x-11,du.y-18,22,36,5);ctx.fill();ctx.fillStyle=C.bg;rr(du.x-8,du.y-14,16,26,2);ctx.fill();
+  text('Du',du.x+28,du.y,C.fg,'800 14px system-ui');
+  // alert packets
+  for(const p of G.pk){const a=chipPos(p.from);const k=Math.min(1,(G.t-p.t0)/p.dur);const col=p.cls==='bad'?C.bad:p.cls==='w'?C.warn:C.mon;
+    if(!p.done){line(a,du,col,1.5,[2,4]);const x=a.x+(du.x-a.x)*k,y=a.y+(du.y-a.y)*k;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.strokeStyle=C.bg;ctx.lineWidth=2;ctx.stroke();}
+    else{const r=(G.t-p.t0-p.dur)/0.6;ctx.save();ctx.globalAlpha=1-r;ctx.strokeStyle=col;ctx.lineWidth=3;ctx.beginPath();ctx.arc(du.x,du.y,16+r*20,0,7);ctx.stroke();ctx.restore();}}
+  for(const f of G.fx){if(!f.s.box)continue;const a=chipPos({s:f.s,t:f.tool});const k=(G.t-f.t0)/2.5;ctx.save();ctx.globalAlpha=1-k*k;badge(a.x,a.y-14-k*14,'✕ '+f.txt,C.bad);ctx.restore();}
+  // goblin
+  drawGob(G.gob,now);
+}
+function bar(x,y,w,v,lbl,known){text(lbl,x,y+4,C.muted,'700 10px system-ui','left');const bx=x+30,bw=w-30;ctx.fillStyle=C.panel2;rr(bx,y,bw,8,4);ctx.fill();
+  if(!known){text('?',bx+bw/2,y+4,C.muted,'800 10px system-ui');return;}const col=v>=90?C.bad:v>=75?C.warn:C.ok;ctx.fillStyle=col;rr(bx,y,Math.max(4,bw*Math.min(1,v/100)),8,4);ctx.fill();}
+function drawServer(s,pulse){
+  const b=s.box,down=s.fail||s.rebuild;
+  ctx.fillStyle=C.panel;rr(b.x,b.y,b.w,b.h,10);ctx.fill();
+  const showDown=s.rebuild||(s.fail&&s.aware);
+  ctx.strokeStyle=sel===s?C.acc:showDown?C.bad:C.line;ctx.lineWidth=sel===s?2.5:showDown?2:1;rr(b.x,b.y,b.w,b.h,10);ctx.stroke();
+  if(dock(s)){ctx.save();ctx.setLineDash([3,3]);ctx.strokeStyle=C.acc;ctx.globalAlpha=.6;rr(b.x+2,b.y+68,b.w-4,b.h-70,7);ctx.stroke();ctx.restore();}
+  text(s.name,b.x+8,b.y+13,C.fg,'800 14px system-ui','left');
+  const k=sees(s);
+  bar(b.x+8,b.y+28,b.w-16,s.cpu,'CPU',k&&!down);bar(b.x+8,b.y+42,b.w-16,s.ram,'RAM',k&&!down);bar(b.x+8,b.y+56,b.w-16,s.disk,'Disk',k&&!(s.fail&&s.fail.whole));
+  for(const t in s.cp){const r=s.cp[t];const dead=down&&(s.fail?s.fail.whole||t==='shop'||t==='pg':true)&&s.aware;
+    const col=t==='shop'||t==='pg'?C.acc:T[t].m?C.mon:t==='nginx'||t==='haproxy'?C.acc:C.muted;
+    ctx.save();ctx.globalAlpha=dead?.35:1;ctx.fillStyle=t==='shop'||t==='pg'?col:C.panel2;rr(r.x,r.y,r.w,r.h,8);ctx.fill();
+    if(t!=='shop'&&t!=='pg'){ctx.strokeStyle=col;ctx.lineWidth=1;rr(r.x,r.y,r.w,r.h,8);ctx.stroke();}
+    let fs=11.5;ctx.font='700 '+fs+'px system-ui';while(ctx.measureText(T[t].n).width>r.w-4&&fs>8.5){fs-=.5;ctx.font='700 '+fs+'px system-ui';}
+    text(T[t].n,r.x+r.w/2,r.y+r.h/2+.5,t==='shop'||t==='pg'?'#fff':C.fg,'700 '+fs+'px system-ui');ctx.restore();}
+  // status badges
+  let bx=b.x+b.w-12;
+  if(showDown){badge(b.x+b.w-14,b.y-2,s.rebuild?'neu…':s.causeKnown?'down':'?',C.bad);}
+  else if(s.suspect)badge(b.x+b.w-12,b.y-2,'?',C.warn);
+  if(s.cve&&!s.cve.patched){badge(b.x+24,b.y-2,'CVE',C.warn);}
+  if(s.minerKnown)badge(b.x+b.w/2,b.y+b.h-2,'xmrig',C.bad);
+}
+function drawGob(g,now){
+  const bob=RM?0:Math.sin(now/(g.st==='walk'||g.st==='back'?90:400))*2;const x=g.x,y=g.y+bob;
+  ctx.fillStyle=C.gob;ctx.beginPath();ctx.ellipse(x,y,10,9,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(x-8,y-4);ctx.lineTo(x-17,y-11);ctx.lineTo(x-6,y-8);ctx.fill();ctx.beginPath();ctx.moveTo(x+8,y-4);ctx.lineTo(x+17,y-11);ctx.lineTo(x+6,y-8);ctx.fill();
+  ctx.fillStyle=C.bg;ctx.beginPath();ctx.arc(x-3.5,y-2,2.4,0,7);ctx.arc(x+3.5,y-2,2.4,0,7);ctx.fill();
+  ctx.strokeStyle=C.bg;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y+2,4,0.2,Math.PI-0.2);ctx.stroke();
+  if(g.st==='act'&&!RM){const a=Math.sin(now/60)*0.6;ctx.save();ctx.translate(x+11,y-6);ctx.rotate(a);ctx.strokeStyle=C.fg;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-12);ctx.stroke();ctx.fillStyle=C.fg;ctx.fillRect(-4,-15,8,5);ctx.restore();}
+  if(g.st==='home')text('Kobold',x,y+18,C.muted,'600 10px system-ui');
+}
+function hit(p){
+  if(G.hackXY&&Math.hypot(p.x-G.hackXY.x,p.y-G.hackXY.y)<24)return G.hacker.s;
+  const bd=G.band;if(p.y>=bd.y-6&&p.y<=bd.y+bd.h+6)return 'saas';
+  for(let i=0;i<3;i++){const s=G.servers[i];const r=s?s.box:G['slot'+i];if(p.x>=r.x-3&&p.x<=r.x+r.w+3&&p.y>=r.y-10&&p.y<=r.y+r.h+8)return s||i;}
+  return null;
+}
+cv.addEventListener('pointerdown',e=>{if(!G||G.over)return;const r=cv.getBoundingClientRect();const h=hit({x:e.clientX-r.left,y:e.clientY-r.top});sel=h;tab=null;G.tabPinned=false;panelKey='';renderPanel();});
+
+function updateHud(){
+  const m=Math.round(G.money);$('#money').textContent=m+' €';$('#money').classList.toggle('neg',m<0);
+  const r=Math.round((G.income-G.cost)*60);$('#rate').textContent=(r>=0?'+':'')+r+' €/min';
+  $('#hearts').innerHTML=[0,1,2].map(i=>'<span class="'+(i<G.hearts?'':'off')+'">♥</span>').join('');
+  $('#hearts').style.color=C.bad;
+  $('#busyL').textContent=G.busy?G.busy.label+' '+Math.ceil(G.busy.left)+' s':'Du: frei';
+  $('#bbar').style.width=(G.busy?100*(1-G.busy.left/G.busy.total):0)+'%';
+  $('#day').textContent='Tag '+(Math.floor(G.t/DAY)+1);
+}
+function frame(ts){
+  const raw=Math.min(0.1,(ts-last)/1000);last=ts;
+  if(running&&G&&!G.over){const dt=raw*SPEED;const n=Math.ceil(dt/0.05);for(let i=0;i<n;i++)step(dt/n);}
+  if(G){updateHud();renderPanel();draw();}
+  requestAnimationFrame(frame);
+}
+$('#again').onclick=()=>{$('#end').classList.add('hidden');newGame();};
+readColors();resize();newGame();running=true;
+requestAnimationFrame(t=>{last=t;frame(t);});
+window.__up={get G(){return G},actions,saasActions,slotActions,step:s=>{for(let i=0;i<s*20;i++)step(.05);},pause:()=>{running=false},resume:()=>{running=true},
+  sel:x=>{sel=x;tab=null;panelKey='';renderPanel();}};
+})();
+</script>
+</body>
+</html>

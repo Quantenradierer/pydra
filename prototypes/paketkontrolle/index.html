@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paketkontrolle</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1c1f24; --mute:#6b7280; --line:#e2e5ea;
+  --ok:#15803d; --okbg:#e7f6ec; --bad:#b91c1c; --badbg:#fdecec; --acc:#1d4ed8; --accbg:#e8eefc;
+  --mark:#fde68a; --newbg:#fff7d6; --slip:#fffdf5; --blk:#8b5cf6; --warn:#b45309;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14161a; --card:#1e2127; --ink:#e8eaee; --mute:#9aa1ad; --line:#343842;
+    --ok:#4ade80; --okbg:#173022; --bad:#f87171; --badbg:#3a1d1d; --acc:#8ab4ff; --accbg:#1d2a44;
+    --mark:#6b5410; --newbg:#3a3214; --slip:#23252b; --blk:#a78bfa; --warn:#fbbf24; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+small,.sm{font-size:12px;color:var(--mute)}
+.app{overflow-x:clip;max-width:480px;margin:0 auto;padding:8px 12px 0;display:flex;flex-direction:column;gap:8px;min-height:100dvh}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);gap:8px}
+.top b{color:var(--ink)}
+.clock{font:700 15px ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.clock.hl{background:var(--mark)}
+.q{display:inline-flex;gap:3px;vertical-align:middle;margin-left:4px}
+.q i{width:9px;height:12px;border-radius:2px;background:var(--acc)}
+.q.full i{background:var(--warn)}
+/* house */
+.house{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tile{position:relative;text-align:center;border-radius:8px;padding:3px 0 2px;border:1px solid transparent}
+.tile .e{font-size:22px;line-height:26px}
+.tile .n{font-size:10.5px;color:var(--mute);white-space:nowrap}
+.tile .fx{font-size:10.5px;font-weight:700;color:var(--bad);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.bad{background:var(--badbg);border-color:var(--bad)}
+.tile.got{animation:got .5s}
+.tile.ask::after{content:"?";position:absolute;top:-4px;right:6px;background:var(--acc);color:var(--card);font-weight:800;font-size:12px;width:17px;height:17px;border-radius:50%;line-height:17px;animation:pop .4s}
+.house.shake .tile{animation:shake .4s}
+.ev{font-size:13px;min-height:2.7em;margin-top:4px;padding:3px 6px;border-radius:6px}
+.ev.out{background:var(--accbg)} .ev.bad{background:var(--badbg);color:var(--bad);font-weight:600} .ev.warn{color:var(--warn);font-weight:600}
+@keyframes got{0%{background:var(--okbg)}100%{background:transparent}}
+@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+/* slip */
+.slip{position:relative;background:var(--slip);border:1.5px solid var(--line);border-radius:12px;padding:8px 10px 10px;box-shadow:0 2px 0 var(--line)}
+.slip.in{animation:slide .3s ease-out}
+@keyframes slide{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.slip h2{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;color:var(--mute);font-weight:600}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.box{border:1.5px dashed var(--line);border-radius:8px;padding:4px 8px;min-width:0}
+.box.w{grid-column:span 2}
+.box .l{font-size:11.5px;color:var(--mute)}
+.box .v{font:700 17px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.box .v .svc{font:600 14px system-ui,sans-serif}
+.box.hl,.row.hl,.sheet.hl{background:var(--mark);border-color:var(--bad);border-style:solid}
+.box.new .l{color:var(--acc);font-weight:600}
+.len{display:flex;gap:10px;align-items:center}
+.blocks{display:flex;flex-wrap:wrap;gap:3px;flex:1}
+.blocks i{width:15px;height:15px;border-radius:3px;background:var(--blk)}
+.empty{color:var(--mute);text-align:center;padding:40px 0}
+.stamp{position:absolute;right:12px;bottom:10px;transform:rotate(-12deg);border:3px solid;border-radius:6px;padding:2px 8px;font-weight:800;font-size:18px;letter-spacing:.5px;background:var(--slip);animation:stamp .25s}
+.stamp.a{color:var(--ok)} .stamp.r{color:var(--bad)}
+@keyframes stamp{from{transform:rotate(-12deg) scale(1.8);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+/* feedback */
+.fb{border-radius:12px;padding:10px 12px;background:var(--badbg);display:flex;flex-direction:column;gap:4px}
+.fb .h{font-weight:800;color:var(--bad)}
+.fb .c{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{background:var(--okbg);color:var(--ok);border-radius:6px;padding:1px 6px;font-size:12.5px;font-weight:600}
+/* desk */
+.desk{display:flex;flex-direction:column;gap:8px}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.sheet h3{margin:0 0 3px;font-size:13px;display:flex;justify-content:space-between;align-items:baseline}
+.sheet.new h3::after{content:"neu";font-size:11px;color:var(--acc);background:var(--accbg);padding:0 6px;border-radius:6px}
+.row{display:grid;grid-template-columns:1.5fr 1.25fr 1fr;gap:4px;padding:2px 4px;border-radius:5px;border:1px solid transparent;font-size:13.5px;align-items:center}
+.row.h{color:var(--mute);font-size:11.5px;padding-top:0;padding-bottom:0}
+.row.two{grid-template-columns:auto 1fr}
+.row.qr{grid-template-columns:1fr auto}
+.row.fresh{animation:fresh 1s}
+@keyframes fresh{from{background:var(--accbg)}to{background:transparent}}
+.rules{margin:0;padding:0 8px 0 20px;}
+.rulesw{padding:6px 8px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:13px}
+.rules li{padding:1px 4px;border-radius:5px}
+.rules li.new{background:var(--newbg);font-weight:600}
+.rules .t{font-weight:700;font-size:12.5px;color:var(--mute)}
+/* bar */
+.bar{position:sticky;bottom:0;margin:auto -12px 0;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bar button{border:0;border-radius:12px;padding:15px 6px;font-weight:800;font-size:17px}
+.bar button:disabled{opacity:.45;cursor:default}
+.no{background:var(--badbg);color:var(--bad)}
+.yes{background:var(--okbg);color:var(--ok)}
+.next{grid-column:span 2;background:var(--ink);color:var(--bg)}
+/* screens */
+.screen{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.screen h1{margin:0;font-size:26px}
+.screen h2{margin:0;font-size:21px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card p{margin:0 0 8px} .card p:last-child{margin:0}
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.days button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 0;font-weight:700}
+.big{border:0;border-radius:12px;padding:15px;font-weight:800;font-size:17px;background:var(--ink);color:var(--bg)}
+.memo{background:var(--newbg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px}
+.memo b{display:block;margin-bottom:4px;font-size:13px;color:var(--mute)}
+.stat{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:15px}
+.stat b{text-align:right}
+.lst{margin:4px 0 0;padding-left:18px;font-size:14px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important}}
+@media (hover:hover){.bar button:not(:disabled):hover,.big:hover,.days button:hover{filter:brightness(.95)}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+"use strict";
+// ---------- world ----------
+const DEV=[
+  {k:'L',n:'Papa-Laptop',e:'💻',a:'192.168.1.2',d:[443,993]},
+  {k:'O',n:'Oma-Tablet',e:'👵',a:'192.168.1.3',d:[443,3478]},
+  {k:'F',n:'Fernseher',e:'📺',a:'192.168.1.4',d:[443,8009]},
+  {k:'D',n:'Drucker',e:'🖨️',a:'192.168.1.5',d:[631]},
+  {k:'K',n:'Kinder-Tablet',e:'🧒',a:'192.168.1.6',d:[443,3074]},
+];
+const DK=Object.fromEntries(DEV.map(d=>[d.k,d]));
+const byA=a=>DEV.find(d=>d.a===a);
+const TN={443:'Webseite',993:'E-Mail',3478:'Videoanruf',631:'Drucken',3074:'Spiele',22:'Fernsteuerung',23:'Fernsteuerung',8009:'Bildschirm teilen'};
+const SPERR=['91.240.118.5','77.88.21.9','203.0.113.66'];
+const WEB='142.250.74.3',SHOP='104.16.8.7',FILM='52.94.10.8',VID='31.13.64.2',MAIL='151.101.1.6',GAME='185.60.2.9',UPD='17.253.4.1',NEWS='93.184.216.34';
+const B1='45.83.10.6',B2='91.240.118.5',B3='198.51.100.23',B4='203.0.113.7',B5='77.88.21.9';
+const RULES=['',
+ 'An-Adresse steht nicht in der Geräteliste.',
+ 'Kommt von draußen, aber niemand im Haus hat danach gefragt.',
+ 'Das Gerät hat diese Tür nicht offen.',
+ 'Kam übers Internet-Kabel, behauptet aber Von 192.168.1.… (aus dem Haus).',
+ 'Angegebene Blöcke passen nicht zu den gezählten.',
+ 'Noch 0 Sprünge.',
+ 'Kinder-Tablet: ab 20:00 kein Internet.',
+ 'Absender steht auf der Sperrliste, oder schickt 10× und öfter in einer Minute.'];
+const A=k=>DK[k]?DK[k].a:(k.startsWith('.')?'192.168.1'+k:k);
+const q=(dev,von,tuer,t)=>({type:'q',dev,von,tuer,t,an:DK[dev].a});
+const p=(von,an,tuer,x,o={})=>({type:'p',von:A(von),an:A(an),tuer,x,...o});
+const DAYS=[null,
+ {name:'Wer wohnt hier?', sheet:'Geräteliste',
+  memo:'Jedes Gerät im Haus hat eine eigene Adresse, wie eine Hausnummer <small>(IP-Adresse)</small>. Steht bei <b style="display:inline">An</b> eine Adresse, die nicht in der Geräteliste steht, gibt es dieses Gerät bei uns nicht: abweisen.',
+  items:()=>[p(WEB,'L',443,0),p(VID,'O',3478,0),p(B1,'.9',443,1),p(FILM,'F',443,0),p(GAME,'K',3074,0),p(B4,'.12',443,1),
+   p(NEWS,'D',631,0),p(VID,'O',3478,0),p(B3,'.7',443,1),p(MAIL,'L',993,0),p(FILM,'.40',443,1),p(WEB,'K',443,0),p(B2,'.32',443,1)]},
+ {name:'Nur Antworten', sheet:'Offene Fragen',
+  memo:'Die Geräte im Haus stellen Fragen ins Internet. Nur darauf darf eine Antwort rein. Kommt ein Paket von draußen <small>(Von steht nicht in der Geräteliste)</small> und niemand hat danach gefragt: abweisen. <small>(So arbeitet eine Firewall.)</small>',
+  sheetText:'Jede Frage, die rausgeht, landet auf dem Zettel „Offene Fragen“. Kommt die Antwort, wird sie abgehakt.',
+  items:()=>[q('L',WEB,443),q('O',VID,3478),p(WEB,'L',443,0),p(B1,'F',443,2),p(VID,'O',3478,0),q('F',FILM,443),p(B4,'D',631,2),
+   p(FILM,'F',443,0),q('K',GAME,3074),q('L',MAIL,993),p(GAME,'K',3074,0),p(MAIL,'L',443,2),p(B3,'K',443,2),q('O',WEB,443),
+   p(WEB,'.8',443,1),p(MAIL,'L',993,0),p(B2,'O',3478,2),p(WEB,'O',443,0)]},
+ {name:'Türen', sheet:'Türen in der Geräteliste',
+  memo:'Jedes Gerät hat nur bestimmte Türen offen <small>(Ports)</small>, der Drucker zum Beispiel nur Tür 631 zum Drucken. Geht ein Paket an eine Tür, die das Gerät nicht offen hat: abweisen.',
+  sheetText:'Neu: Pakete zwischen Geräten im Haus (z. B. Laptop an Drucker). Die brauchen keine Frage, aber die Tür muss stimmen.',
+  items:()=>[p('L','D',631,0),p('K','F',22,3),p('O','F',8009,0),p('L','D',22,3),q('L',SHOP,443),p(SHOP,'L',443,0),p(B1,'D',631,2),
+   p('K','D',631,0),p('K','O',23,3),q('F',FILM,443),p(FILM,'F',443,0),p('O','.9',631,1),q('O',VID,3478),p(VID,'O',3478,0),p(B4,'F',8009,2),p('L','F',8009,0)]},
+ {name:'Wer lügt?', sheet:'„kam über“ auf dem Zettel', queue:11000,
+  memo:'Den Absender kann man fälschen, die Leitung nicht. Kommt ein Paket übers Internet-Kabel und behauptet, aus dem Haus zu sein (Von 192.168.1.…), lügt es: abweisen. <small>(Spoofing)</small>',
+  sheetText:'Ab heute kommen die Pakete von selbst. Oben siehst du, wie viele warten. Keine Eile, aber lass sie nicht ewig warten.',
+  items:()=>[p('F','D',631,4,{via:'kabel'}),p('L','D',631,0),q('L',WEB,443),p('L','F',8009,4,{via:'kabel'}),p(WEB,'L',443,0),p('O','F',8009,0),
+   p('K','.9',443,1),q('O',VID,3478),p(VID,'O',3478,0),p('D','L',993,4,{via:'kabel'}),p(B1,'K',3074,2),q('K',GAME,3074),p(GAME,'K',3074,0),p('K','F',22,3),p('O','D',631,0)]},
+ {name:'Kaputt?', sheet:'Blöcke auf dem Zettel', queue:10000,
+  memo:'Auf jedem Paket steht, wie viele Blöcke drin sind. Zähl nach: Passt die Zahl nicht, ist unterwegs etwas kaputtgegangen: abweisen. <small>(Prüfsumme)</small>',
+  items:()=>[q('L',SHOP,443),p(SHOP,'L',443,5,{n:5,said:6}),q('O',VID,3478),p(VID,'O',3478,0,{n:4}),p('L','D',631,5,{n:7,said:6}),p('O','F',8009,0,{n:6}),
+   q('L',SHOP,443),p(SHOP,'L',443,0,{n:12}),p('F','D',631,4,{via:'kabel'}),q('K',GAME,3074),p(GAME,'K',3074,5,{n:3,said:5}),p(B3,'L',443,2),
+   q('F',FILM,443),p(FILM,'F',443,0,{n:8}),p('K','F',22,3),p('L','D',631,0,{n:5}),q('O',WEB,443),p(WEB,'O',443,5,{n:6,said:5})]},
+ {name:'Zu lange unterwegs', sheet:'Sprünge auf dem Zettel', queue:9000,
+  memo:'Ein Paket hüpft von Router zu Router. Es darf aber nur eine bestimmte Zahl Sprünge machen, damit es nicht ewig im Kreis läuft. Steht da „noch 0 Sprünge“: abweisen. Alles über 0 darf weiter. <small>(TTL)</small>',
+  items:()=>[q('F',FILM,443),p(FILM,'F',443,6,{hops:0}),p('L','D',631,0,{hops:1}),q('O',VID,3478),p(VID,'O',3478,0,{hops:12}),p('K','F',8009,6,{hops:0}),
+   q('L',MAIL,993),p(MAIL,'L',993,0,{hops:1}),p(B2,'D',631,2),p('O','D',631,0,{n:4}),q('K',GAME,3074),p(GAME,'K',3074,5,{n:6,said:7}),
+   p('F','L',993,4,{via:'kabel'}),q('L',WEB,443),p(WEB,'L',443,6,{hops:0}),p('L','.11',631,1),p('O','F',8009,0)]},
+ {name:'Hausregeln', sheet:'Hausregeln', queue:8500, clock:true,
+  memo:'Hausregel von Mama und Papa: Das Kinder-Tablet bekommt ab 20:00 kein Internet mehr. Achte heute auf die Uhr oben.',
+  items:()=>[q('K',WEB,443,'19:41'),p(WEB,'K',443,0,{t:'19:42'}),q('L',MAIL,993,'19:44'),p(MAIL,'L',993,0,{t:'19:46'}),q('K',GAME,3074,'19:55'),p(GAME,'K',3074,0,{t:'19:58'}),
+   q('K',GAME,3074,'20:01'),p(GAME,'K',3074,7,{t:'20:01'}),p('K','F',8009,0,{t:'20:03'}),q('K',WEB,443,'20:04'),p(WEB,'K',443,7,{t:'20:05'}),
+   q('O',VID,3478,'20:06'),p(VID,'O',3478,5,{t:'20:07',n:5,said:4}),p(B1,'F',443,2,{t:'20:09'}),q('F',FILM,443,'20:10'),p(FILM,'F',443,0,{t:'20:11'}),
+   p('F','D',631,4,{via:'kabel',t:'20:12'}),q('L',WEB,443,'20:14'),p(WEB,'L',443,6,{t:'20:15',hops:0}),q('K',GAME,3074,'20:16'),p(GAME,'K',3074,7,{t:'20:17'})]},
+ {name:'Nachtschicht', sheet:'Sperrliste und Zähler', queue:8000, clock:true,
+  memo:'Manche Absender sind als böse bekannt: Sie stehen auf der Sperrliste. Und wer in einer Minute 10-mal oder öfter schickt, verstopft die Leitung. Beides: abweisen, auch wenn jemand gefragt hat. <small>(Flut, DoS)</small>',
+  items:()=>[q('F',B5,443,'02:48'),p(B5,'F',443,8,{t:'02:49',count:1}),q('L',WEB,443,'02:50'),p(WEB,'L',443,0,{t:'02:51',count:2}),q('F',FILM,443,'02:52'),p(FILM,'F',443,8,{t:'02:53',count:12}),
+   q('O',UPD,443,'02:58'),p(UPD,'O',443,0,{t:'03:00',n:11,count:3}),q('K',GAME,3074,'03:01'),p(GAME,'K',3074,7,{t:'03:02'}),p('L','D',631,0,{t:'03:04'}),
+   p(B4,'D',631,2,{t:'03:05'}),q('O',VID,3478,'03:06'),p(VID,'O',3478,0,{t:'03:07',count:4}),p('F','D',631,4,{via:'kabel',t:'03:09'}),q('L',MAIL,993,'03:10'),
+   p(MAIL,'L',993,8,{t:'03:11',count:10}),p('O','F',8009,5,{t:'03:13',n:5,said:6}),q('F',FILM,443,'03:14'),p(FILM,'F',443,6,{t:'03:15',hops:0}),p('L','F',22,3,{t:'03:17'}),
+   q('L',WEB,443,'03:18'),p(WEB,'L',443,0,{t:'03:19',count:9})]},
+];
+const BOXES=d=>['von','an',d>=2&&'tuer',d>=4&&'via',d>=5&&'len',d>=6&&'hops',d>=8&&'count'].filter(Boolean);
+const BOXDAY={von:1,an:1,tuer:2,via:4,len:5,hops:6,count:8};
+const sh=a=>a.startsWith('192.168.1.')?a:a;
+const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const night=t=>t&&(mins(t)>=1200||mins(t)<420);
+const isOut=a=>!byA(a);
+
+function build(day){
+  let s=day*7919; const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  return DAYS[day].items().map(it=>{
+    if(it.type==='q') return it;
+    const out=isOut(it.von);
+    if(it.via==null) it.via=out?'kabel':'wlan';
+    if(it.n==null) it.n=3+Math.floor(rnd()*5);
+    if(it.said==null) it.said=it.n;
+    if(it.hops==null) it.hops=out?4+Math.floor(rnd()*40):64;
+    if(it.count==null) it.count=1+Math.floor(rnd()*3);
+    return it;
+  });
+}
+const qMatch=(o,pk)=>o.von===pk.von&&o.tuer===pk.tuer&&o.an===pk.an;
+// returns {r, boxes, sheet:{id,row}, reason}
+function judge(pk,open,day){
+  const dv=byA(pk.an), out=isOut(pk.von);
+  const V=(r,boxes,sheet,reason)=>({r,boxes,sheet,reason});
+  if(!dv) return V(1,['an'],{id:'dev'},`An: ${pk.an} – steht nicht in der Geräteliste.`);
+  if(day>=2&&out&&!open.some(o=>qMatch(o,pk))){
+    const sv=open.find(o=>o.von===pk.von&&o.an===pk.an), sa=open.find(o=>o.von===pk.von);
+    if(sv) return V(2,['tuer'],{id:'q',row:open.indexOf(sv)},`Tür ${pk.tuer} – ${DK[sv.dev].n} hat bei ${pk.von} nur nach Tür ${sv.tuer} gefragt.`);
+    if(sa) return V(2,['an'],{id:'q',row:open.indexOf(sa)},`An – nach ${pk.von} hat ${DK[sa.dev].n} gefragt, nicht ${dv.n}.`);
+    return V(2,['von'],{id:'q'},`Von: ${pk.von} – niemand im Haus hat dort gefragt.`);
+  }
+  if(day>=3&&!dv.d.includes(pk.tuer)) return V(3,['tuer'],{id:'dev',row:dv.a},`Tür ${pk.tuer} – ${dv.n} hat nur Tür ${dv.d.join(' und ')} offen.`);
+  if(day>=4&&pk.via==='kabel'&&!out) return V(4,['via','von'],{id:'dev',row:pk.von},`Kam übers Internet-Kabel, behauptet aber Von ${pk.von} aus dem Haus. Gelogen.`);
+  if(day>=5&&pk.said!==pk.n) return V(5,['len'],null,`Angegeben: ${pk.said} Blöcke – drin sind aber ${pk.n}.`);
+  if(day>=6&&pk.hops===0) return V(6,['hops'],null,'Noch 0 Sprünge – das Paket ist zu lange unterwegs.');
+  if(day>=7&&dv.k==='K'&&out&&night(pk.t)) return V(7,['an','clock'],{id:'haus',row:'k'},`${pk.t} – das Kinder-Tablet hat ab 20:00 kein Internet.`);
+  if(day>=8&&SPERR.includes(pk.von)) return V(8,['von'],{id:'sperr',row:pk.von},`Von: ${pk.von} – steht auf der Sperrliste.`);
+  if(day>=8&&pk.count>=10) return V(8,['count'],null,`${pk.count}× in dieser Minute – das ist eine Flut.`);
+  return V(0,[],null,'');
+}
+function okChips(pk,day){
+  const dv=byA(pk.an), out=isOut(pk.von);
+  return [`An ${pk.an} = ${dv.n}`, day>=2&&(out?'jemand hat gefragt':'kommt aus dem Haus'), day>=3&&`Tür ${pk.tuer} ist offen`,
+    day>=4&&(out?'von draußen übers Kabel':'aus dem Haus übers WLAN'), day>=5&&`${pk.n} Blöcke wie angegeben`, day>=6&&`noch ${pk.hops} Sprünge`,
+    day>=7&&dv.k==='K'&&out&&`${pk.t} ist vor 20:00`, day>=8&&'nicht gesperrt, keine Flut'].filter(Boolean);
+}
+// consequences
+function consAccept(pk,r){
+  const dv=byA(pk.an), k=dv&&dv.k;
+  const spam={F:['Der Fernseher geht von selbst an und zeigt Werbung.','Werbung!'],D:['Der Drucker druckt Spam-Seiten.','druckt Spam'],
+    K:['Auf dem Kinder-Tablet springt Werbung auf.','Werbung!'],L:['Auf Papas Laptop: „Sie haben gewonnen!“','Falle!'],O:['Oma-Tablet klingelt: ein fremder Anrufer.','Fremder!']};
+  if(r===1) return {dev:'all',t:`Das Paket für ${pk.an} findet niemanden und kreist im WLAN. Alles ruckelt kurz.`,s:'ruckelt'};
+  if(r===2) return {dev:k,t:spam[k][0],s:spam[k][1]};
+  if(r===3){ if(k==='F')return {dev:k,t:'Jemand steuert den Fernseher fern: Er schaltet wild um.',s:'schaltet um'};
+    if(k==='D')return {dev:k,t:'Der Drucker druckt 40 leere Seiten.',s:'druckt leer'};
+    return {dev:k,t:`Ein fremdes Kommando landet auf dem ${dv.n}.`,s:'Kommando!'}; }
+  if(r===4){ if(k==='D')return {dev:k,t:'Der Drucker druckt fremde Seiten von draußen.',s:'druckt fremd'};
+    if(k==='F')return {dev:k,t:'Auf dem Fernseher erscheint ein fremdes Bild.',s:'fremdes Bild'};
+    return {dev:k,t:`Ein Fremder von draußen spricht mit dem ${dv.n}.`,s:'Fremder!'}; }
+  if(r===5){ const m={L:['Papas Datei ist kaputt: nur Kauderwelsch.','Datei kaputt'],O:['Omas Video hat bunte Streifen.','Streifen'],F:['Der Film zeigt Klötzchen.','Klötzchen'],
+    K:['Das Spiel stürzt ab.','abgestürzt'],D:['Der Drucker druckt Zeichensalat.','Zeichensalat']}; return {dev:k,t:m[k][0],s:m[k][1]}; }
+  if(r===6) return {dev:'all',t:'Das Paket irrt weiter im Kreis. Das Internet wird für alle langsam.',s:'langsam'};
+  if(r===7) return {dev:'K',t:`Um ${pk.t} läuft auf dem Kinder-Tablet noch ein Video. Hausregel gebrochen.`,s:'noch wach'};
+  if(SPERR.includes(pk.von)) return {dev:k,t:`Der ${dv.n} holt sich ein Schadprogramm.`,s:'Schadprogramm'};
+  return {dev:'all',t:'Die Flut verstopft die Leitung. Im ganzen Haus hängt alles.',s:'verstopft'};
+}
+function consReject(pk){
+  const dv=byA(pk.an), k=dv.k, t=pk.tuer;
+  if(pk.von===UPD) return {dev:k,t:'Omas Update bricht ab.',s:'kein Update'};
+  const m={O:{3478:'Omas Videoanruf friert ein.',443:'Omas Webseite lädt nicht.'},L:{443:'Papas Download bricht ab.',993:'Papas E-Mail kommt nicht an.'},
+    F:{443:'Der Film bleibt hängen.',8009:'Die Fotos erscheinen nicht auf dem Fernseher.'},D:{631:'Der Druckauftrag kommt nie an.'},
+    K:{3074:'Das Spiel des Kindes bricht ab.',443:'Die Hausaufgaben-Seite lädt nicht.'}};
+  const s={O:'friert',L:'bricht ab',F:'hängt',D:'druckt nicht',K:'bricht ab'};
+  return {dev:k,t:(m[k]&&m[k][t])||`${dv.n} wartet vergeblich.`,s:s[k]};
+}
+
+// ---------- state ----------
+const S={phase:'start',day:1,items:[],si:0,queue:[],cur:null,open:[],fx:{},ev:null,clock:null,fb:null,stamp:null,
+  log:[],right:0,full:0,inFull:false,gen:0,pulling:false,anim:{},ask:null,got:null,total:{right:0,acc:0,rej:0}};
+const sp=()=>window.__speed||1;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms/sp()));
+const $=s=>document.querySelector(s);
+
+function precheck(day,items){
+  const open=[];
+  items.forEach((it,i)=>{
+    if(it.type==='q'){open.push(it);return;}
+    const j=judge(it,open,day); it.v=j.r;
+    if(j.r!==it.x) console.error(`Tag ${day} Paket ${i}: erwartet ${it.x}, Regeln sagen ${j.r}`);
+    if(it.x===2&&items.some(o=>o.type==='q'&&qMatch(o,it))) console.error(`Tag ${day} Paket ${i}: unerwartete passende Frage`);
+    const mi=open.findIndex(o=>qMatch(o,it)); it.mq=mi>=0; if(mi>=0) open.splice(mi,1);
+  });
+}
+function startDay(d){
+  S.gen++; clearInterval(S.timer);
+  Object.assign(S,{day:d,items:build(d),si:0,queue:[],cur:null,open:[],fx:{},ev:null,clock:null,fb:null,stamp:null,log:[],right:0,full:0,inFull:false,pulling:false,ask:null,got:null});
+  precheck(d,S.items);
+  S.phase='memo'; render(); window.scrollTo(0,0);
+}
+function beginShift(){
+  S.phase='shift'; render();
+  const g=S.gen, D=DAYS[S.day];
+  if(D.queue){
+    (async()=>{ await fill(g); await fill(g); })();
+    S.timer=setInterval(()=>{ if(g===S.gen&&S.phase!=='fb') fill(g); }, D.queue/sp());
+  } else nextPacket(g);
+}
+async function pull(g){ // emits questions, returns next packet or null
+  while(S.si<S.items.length){
+    const it=S.items[S.si++];
+    if(it.type==='q'){
+      S.open.push(it); it.fresh=true; S.ask=it.dev; if(it.t) S.clock=it.t;
+      S.ev={c:'out',t:`${DK[it.dev].e} ${DK[it.dev].n} fragt bei <span class="mono">${it.von}</span> an · Tür ${it.tuer} (${TN[it.tuer]})`};
+      render(); it.fresh=false; await sleep(DAYS[S.day].queue?500:850); if(g!==S.gen) return null; S.ask=null;
+    } else return it;
+  }
+  return null;
+}
+async function fill(g){
+  if(S.pulling) return; S.pulling=true;
+  const pk=await pull(g); S.pulling=false; if(g!==S.gen) return;
+  if(pk){ S.queue.push(pk); if(!S.cur&&S.phase==='shift') take(); }
+  const full=S.queue.length>=4;
+  if(full&&!S.inFull){S.full++; S.ev={c:'warn',t:'⏳ Die Schlange ist lang. Im Haus lädt alles langsam.'};}
+  S.inFull=full; render(); checkEnd();
+}
+function take(){ S.cur=S.queue.shift()||null; if(S.cur){ S.anim.slip=true; if(S.cur.t) S.clock=S.cur.t; } }
+async function nextPacket(g){
+  if(DAYS[S.day].queue){
+    if(S.queue.length) take(); else if(S.si<S.items.length){ S.cur=null; render(); await sleep(400); if(g!==S.gen) return; await fill(g); return; }
+    render(); checkEnd(); return;
+  }
+  S.cur=null; render(); await sleep(250); if(g!==S.gen) return;
+  const pk=await pull(g); if(g!==S.gen) return;
+  if(pk){ S.queue.push(pk); take(); render(); } else checkEnd();
+}
+function checkEnd(){
+  if(S.phase==='shift'&&!S.cur&&!S.queue.length&&S.si>=S.items.length&&!S.pulling){
+    clearInterval(S.timer); S.gen++;
+    S.total.right+=S.right; S.total.acc+=S.log.filter(l=>l.kind==='acc').length; S.total.rej+=S.log.filter(l=>l.kind==='rej').length;
+    S.phase='sum'; render(); window.scrollTo(0,0);
+  }
+}
+function decide(a){
+  if(S.phase!=='shift'||!S.cur||S.stamp) return;
+  const pk=S.cur, acc=a==='accept', j=judge(pk,S.open,S.day);
+  if(j.r!==pk.v) console.error('Urteil weicht ab',pk,j);
+  const ok=pk.v===0;
+  S.stamp=acc?'a':'r';
+  if(acc===ok){
+    S.right++;
+    if(acc){ S.got=byA(pk.an).k; S.ev={c:'',t:`✓ ${byA(pk.an).e} ${byA(pk.an).n} hat sein Paket.`}; }
+    else S.ev={c:'',t:'✓ Abgewiesen. Im Haus merkt keiner etwas.'};
+    render(); const g=S.gen;
+    setTimeout(()=>{ if(g!==S.gen) return; S.got=null; finish(); }, 550/sp());
+  } else {
+    const c=acc?consAccept(pk,pk.v):consReject(pk);
+    let sheet=j.sheet, boxes=j.boxes, reason=j.reason, chips=null;
+    if(!acc){ boxes=['an']; chips=okChips(pk,S.day); reason='Das Paket war in Ordnung. Keine Regel trifft zu:';
+      const mi=S.open.findIndex(o=>qMatch(o,pk)); sheet=mi>=0?{id:'q',row:mi,also:pk.an}:{id:'dev',row:pk.an}; }
+    S.fb={kind:acc?'acc':'rej',c,boxes,sheet,reason,chips};
+    S.log.push({kind:S.fb.kind,t:c.t});
+    S.fx[c.dev]=c.s; S.ev={c:'bad',t:(c.dev==='all'?'🏠 ':DK[c.dev].e+' ')+c.t}; S.anim.shake=c.dev==='all';
+    S.phase='fb'; render();
+    const el=document.querySelector('.row.hl,.sheet.hl'); if(el&&el.scrollIntoView) el.scrollIntoView({block:'nearest'});
+  }
+}
+function finish(){
+  const pk=S.cur; S.stamp=null;
+  if(pk.mq){ const mi=S.open.findIndex(o=>qMatch(o,pk)); if(mi>=0) S.open.splice(mi,1); }
+  S.cur=null; S.fb=null; S.phase='shift'; nextPacket(S.gen);
+}
+function next(){ if(S.phase==='fb'){ finish(); } }
+
+// ---------- render ----------
+function boxHTML(k,pk){
+  const hl=S.fb&&S.fb.boxes.includes(k)?' hl':'', nw=BOXDAY[k]===S.day&&S.day>1?' new':'';
+  const B=(lab,val,w)=>`<div class="box${w?' w':''}${hl}${nw}" data-b="${k}"><div class="l">${lab}</div><div class="v">${val}</div></div>`;
+  switch(k){
+    case 'von': return B('Von <small>(Absender)</small>',pk.von);
+    case 'an': return B('An <small>(Empfänger)</small>',pk.an);
+    case 'tuer': return B('Tür <small>(Port)</small>',`${pk.tuer} <span class="svc">· ${TN[pk.tuer]}</span>`);
+    case 'via': return B('kam über',`<span class="svc">${pk.via==='kabel'?'🔌 Internet-Kabel':'📶 WLAN (aus dem Haus)'}</span>`);
+    case 'hops': return B('noch … Sprünge <small>(TTL)</small>',`${pk.hops} <span class="svc">${pk.hops===1?'Sprung':'Sprünge'}</span>`);
+    case 'count': return B('von diesem Absender',`${pk.count}× <span class="svc">in dieser Minute</span>`);
+    case 'len': return `<div class="box w${hl}${nw}" data-b="len"><div class="l">Angegeben / Inhalt <small>(Prüfsumme)</small></div><div class="len"><div class="v">${pk.said} <span class="svc">Blöcke</span></div><div class="blocks">${'<i></i>'.repeat(pk.n)}</div></div></div>`;
+  }
+}
+function sheetsHTML(){
+  const d=S.day, H=S.fb&&S.fb.sheet, hs=id=>H&&H.id===id&&H.row==null?' hl':'', hr=(id,r)=>H&&((H.id===id&&H.row===r)||(id==='dev'&&H.also===r))?' hl':'';
+  const nw=n=>DAYS[d].sheet&&n===d?' new':'';
+  let h=`<div class="sheet${hs('dev')}${nw(1)}${d===3?' new':''}" id="sh-dev"><h3>Geräteliste</h3>
+    <div class="row h"><span>Gerät</span><span>Adresse</span><span>${d>=3?'Türen offen':''}</span></div>`;
+  for(const v of DEV) h+=`<div class="row${hr('dev',v.a)}"><span>${v.e} ${v.n}</span><span class="mono">${v.a}</span><span class="mono">${d>=3?v.d.join(', '):''}</span></div>`;
+  h+='</div>';
+  if(d>=2){
+    h+=`<div class="sheet${hs('q')}${nw(2)}" id="sh-q"><h3>Offene Fragen <small>Antwort nur auf diese</small></h3>`;
+    if(!S.open.length) h+='<div class="sm" style="padding:2px 4px">Gerade fragt niemand etwas.</div>';
+    S.open.forEach((o,i)=>{h+=`<div class="row qr${hr('q',i)}${o.fresh?' fresh':''}"><span>${DK[o.dev].e} ${DK[o.dev].n} fragte <span class="mono">${o.von}</span></span><span>Tür ${o.tuer}</span></div>`;});
+    h+='</div>';
+  }
+  if(d>=7) h+=`<div class="sheet${nw(7)}" id="sh-haus"><h3>Hausregeln</h3><div class="row two${hr('haus','k')}"><span>🧒</span><span>Kinder-Tablet: ab 20:00 bis 7:00 kein Internet</span></div></div>`;
+  if(d>=8) h+=`<div class="sheet${nw(8)}" id="sh-sperr"><h3>Sperrliste <small>bekannte Betrüger</small></h3>${SPERR.map(a=>`<div class="row two${hr('sperr',a)}"><span>⛔</span><span class="mono">${a}</span></div>`).join('')}</div>`;
+  return h;
+}
+function shiftHTML(){
+  const d=S.day, D=DAYS[d], pk=S.cur, done=S.right+S.log.length, total=S.items.filter(i=>i.type==='p').length;
+  let top=`<div class="top"><span>Tag <b>${d}</b> · Paket <b>${Math.min(done+1,total)}</b>/${total}</span><span>`;
+  if(D.queue) top+=`wartet:<span class="q${S.queue.length>=4?' full':''}">${'<i></i>'.repeat(S.queue.length)}</span>${S.queue.length?'':' <b>0</b>'}`;
+  if(D.clock) top+=` <span class="clock${S.fb&&S.fb.boxes.includes('clock')?' hl':''}">🕗 ${S.clock||'--:--'}</span>`;
+  top+='</span></div>';
+  let house=`<div class="house${S.anim.shake?' shake':''}"><div class="tiles">`;
+  for(const v of DEV){
+    const fx=S.fx[v.k]||S.fx.all; const cls=(fx?' bad':'')+(S.ask===v.k?' ask':'')+(S.got===v.k?' got':'');
+    house+=`<div class="tile${cls}" id="t-${v.k}"><div class="e">${v.e}</div><div class="${fx?'fx':'n'}">${fx||v.n}</div></div>`;
+  }
+  house+=`</div><div class="ev ${S.ev?S.ev.c:''}" id="ev">${S.ev?S.ev.t:'Du bist der Router. Alles, was ins Haus will, kommt an dir vorbei.'}</div></div>`;
+  let slip;
+  if(pk){
+    slip=`<div class="slip${S.anim.slip?' in':''}" id="slip"><h2><span>📦 Datenpaket</span></h2><div class="boxes">${BOXES(d).map(k=>boxHTML(k,pk)).join('')}</div>${S.stamp&&!S.fb?`<div class="stamp ${S.stamp}">${S.stamp==='a'?'DURCHGELASSEN':'ABGEWIESEN'}</div>`:''}</div>`;
+  } else slip=`<div class="slip"><div class="empty">Warte auf das nächste Paket …</div></div>`;
+  let fb='';
+  if(S.fb){
+    const f=S.fb;
+    fb=`<div class="fb" id="fb"><div class="h">${f.kind==='acc'?'Falsch durchgelassen!':'Zu Unrecht abgewiesen!'}</div><div class="c">${f.c.dev==='all'?'🏠':DK[f.c.dev].e} ${f.c.t}</div>
+      <div>${f.reason}</div>${f.chips?`<div class="chips">${f.chips.map(c=>`<span>✓ ${c}</span>`).join('')}</div>`:''}</div>`;
+  }
+  let rules=`<div class="rulesw" id="rules"><div class="rules t">Abweisen, wenn … <small>(neueste oben)</small></div><ol class="rules" reversed>`;
+  for(let i=d;i>=1;i--) rules+=`<li class="${i===d?'new':''}">${RULES[i]}</li>`;
+  rules+='</ol></div>';
+  const bar=S.phase==='fb'?`<div class="bar"><button class="next" id="nx">Weiter</button></div>`
+    :`<div class="bar"><button class="no" id="no" ${pk&&!S.stamp?'':'disabled'}>✋ Abweisen</button><button class="yes" id="ok" ${pk&&!S.stamp?'':'disabled'}>Durchlassen ➜</button></div>`;
+  S.anim={};
+  return top+house+slip+fb+`<div class="desk">${sheetsHTML()}${rules}</div>`+bar;
+}
+function render(){
+  const app=$('#app'); let h='';
+  if(S.phase==='start'){
+    h=`<div class="screen"><h1>📦 Paketkontrolle</h1><div class="card"><p>Du bist der <b>Router</b> in einem Wohnhaus: das Kästchen, durch das alles muss, was aus dem Internet ins Haus will.</p>
+      <p>Daten reisen in kleinen Paketen. Auf jedem klebt ein Zettel. Du prüfst ihn und entscheidest: <b>durchlassen</b> oder <b>abweisen</b>.</p>
+      <p>Lässt du Falsches durch, passiert im Haus etwas Seltsames. Weist du Richtiges ab, geht etwas kaputt, das jemand gerade braucht.</p></div>
+      <button class="big" id="go">Erste Schicht beginnen</button>
+      <div class="sm">Tag direkt wählen (zum Testen):</div><div class="days">${[1,2,3,4,5,6,7,8].map(i=>`<button id="d${i}" data-d="${i}">Tag ${i}</button>`).join('')}</div></div>`;
+  } else if(S.phase==='memo'){
+    const D=DAYS[S.day];
+    h=`<div class="screen"><div class="sm">Tag ${S.day} von 8</div><h2>${D.name}</h2>
+      <div class="memo"><b>📝 Neue Regel</b>${D.memo}</div>
+      ${D.sheetText?`<div class="card">${D.sheetText}</div>`:''}
+      ${S.day>1?`<div class="card"><div class="sm" style="margin-bottom:4px">Die alten Regeln gelten weiter. Abweisen, wenn …</div><ol class="lst">${RULES.slice(1,S.day+1).map((r,i)=>`<li${i+1===S.day?' style="font-weight:700"':''}>${r}</li>`).join('')}</ol></div>`:''}
+      <button class="big" id="go">Schicht starten</button></div>`;
+  } else if(S.phase==='sum'){
+    const acc=S.log.filter(l=>l.kind==='acc'), rej=S.log.filter(l=>l.kind==='rej'), total=S.right+S.log.length;
+    h=`<div class="screen"><div class="sm">Tag ${S.day} vorbei</div><h2>Feierabend</h2><div class="card"><div class="stat">
+      <span>Richtig entschieden</span><b>${S.right} von ${total}</b>
+      <span>Falsch durchgelassen</span><b>${acc.length}</b><span>Zu Unrecht abgewiesen</span><b>${rej.length}</b>
+      ${DAYS[S.day].queue?`<span>Schlange war lang</span><b>${S.full}×</b>`:''}</div>
+      ${S.log.length?`<ul class="lst">${S.log.map(l=>`<li>${l.t}</li>`).join('')}</ul>`:'<p style="margin-top:8px">Im Haus ist heute nichts Seltsames passiert.</p>'}</div>
+      <button class="big" id="go">${S.day<8?`Weiter zu Tag ${S.day+1}`:'Zum Ende'}</button></div>`;
+  } else if(S.phase==='end'){
+    const T=S.total;
+    h=`<div class="screen"><h2>Alle 8 Schichten geschafft</h2><div class="card"><div class="stat"><span>Richtig entschieden</span><b>${T.right}</b>
+      <span>Falsch durchgelassen</span><b>${T.acc}</b><span>Zu Unrecht abgewiesen</span><b>${T.rej}</b></div>
+      <p style="margin-top:8px">Genau das macht der Router bei dir zu Hause: Adressen, Fragen, Türen, Leitungen, Prüfsumme, Sprünge, Hausregeln und Sperrliste, für jedes Paket, tausendmal pro Sekunde.</p></div>
+      <button class="big" id="go">Nochmal von vorn</button></div>`;
+  } else h=shiftHTML();
+  app.innerHTML=h;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||b.disabled) return;
+  if(b.dataset.d){ startDay(+b.dataset.d); return; }
+  switch(b.id){
+    case 'go': if(S.phase==='start') startDay(1); else if(S.phase==='memo') beginShift();
+      else if(S.phase==='sum'){ if(S.day<8) startDay(S.day+1); else {S.phase='end'; render();} }
+      else if(S.phase==='end'){ S.total={right:0,acc:0,rej:0}; S.phase='start'; render(); } break;
+    case 'ok': decide('accept'); break;
+    case 'no': decide('reject'); break;
+    case 'nx': next(); break;
+  }
+});
+window.__game={get state(){return S}, get phase(){return S.phase}, get cur(){return S.cur}, decide, next, startDay};
+if(window.__speed==null) window.__speed=1;
+render();
+</script>
+</body>
+</html>

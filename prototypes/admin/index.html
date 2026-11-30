@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hallo, IT?</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1c1f24; --mute:#6b7280; --line:#e2e5ea;
+  --ok:#15803d; --okbg:#e7f6ec; --bad:#b91c1c; --badbg:#fdecec; --acc:#1d4ed8; --accbg:#e8eefc;
+  --warn:#b45309; --newbg:#fff7d6;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14161a; --card:#1e2127; --ink:#e8eaee; --mute:#9aa1ad; --line:#2f333b;
+    --ok:#4ade80; --okbg:#173022; --bad:#f87171; --badbg:#3a1d1d; --acc:#8ab4ff; --accbg:#1d2a44;
+    --warn:#fbbf24; --newbg:#3a3214; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{max-width:480px;margin:0 auto;padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px;min-height:100dvh}
+.goal{font-size:14px;color:var(--mute);text-align:center}
+.goal b{color:var(--ink)}
+.meters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 8px;text-align:center;font-size:12px;position:relative;transition:opacity .3s}
+.m.off{opacity:.25}
+.m.new{background:var(--newbg)}
+.m .bar{height:54px;width:16px;margin:4px auto 2px;border-radius:6px;background:var(--line);position:relative;overflow:hidden}
+.m .fill{position:absolute;left:0;right:0;bottom:0;background:var(--acc);transition:height .35s}
+.m.danger .fill{background:var(--bad)}
+.m .dot{position:absolute;top:4px;right:6px;border-radius:50%;background:var(--ink);opacity:0;transition:opacity .15s}
+.m .dot.on{opacity:.8}
+.m .d{position:absolute;left:0;right:0;top:22px;font-weight:800;font-size:18px;opacity:0}
+.m .d.up{color:var(--ok)} .m .d.dn{color:var(--bad)}
+.m .d.show{animation:flt 1.1s ease-out}
+@keyframes flt{0%{opacity:0;transform:translateY(6px)}20%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.day{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.day b{color:var(--ink)}
+.stage{position:relative}
+.cardx{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;touch-action:pan-y;user-select:none;transition:transform .2s;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.cardx.drag{transition:none}
+.who{display:flex;gap:10px;align-items:center}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:18px}
+.who .n{font-weight:700}
+.who .r{font-size:13px;color:var(--mute)}
+.txt{margin:0;font-size:17px}
+.back{font-size:13px;font-weight:700;color:var(--warn)}
+.side{font-weight:700;text-align:center;min-height:22px;color:var(--acc)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 8px;font-weight:700;font-size:15px;min-height:64px}
+.acts button.hot{background:var(--accbg);border-color:var(--acc)}
+.hint{font-size:13px;color:var(--mute);text-align:center}
+.res{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.screen{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.screen h1{margin:0;font-size:26px}
+.screen h2{margin:0;font-size:20px}
+.screen p{margin:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.next{border:0;border-radius:12px;padding:14px;font-weight:700;background:var(--ink);color:var(--bg)}
+.dead{background:var(--badbg);border-radius:12px;padding:12px}
+.dead b{color:var(--bad)}
+.log li{margin-bottom:6px}
+@media (prefers-reduced-motion: reduce){.cardx,.m .fill{transition:none}.m .d.show{animation:none;opacity:1}}
+@media (hover:hover){.acts button:hover{border-color:var(--acc)}.next:hover{filter:brightness(1.1)}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+"use strict";
+const MAX = 12, START = 6;
+const METERS = [
+  {k:'K', n:'Kollegen', from:1, lo:'Niemand fragt dich mehr. Alle basteln heimlich selbst an der Technik herum. Das Büro ist ein Chaos.', hi:'Alle lieben dich und rufen dich für jede Kleinigkeit an. Auch abends, auch am Sonntag. Du hältst das nicht durch.'},
+  {k:'Z', n:'Kraft', from:1, lo:'Du bist völlig erschöpft und wirst krankgeschrieben. Ohne dich geht im Büro nichts mehr.', hi:'Du drückst dich so oft, dass die Chefin fragt, wofür sie dich eigentlich bezahlt.'},
+  {k:'C', n:'Chefin', from:2, lo:'Die Chefin hat genug. Sie kündigt dir.', hi:'Die Chefin ist so begeistert, dass du jetzt auch die Buchhaltung machen sollst. Das schafft niemand.'},
+  {k:'T', n:'Technik', from:3, lo:'Viren, Ausfälle, nichts geht mehr. Die Technik im Büro bricht zusammen.', hi:'Du hast alles so abgeriegelt, dass niemand mehr arbeiten kann. Nicht einmal du.'},
+];
+const P = {
+  mia:['Mia','Empfang','#c43d50'], karl:['Karl','Buchhaltung','#8a6d3b'], ben:['Ben','Praktikant','#d06a12'],
+  sven:['Sven','Verkauf','#2f6fd6'], chefin:['Frau Wendt','Chefin','#7b5ea7'], putz:['Herr Ott','Hausmeister','#2a8f66'],
+};
+const DAYN = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag'];
+const NEWS = [
+  null,
+  {h:'Neu: die Chefin', p:'Ab heute schaut Frau Wendt zu. Auch ihr Balken darf nicht leer werden und nicht ganz voll.'},
+  {h:'Neu: die Technik', p:'Der vierte Balken zeigt, wie gesund Rechner und Netz sind. Ab heute zeigt sich, was deine Entscheidungen der letzten Tage angerichtet haben.'},
+  {h:'Donnerstag', p:'Noch zwei Tage bis zum Wochenende.'},
+  {h:'Freitag', p:'Letzter Tag. Halte durch bis Feierabend.'},
+];
+// Karte: who, t text, l/r: {t label, fx, later:{id, day}}
+const DECK = [
+ [ // Montag: Kollegen + Kraft
+  {who:'mia', t:'Der Drucker druckt alles rosa. Ich brauche heute noch 40 Briefe!',
+   l:{t:'Nach der Pause', fx:{K:-1,Z:+1}}, r:{t:'Ich komme sofort', fx:{K:+1,Z:-1}}},
+  {who:'karl', t:'Mein Rechner ist furchtbar langsam. Ausgeschaltet habe ich ihn seit März nicht mehr.',
+   l:{t:'Starte ihn mal neu', fx:{K:-1,Z:+1}}, r:{t:'Ich schau ihn mir an', fx:{K:+2,Z:-2}}},
+  {who:'sven', t:'Darf ich mir Programme selbst installieren? Gib mir Admin-Rechte, dann darf ich an meinem Rechner alles ändern. Dann muss ich dich nicht immer fragen.',
+   l:{t:'Nein, frag mich', fx:{K:-1}}, r:{t:'Klar, mach selbst', fx:{K:+1,Z:+2}, later:{id:'sven',day:2}}},
+  {who:'ben', t:'Wie teile ich einen Ordner mit allen? Zeigst du mir das?',
+   l:{t:'Hier ist eine Anleitung', fx:{K:-1,Z:+1}}, r:{t:'Ich zeig’s dir', fx:{K:+2,Z:-1}}},
+  {who:'mia', t:'Ich habe auf dem Parkplatz einen USB-Stick gefunden. Ich stecke ihn mal ein, vielleicht steht drauf, wem er gehört?',
+   l:{t:'Nicht einstecken! Gib ihn mir', fx:{K:-1}}, r:{t:'Gute Idee', fx:{K:+1}, later:{id:'usb',day:2}}},
+ ],
+ [ // Dienstag: + Chefin
+  {who:'chefin', t:'Mein Video-Anruf mit dem wichtigsten Kunden beginnt in fünf Minuten. Mein Mikrofon geht nicht!',
+   l:{t:'Ich bin gerade bei Karl', fx:{C:-2,K:+1}}, r:{t:'Ich renne!', fx:{C:+2,K:-1}}},
+  {who:'karl', t:'Ich hätte gern einen zweiten Bildschirm. Kostet 150 Euro.',
+   l:{t:'Dafür ist kein Geld da', fx:{K:-1,C:+1}}, r:{t:'Bestell ich dir', fx:{K:+2,C:-1}}},
+  {who:'chefin', t:'Herr Lang hat gekündigt, heute ist sein letzter Tag. Und morgen fängt Frau Öz an. Ihr Laptop muss bis morgen fertig sein.',
+   l:{t:'Erst den Laptop für Frau Öz', fx:{C:+1,Z:-1}, later:{id:'lang',day:3}}, r:{t:'Erst Langs Zugang sperren', fx:{C:-1,Z:-1}}},
+  {who:'sven', t:'Unser Kunde sitzt im Besprechungsraum und will ins WLAN. Darf ich ihm unser Passwort geben?',
+   l:{t:'Ich mache ein Gäste-WLAN', fx:{Z:-1,K:-1}}, r:{t:'Gib es ihm', fx:{K:+1,C:+1}, later:{id:'gast',day:3}}},
+  {who:'ben', t:'Oh nein. Ich habe Kaffee über meine Tastatur gekippt.',
+   l:{t:'Nimm die alte aus dem Schrank', fx:{K:-1,C:+1}}, r:{t:'Ich bestelle eine neue', fx:{K:+1,C:-1}}},
+  {who:'chefin', t:'Kannst du am Samstag den Server in den neuen Raum umziehen? Unter der Woche stört das alle.',
+   l:{t:'Samstag habe ich frei', fx:{C:-1,Z:+1}}, r:{t:'Na gut', fx:{C:+2,Z:-2}}},
+ ],
+ [ // Mittwoch: + Technik
+  {who:'karl', t:'Mein Rechner will Updates installieren. Ausgerechnet jetzt, wo ich den Monatsabschluss mache!',
+   l:{t:'Dann heute Abend', fx:{K:+1,T:-1}}, r:{t:'Jetzt, dauert 10 Minuten', fx:{K:-1,T:+2}}},
+  {who:'mia', t:'Die neue Kaffeemaschine kann man mit dem Handy steuern! Sie muss nur in unser WLAN.',
+   l:{t:'Die bleibt ohne WLAN', fx:{K:-1,T:+1}}, r:{t:'Na klar', fx:{K:+2}, later:{id:'kaffee',day:4}}},
+  {who:'chefin', t:'Alle rufen dich ständig an. Wie wäre eine Liste, in die jeder seine Bitte schreibt? Das nennt man Ticket-System.',
+   l:{t:'Brauchen wir nicht', fx:{K:+1,Z:-1}}, r:{t:'Gute Idee', fx:{K:-1,Z:+2}}},
+  {who:'ben', t:'Mein Laptop sagt: „Festplatte fast voll.“ Was mache ich?',
+   l:{t:'Lösch deine Urlaubsfotos', fx:{K:-1,Z:+1}}, r:{t:'Ich baue eine größere ein', fx:{C:-1,K:+1}}},
+  {who:'putz', t:'Im Abstellraum hängen 60 Kabel durcheinander. Niemand weiß, welches wohin führt.',
+   l:{t:'Lass sie hängen', fx:{Z:+1}, later:{id:'kabel',day:4}}, r:{t:'Ich beschrifte alle', fx:{Z:-2,T:+1,C:+1}}},
+ ],
+ [ // Donnerstag
+  {who:'chefin', t:'Meine Nichte macht zwei Wochen Praktikum. Gib ihr bitte Zugriff auf alle Ordner, dann muss sie nicht fragen.',
+   l:{t:'Nur was sie braucht', fx:{C:-1,T:+1}}, r:{t:'Zugriff auf alles', fx:{C:+1}, later:{id:'nichte',day:4}}},
+  {who:'mia', t:'Mein Bildschirm flackert seit heute früh.',
+   l:{t:'Drück mal das Kabel fest', fx:{K:-1,Z:+1}}, r:{t:'Ich hol dir einen neuen', fx:{K:+1,C:-1}}},
+  {who:'karl', t:'Bringst du mir bei, wie man in Excel Tabellen sortiert? Dauert bestimmt nur zwei Stunden.',
+   l:{t:'Heute nicht', fx:{K:-1,Z:+1}}, r:{t:'Klar', fx:{K:+2,Z:-2}}},
+  {who:'sven', t:'Die Angebote schicke ich ab jetzt über meinen privaten Online-Speicher. Das geht schneller.',
+   l:{t:'Nein, unser Firmen-Ordner', fx:{K:-1,T:+1}}, r:{t:'Meinetwegen', fx:{K:+1,T:-1}}},
+ ],
+ [ // Freitag
+  {who:'chefin', t:'Kannst du übers Wochenende alle 20 Rechner auf das neue Windows bringen?',
+   l:{t:'Erst zwei zum Testen', fx:{C:-1,T:+1}}, r:{t:'Alle 20', fx:{C:+2,Z:-3,T:-1}}},
+  {who:'ben', t:'Darf ich nach Feierabend am Büro-Rechner spielen? Ich lade mir das Spiel schnell runter.',
+   l:{t:'Nein', fx:{K:-1,T:+1}}, r:{t:'Klar', fx:{K:+1,T:-2}}},
+  {who:'sven', t:'Mein Firmen-Handy ist weg! Da sind alle Kunden-Mails drauf.',
+   l:{t:'Ich lösche es aus der Ferne', fx:{Z:-1,T:+1,K:-1}}, r:{t:'Taucht schon wieder auf', fx:{K:+1,T:-2}}},
+  {who:'mia', t:'Feierabend! In der Küche steht Kuchen. Kommst du?',
+   l:{t:'Ich muss noch was reparieren', fx:{Z:-1,C:+1}}, r:{t:'Ja!', fx:{K:+1,Z:+1}}},
+ ],
+];
+// Späte Folgen: verweisen auf frühere Entscheidung
+const LATER = {
+  sven:{who:'sven', back:'Montag: Sven bekam Admin-Rechte', t:'Ich habe mir ein Gratis-Programm für PDFs installiert. Jetzt springt überall Werbung auf, und mein Rechner schickt komische Mails.',
+   l:{t:'Rechner neu aufsetzen', fx:{Z:-2,K:-1}}, r:{t:'Damit musst du leben', fx:{T:-3,K:-1}}},
+  usb:{who:'mia', back:'Montag: der USB-Stick vom Parkplatz', t:'Seit ich den Stick eingesteckt habe, kann ich keine Datei mehr öffnen. Ein Fenster will 2.000 Euro fürs Entsperren!',
+   l:{t:'Rechner vom Netz, neu aufsetzen', fx:{Z:-2,T:-1}}, r:{t:'Die Chefin soll zahlen', fx:{C:-3,T:-1}}},
+  lang:{who:'chefin', back:'Dienstag: Langs Zugang blieb offen', t:'Jemand hat sich heute Nacht mit dem Konto von Herrn Lang angemeldet und unsere Kundenliste geladen. Lang arbeitet jetzt bei der Konkurrenz!',
+   l:{t:'Ich sperre sofort alles', fx:{C:-2,Z:-1,T:+1}}, r:{t:'Das war bestimmt jemand anders', fx:{C:-3}}},
+  gast:{who:'sven', back:'Dienstag: der Kunde bekam unser WLAN-Passwort', t:'Der Kunde von Dienstag hat das Passwort weitergegeben. Im Netz hängt ein fremder Laptop und durchsucht unsere Ordner.',
+   l:{t:'Neues Passwort für alle', fx:{K:-2,Z:-1,T:+1}}, r:{t:'Nicht so schlimm', fx:{T:-3}}},
+  kaffee:{who:'karl', back:'Mittwoch: die Kaffeemaschine kam ins WLAN', t:'Das Internet ist heute so langsam! Die Kaffeemaschine schickt ununterbrochen Daten nach draußen.',
+   l:{t:'Maschine vom WLAN nehmen', fx:{K:-1,Z:-1}}, r:{t:'Abwarten', fx:{T:-2,K:-1}}},
+  kabel:{who:'putz', back:'Mittwoch: die Kabel blieben unbeschriftet', t:'Ich habe beim Putzen ein Kabel rausgezogen. Weiß nicht mehr, welches. Jetzt geht im ganzen Büro das Internet nicht.',
+   l:{t:'Alle Kabel durchprobieren', fx:{Z:-3}}, r:{t:'Techniker rufen', fx:{C:-2,T:-1}}},
+  nichte:{who:'chefin', back:'Donnerstag: die Nichte darf in alle Ordner', t:'Meine Nichte hat aus Versehen den Ordner „Rechnungen“ gelöscht. Den ganzen!',
+   l:{t:'Ich suche die Kopie', fx:{Z:-2,C:-1}}, r:{t:'Der ist weg', fx:{C:-2,K:-2}}},
+};
+const S = window.__proto = {phase:'intro', day:0, idx:0, m:{K:START,Z:START,C:START,T:START}, queue:[], pending:[], card:null, dead:null, log:[], n:0};
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const visible = k => METERS.find(x=>x.k===k).from <= S.day+1;
+
+function buildDay(){
+  const q = DECK[S.day].map(c=>({...c}));
+  const due = S.pending.filter(p=>p.day===S.day);
+  S.pending = S.pending.filter(p=>p.day!==S.day);
+  due.forEach((p,i)=>q.splice(Math.min(q.length,1+i*2),0,{...LATER[p.id], late:true}));
+  S.queue = q; S.idx = 0;
+}
+function metersHTML(){
+  return `<div class="meters">${METERS.map(x=>{
+    const v=S.m[x.k], on=visible(x.k);
+    const isNew = x.from===S.day+1 && S.day>0;
+    return `<div class="m ${on?'':'off'} ${isNew?'new':''} ${on&&(v<=2||v>=MAX-2)?'danger':''}" data-k="${x.k}">
+      <span class="dot"></span><span class="d"></span>
+      <div class="bar"><div class="fill" style="height:${on?v/MAX*100:0}%"></div></div>${x.n}</div>`}).join('')}</div>`;
+}
+function render(){
+  if(S.phase==='intro') return renderIntro();
+  if(S.phase==='news') return renderNews();
+  if(S.phase==='dead') return renderDead();
+  if(S.phase==='end') return renderEnd();
+  const c = S.card = S.queue[S.idx];
+  const [n,r,col] = P[c.who];
+  app.innerHTML = `
+    <div class="goal">Ziel: <b>Überstehe die Woche.</b> Kein Balken darf leer oder ganz voll werden.</div>
+    ${metersHTML()}
+    <div class="day"><span><b>${DAYN[S.day]}</b></span><span>Bitte ${S.idx+1} von ${S.queue.length}</span></div>
+    <div class="stage"><div class="cardx" id="card">
+      <div class="who"><div class="av" style="background:${col}">${n[0]}</div><div><div class="n">${n}</div><div class="r">${r}</div></div></div>
+      ${c.late?`<div class="back">Weißt du noch? ${c.back}</div>`:''}
+      <p class="txt">${c.t}</p>
+      <div class="side" id="side"></div>
+    </div></div>
+    <div class="acts"><button id="L">${c.l.t}</button><button id="R">${c.r.t}</button></div>
+    <div class="hint">${S.n<3?'Tippe eine Antwort oder wische die Karte nach links oder rechts. Halte den Finger drauf: Punkte zeigen, welche Balken sich ändern.':''}</div>`;
+  const L=$('#L'), R=$('#R');
+  L.onclick=()=>choose('l'); R.onclick=()=>choose('r');
+  [['l',L],['r',R]].forEach(([s,b])=>{
+    b.onpointerdown=()=>preview(s); b.onpointerleave=()=>preview(null); b.onpointercancel=()=>preview(null);
+  });
+  drag($('#card'));
+}
+function preview(side){
+  document.querySelectorAll('.m .dot').forEach(d=>{d.classList.remove('on')});
+  $('#L')&&$('#L').classList.toggle('hot',side==='l'); $('#R')&&$('#R').classList.toggle('hot',side==='r');
+  const sd=$('#side'); if(sd) sd.textContent = side? S.card[side].t : '';
+  if(!side) return;
+  for(const [k,v] of Object.entries(S.card[side].fx)){
+    if(!visible(k)) continue;
+    const d=document.querySelector(`.m[data-k="${k}"] .dot`); const s=Math.abs(v)>=2?12:7;
+    d.style.width=d.style.height=s+'px'; d.classList.add('on');
+  }
+}
+function drag(el){
+  let x0=null, dx=0;
+  el.onpointerdown=e=>{x0=e.clientX; dx=0; el.classList.add('drag'); el.setPointerCapture(e.pointerId)};
+  el.onpointermove=e=>{ if(x0===null) return; dx=e.clientX-x0;
+    el.style.transform=`translateX(${dx}px) rotate(${dx/25}deg)`; preview(dx<-30?'l':dx>30?'r':null) };
+  el.onpointerup=()=>{ if(x0===null) return; x0=null; el.classList.remove('drag');
+    if(Math.abs(dx)>90) choose(dx<0?'l':'r'); else {el.style.transform=''; preview(null)} };
+}
+function choose(side){
+  if(S.phase!=='card') return;
+  const c=S.card, o=c[side];
+  S.n++;
+  const changes=[];
+  for(const [k,v] of Object.entries(o.fx)){
+    S.m[k]=Math.max(0,Math.min(MAX,S.m[k]+v)); if(visible(k)) changes.push([k,v]);
+  }
+  if(o.later) S.pending.push(o.later);
+  S.log.push(`${DAYN[S.day]}: ${P[c.who][0]} – „${o.t}“`);
+  // Folgen zeigen
+  S.phase='anim';
+  const card=$('#card'); card.style.transform=`translateX(${side==='l'?-420:420}px) rotate(${side==='l'?-12:12}deg)`;
+  render2(changes);
+  const deadK = METERS.find(x=>visible(x.k)&&(S.m[x.k]<=0||S.m[x.k]>=MAX));
+  setTimeout(()=>{
+    if(deadK){ S.dead={k:deadK.k, lo:S.m[deadK.k]<=0, by:c, side}; S.phase='dead'; return render(); }
+    S.idx++;
+    if(S.idx>=S.queue.length){
+      S.day++;
+      if(S.day>=DECK.length){ S.phase='end'; return render(); }
+      buildDay(); S.phase='news'; return render();
+    }
+    S.phase='card'; render();
+  }, RM?250:900);
+}
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function render2(changes){
+  for(const x of METERS){
+    const el=document.querySelector(`.m[data-k="${x.k}"]`); if(!visible(x.k)) continue;
+    const v=S.m[x.k]; el.querySelector('.fill').style.height=v/MAX*100+"%";
+    el.classList.toggle('danger',v<=2||v>=MAX-2);
+  }
+  document.querySelectorAll('.m .dot').forEach(d=>d.classList.remove('on'));
+  for(const [k,v] of changes){
+    const d=document.querySelector(`.m[data-k="${k}"] .d`);
+    d.textContent=v>0?'+'.repeat(Math.min(3,v)):'−'.repeat(Math.min(3,-v)); d.className='d '+(v>0?'up':'dn')+' show';
+  }
+}
+function renderIntro(){
+  app.innerHTML=`<div class="screen">
+    <h1>Hallo, IT?</h1>
+    <p class="big">Du bist die IT in einem kleinen Büro mit zehn Leuten. Den ganzen Tag kommen Bitten: Drucker, Laptops, WLAN.</p>
+    <div class="box"><p>Jede Bitte hat zwei Antworten. Jede Antwort verschiebt die Balken oben.</p>
+    <p><b>Kein Balken darf leer werden. Aber auch nicht ganz voll.</b></p>
+    <p>Manche Antworten haben Folgen, die erst Tage später kommen.</p></div>
+    <button class="next" id="go">Montag, 8 Uhr</button></div>`;
+  $('#go').onclick=()=>{ buildDay(); S.phase='card'; render(); };
+}
+function renderNews(){
+  const n=NEWS[S.day];
+  app.innerHTML=`<div class="goal">Ziel: <b>Überstehe die Woche.</b></div>${metersHTML()}
+   <div class="screen"><h2>${DAYN[S.day]}</h2><div class="box"><b>${n.h}</b><p>${n.p}</p></div>
+   <button class="next" id="go">Los</button></div>`;
+  $('#go').onclick=()=>{S.phase='card'; render();};
+}
+function renderDead(){
+  const x=METERS.find(m=>m.k===S.dead.k);
+  app.innerHTML=`${metersHTML()}<div class="screen">
+   <h2>${DAYN[S.day]}: Schluss.</h2>
+   <div class="dead"><b>${x.n} ${S.dead.lo?'ist leer':'ist ganz voll'}.</b><p>${S.dead.lo?x.lo:x.hi}</p></div>
+   <p>Deine letzte Antwort: „${S.dead.by[S.dead.side].t}“</p>
+   <p>Nächstes Mal: Achte auf die Punkte, bevor du entscheidest. Und denk an die Folgen.</p>
+   <button class="next" id="go">Neue Woche</button></div>`;
+  $('#go').onclick=()=>{ Object.assign(S,{day:0,idx:0,m:{K:START,Z:START,C:START,T:START},pending:[],dead:null,log:[],n:S.n}); buildDay(); S.phase='card'; render(); };
+}
+function renderEnd(){
+  app.innerHTML=`${metersHTML()}<div class="screen">
+   <h1>Wochenende!</h1>
+   <p class="big">Du hast die Woche als IT überstanden.</p>
+   <div class="box"><b>Was steckt dahinter?</b>
+   <p>Echte Admins machen jeden Tag genau das: Sie wägen ab zwischen hilfsbereit sein, der eigenen Zeit, dem Geld und der Sicherheit.</p>
+   <p>Ein paar Regeln haben sich bewährt: Jeder bekommt nur die Rechte, die er wirklich braucht. Wer geht, dessen Zugang wird am selben Tag gesperrt. Gäste und Geräte wie die Kaffeemaschine kommen in ein eigenes Netz. Fremde USB-Sticks steckt man nie ein.</p>
+   <p>Das Gemeine: Die schlechte Antwort fühlt sich im Moment oft besser an. Die Rechnung kommt Tage später.</p></div>
+   <button class="next" id="go">Nochmal spielen</button></div>`;
+  $('#go').onclick=()=>location.reload();
+}
+render();
+</script>
+</body>
+</html>

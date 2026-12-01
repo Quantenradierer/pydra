@@ -1,4 +1,5 @@
 /** Story "Der Leuchtturm" (Schlüssel nur einmal, Aushandlung, Seitenkanal, alte Aufzeichnungen), ported from prototypes/mitm/geschichten.html (Geschichte 6: Leuchtturm). */
+import { roll } from './roll.ts';
 import { G, ICON, NM, RM, blink, bubble, clue, deliver, env, envAt, envTo, esc, fail, later, msg, mul, pick, rec, say, setHint, setSlot, shake, shakeK, sleep, sys, toast, waitK, wordsHTML, readT, type Bubble, type Story } from './engine.ts';
 
 // ================= Geschichte 6: Der Leuchtturm =================
@@ -96,7 +97,7 @@ export const turm: Story<TurmV> = {
         await clue('Wo laden sie die Glocke?', ['MUEHLE', 'FLUT'], 'MUEHLE', { FLUT: 'Das sagt, wann. Gefragt ist: wo?' });
         setSlot('ort', 'an der Mühle'); await deliver(b, 300);
         const R = 'GUT. ICH BRINGE SIE IM HEUWAGEN.'; const r = await msg('R', mono(sh(R, K)), { read: 0 });
-        await sleep(RM ? 100 : 500); r.set(wordsHTML(R)); r.flash(); r.tag(`gleiche Stellung, um ${K} zurück`, 'ok'); await sleep(readT(r));
+        await sleep(RM ? 100 : 300); await roll(r, sh(R, K), R, 'back'); r.set(wordsHTML(R)); r.flash(); r.tag(`gleiche Stellung, um ${K} zurück`, 'ok'); await sleep(readT(r));
         return 'Der Zoll wartet an der Mühle. Greta sieht die Laternen schon von weitem und kehrt mit dem Heuwagen um.';
       },
     },
@@ -195,7 +196,7 @@ export const turm: Story<TurmV> = {
         while (done.size < 4) {
           say(`Gelesen: <b>${done.size} von 4</b>`);
           const k = await waitK((k) => k.startsWith('r:')); const i = +k.slice(2); if (done.has(i)) continue; done.add(i);
-          const b = bs[i]!; b.el.classList.remove('tap'); delete b.el.dataset.k; b.set(wordsHTML(REC[i]![2])); b.flash(); b.tag(`${ICON.key} mit KRAKE gelesen`, 'ok');
+          const b = bs[i]!; b.el.classList.remove('tap'); delete b.el.dataset.k; say(''); await roll(b, vig(REC[i]![2], KEY), REC[i]![2], 'back'); b.set(wordsHTML(REC[i]![2])); b.flash(); b.tag(`${ICON.key} mit KRAKE gelesen`, 'ok');
           setHint(done.size < 4 ? 'Lies weiter. Die Pläne haben sich geändert.' : '');
         }
         say(''); setHint('Wo liegt die Glocke jetzt?');
@@ -209,7 +210,7 @@ export const turm: Story<TurmV> = {
         const b = await msg('L', mono(vig(P, KEY)), { hold: 1 });
         setHint('Und ein neues Licht, gerade jetzt. Gleiche Stellung.');
         await pick('Hinnerks Licht …', [{ k: 'read', h: `${ICON.key} mit KRAKE lesen`, c: 'main' }]);
-        say(''); b.set(wordsHTML(P)); b.flash(); b.tag(`${ICON.key} mit KRAKE gelesen`, 'ok'); setSlot('wann', 'morgen, Ebbe');
+        say(''); await roll(b, vig(P, KEY), P, 'back'); b.set(wordsHTML(P)); b.flash(); b.tag(`${ICON.key} mit KRAKE gelesen`, 'ok'); setSlot('wann', 'morgen, Ebbe');
         await sleep(readT(b)); await deliver(b, 300);
         return 'Bei Niedrigwasser wartet der Zoll am Wrack. Der Fischer zieht die Glocke aus dem Schlick, der Inspektor nimmt sie in Empfang. Am Sonntag läutet sie wieder in Süderhoog.';
       },

@@ -1,6 +1,7 @@
 /** Story "Die Übergabe" (der Originalfall, Teil 2), ported from prototypes/mitm/geschichten.html (Geschichte 6). */
 import { G, ICON, RM, bubble, deliver, esc, fail, msg, pick, rec, redraw, say, setHint, setSlot, shakeK, sleep, sys, toast, wordsHTML, type Story } from './engine.ts';
 import { editMsg, km, mbody, mono, pwKey, rend, ringH, sh, sm, type KeyV } from './maske-shared.ts';
+import { roll } from './roll.ts';
 
 // ---------------- Die Übergabe ----------------
 const lockH = (who: 'D' | 'L' | 'R', open: number, nr?: number) => `<span class="lk ${who}">${open ? ICON.open : ICON.lock}<b>${{ D: 'dein', L: 'Fuchs’', R: 'Rabes' }[who]} Schloss${nr ? ' Nr. ' + nr : ''}</b>${open ? ' <small>offen</small>' : ''}</span>`;
@@ -185,6 +186,8 @@ export const hand: Story<KeyV> = {
         for (;;) {
           const k = await pick('Welches Wort probierst du?', W.map((w) => ({ k: 'p:' + w, h: w, c: 'soft' })));
           const w = k.slice(2), kw = pwKey(w), dec = sh(cipher, -kw), ok = w === 'KRONE';
+          // each try counts every letter back by that word's number, from the cipher; the seal verdict comes after
+          await roll(m.b, cipher, dec, 'back', { post: `<div class="sl">Siegel ${m.sv} …</div>` });
           m.b.set(mono(dec) + `<div class="sl ${ok ? 'ok' : 'bad'}">Siegel ${m.sv} ${ok ? '✓ passt' : '✗ passt nicht'}</div>`);
           if (ok) break; shakeK(k);
           setHint(w === 'GOLDMASKE' ? 'Salat, das Siegel passt nicht. Die Goldmaske wollte Rabe. Was wollte Fuchs als Erstes?' : 'Salat, das Siegel passt nicht. Was wollte Fuchs ganz am Anfang stehlen?');

@@ -1,4 +1,5 @@
 /** Story "Die Postkarten" (Kryptoanalyse von Hand), ported from prototypes/mitm/geschichten.html (Geschichte 1). */
+import { roll } from './roll.ts';
 import { ICON, clue, deliver, esc, msg, norm, pick, readT, say, setHint, setSlot, shakeK, shake, sleep, toast, waitK, wordsHTML, type Bubble, type Story } from './engine.ts';
 
 // ================= Geschichte 1: Postkarten (Kryptoanalyse von Hand) =================
@@ -47,7 +48,7 @@ export const post: Story<PostV> = {
         setHint('Bruno antwortet. Du kennst die 7 jetzt.');
         const R = 'GUT. NACH OSTERN SUCHE ICH EINEN KAEUFER.';
         const r = await msg('R', mono(caesar(R, K)), { cls: 'pc', read: 0 });
-        await sleep(500); r.set(wordsHTML(R)); r.flash(); r.tag('mit 7 zurückgedreht', 'ok'); await sleep(readT(r));
+        await sleep(300); await roll(r, caesar(R, K), R, 'back'); r.set(wordsHTML(R)); r.flash(); r.tag('mit 7 zurückgedreht', 'ok'); await sleep(readT(r));
         return 'Du steigst mit Oma Hilde in den Glockenturm. Da steht er, der blaue Kahn! Doch bevor ihr den Pfarrer holt, ist Otto schneller.';
       },
     },
@@ -134,8 +135,8 @@ export const post: Story<PostV> = {
         }
         setHint('Der Abstand wiederholt sich: U H R, U H R … Das Schlüsselwort ist UHR!');
         await pick('Gefunden: <b>UHR</b>', [{ k: 'open', h: 'Karte mit UHR öffnen', c: 'main' }]);
-        say(''); b2.set(wordsHTML(P2)); b2.flash(); b2.tag('mit UHR geöffnet', 'ok');
-        await sleep(500); b1.set(wordsHTML(P1)); b1.flash(); b1.tag('auch Brunos Karte: mit UHR geöffnet', 'ok');
+        say(''); await roll(b2, vig(P2, KEY), P2, 'back'); b2.set(wordsHTML(P2)); b2.flash(); b2.tag('mit UHR geöffnet', 'ok');
+        await sleep(300); await roll(b1, vig(P1, KEY), P1, 'back'); b1.set(wordsHTML(P1)); b1.flash(); b1.tag('auch Brunos Karte: mit UHR geöffnet', 'ok');
         await sleep(600);
         await clue('Wo ist der Kahn jetzt? Tippe das gelbe Wort an.', ['BOOTSHAUS', 'SEE', 'PLANE'], 'BOOTSHAUS', { SEE: 'Am See, ja. Aber wo da?', PLANE: 'Unter der Plane, ja. Aber wo liegt die?' });
         setSlot('hide', 'Bootshaus');
@@ -158,11 +159,12 @@ export const post: Story<PostV> = {
         for (;;) {
           const k = await pick('Welches Schlüsselwort probierst du an Ottos Karte?', ['KIRCHDORF', 'DIENSTAG', 'OSTERN', 'MITTWOCH'].map((w) => ({ k: 'k:' + w, h: w })));
           const w = k.slice(2); if (w === K2) break;
+          await roll(b2, vig(P2, K2), vig(vig(P2, K2), w, -1), 'back', { pre: stamp('MI', '15.04.') });
           shakeK(k); b2.set(stamp('MI', '15.04.') + mono(vig(vig(P2, K2), w, -1))); b2.tag(`mit ${w}: nur Salat`, 'bad'); setHint(no[w]);
           await sleep(1300); b2.set(stamp('MI', '15.04.') + mono(vig(P2, K2))); b2.tag('');
         }
-        say(''); b2.set(stamp('MI', '15.04.') + wordsHTML(P2)); b2.flash(); b2.tag('mit MITTWOCH geöffnet', 'ok');
-        await sleep(500); b1.set(stamp('DI', '14.04.') + wordsHTML(P1)); b1.flash(); b1.tag('Brunos Karte: mit DIENSTAG geöffnet', 'ok');
+        say(''); await roll(b2, vig(P2, K2), P2, 'back', { pre: stamp('MI', '15.04.') }); b2.set(stamp('MI', '15.04.') + wordsHTML(P2)); b2.flash(); b2.tag('mit MITTWOCH geöffnet', 'ok');
+        await sleep(300); await roll(b1, vig(P1, K1), P1, 'back', { pre: stamp('DI', '14.04.') }); b1.set(stamp('DI', '14.04.') + wordsHTML(P1)); b1.flash(); b1.tag('Brunos Karte: mit DIENSTAG geöffnet', 'ok');
         await sleep(600);
         await clue('Wo hängt der Kahn? Tippe das gelbe Wort an.', ['GASTHAUS', 'LINDE', 'SAAL', 'KLAVIER'], ['LINDE', 'GASTHAUS'], { SAAL: 'Welcher Saal?', KLAVIER: 'Über dem Klavier, ja. Aber wo steht das?' });
         setSlot('hide', 'Gasthaus Linde');

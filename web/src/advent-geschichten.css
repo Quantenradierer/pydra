@@ -257,3 +257,6 @@
 .advent-geschichten .kwg i:nth-child(3n+2){background:var(--fg)}
 .advent-geschichten .kw small{color:var(--muted);font-size:12px}
 /* the stage's exit button sits in the top bar where the "Geschichten" button was; kept at that button's height */
+/* the cipher reveal (geschichten/roll.ts): letters count through the alphabet, then land readable */
+.advent-geschichten .rl>span.roll{color:var(--D);background:var(--kbg);border-radius:3px}
+.advent-geschichten .rl>span.land{color:var(--fg);font-weight:700}

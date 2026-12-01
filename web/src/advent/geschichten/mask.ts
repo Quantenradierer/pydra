@@ -1,6 +1,11 @@
 /** Story "Die Goldmaske" (der Originalfall, Teil 1), ported from prototypes/mitm/geschichten.html (Geschichte 5). */
 import { $$, G, ICON, RM, clue, deliver, fail, msg, pick, rec, say, setHint, setSlot, shake, sleep, sys, wordsHTML, type Bubble, type Story } from './engine.ts';
-import { TE, TR, editMsg, km, mono, rewrite, ringH, sealOf, sm, takeKey, type KeyV } from './maske-shared.ts';
+import { TE, TR, editMsg, km, mono, offerKey, rewrite, ringH, sealOf, sm, untilKey, type KeyV } from './maske-shared.ts';
+import { roll, type RollMode } from './roll.ts';
+
+// how each trick turns the letters when you read with it (roll())
+const TRM: Record<string, RollMode> = { rev: 'swap', atb: 'flip', p1: 'back' };
+const NUDGE = 'Sie schreiben weiter, aber ohne Schlüssel liest du nur Salat. Tippe oben den lila Schlüssel an.';
 
 interface MaskV extends KeyV { tricks: string[] }
 
@@ -28,7 +33,7 @@ export const mask: Story<MaskV> = {
         interface TM { plain: string; tr: string; b: Bubble }
         const tm = async (from: string, plain: string, tr: string): Promise<TM> => {
           const m = { plain, tr } as TM; m.b = await msg(from, mono(TE[tr]!(plain)), { read: 350, fast: 1 });
-          if (V.tricks.includes(tr)) { await sleep(RM ? 60 : 300); m.b.set(wordsHTML(plain)); m.b.tag(`mit »${TR[tr]!.n}« gelesen`, 'd'); await sleep(500 + 15 * plain.length); }
+          if (V.tricks.includes(tr)) { await roll(m.b, TE[tr]!(plain), plain, TRM[tr]!); m.b.set(wordsHTML(plain)); m.b.tag(`mit »${TR[tr]!.n}« gelesen`, 'd'); await sleep(500 + 15 * plain.length); }
           else m.b.tag(`${ICON.lock} Geheimschrift`); return m;
         };
         const crack = async (ms: TM[], right: string) => {
@@ -36,8 +41,10 @@ export const mask: Story<MaskV> = {
           for (;;) {
             const k = await pick('Probier einen Trick:', Object.keys(TR).map((t) => ({ k: 't:' + t, h: TR[t]!.n + (V.tricks.includes(t) ? ' <small>der alte Trick</small>' : ''), c: 'soft' })), { col: 1 });
             const t = k.slice(2); say('');
-            for (const m of ms) m.b.set(mono(TR[t]!.d(TE[m.tr]!(m.plain))));
+            // the trick works on both messages at once; a wrong one ends in salad, then they go back to the cipher
+            await Promise.all(ms.map((m) => { const c = TE[m.tr]!(m.plain); return roll(m.b, c, TR[t]!.d(c), TRM[t]!); }));
             if (t === right) break;
+            for (const m of ms) m.b.set(mono(TR[t]!.d(TE[m.tr]!(m.plain))));
             for (const m of ms) shake(m.b.el);
             setHint(V.tricks.includes(t) ? `»${TR[t]!.n}« war der alte Trick. Sie haben einen neuen.` : 'Nur Salat. Probier einen anderen Trick.');
             await sleep(1100); for (const m of ms) m.b.set(mono(TE[m.tr]!(m.plain)));
@@ -71,20 +78,24 @@ export const mask: Story<MaskV> = {
         await km('L', 'WANN SCHLAGEN WIR ZU?', 3, { past: 1 });
         rec('R', wordsHTML('ICH SEHE NUR BUCHSTABENSALAT. WELCHER SCHLÜSSEL?'));
         await msg('L', wordsHTML('DREI. JEDER BUCHSTABE RÜCKT DREI WEITER.'), { fast: 1, read: 150 });
-        await takeKey('DREI', 'Neu: Jeder Buchstabe rückt ein paar Stellen weiter. Wie viele, ist der Schlüssel. Und Fuchs schickt ihn offen mit!');
+        // the talk goes on while the key waits untapped (offerKey); untilKey stops before what needs the opened text
+        void offerKey('DREI', 'Neu: Jeder Buchstabe rückt ein paar Stellen weiter. Wie viele, ist der Schlüssel. Und Fuchs schickt ihn offen mit!');
         await km('R', 'AM FREITAG NACH MITTERNACHT?', 3);
         await km('L', 'NEIN, FREITAG IST DER WAECHTER DA. LIEBER SONNTAG.', 3);
+        await untilKey(NUDGE);
         await clue('Wann schlagen sie zu?', ['FREITAG', 'SONNTAG'], 'SONNTAG', { FREITAG: 'Am Freitag ist der Wächter da. Lies Fuchs’ Antwort.' });
         setSlot('wann', 'Sonntag');
         await km('R', 'DU HAST DEN SCHLUESSEL OFFEN GESCHICKT! NEUE SCHLUESSEL NUR NOCH VERSCHLUESSELT.', 3);
         await km('L', 'GUT. NEUER SCHLUESSEL: ELF. DER ALTE IST VERBRANNT.', 3);
-        await takeKey('ELF', 'Der neue Schlüssel kam verschlüsselt. Aber mit dem alten, und den hast du.');
+        void offerKey('ELF', 'Der neue Schlüssel kam verschlüsselt. Aber mit dem alten, und den hast du.');
         await km('R', 'WO TREFFEN WIR UNS NACH DEM COUP?', 11);
         await km('L', 'IN DER ALTEN MUEHLE.', 11);
         await km('R', 'DIE MUEHLE IST ZU NAH AM MUSEUM. MEIN NEUER SCHLUESSEL: VIER.', 11);
-        await takeKey('VIER', 'Schon wieder ein neuer Schlüssel, verschlüsselt mit dem vorigen.');
+        await untilKey(NUDGE); // the next key is inside a message locked with this one
+        void offerKey('VIER', 'Schon wieder ein neuer Schlüssel, verschlüsselt mit dem vorigen.');
         await km('R', 'TREFFEN AM HAFEN, HALLE SIEBEN.', 4);
         await km('L', 'HAFEN, GUT. JETZT KANN UNS KEINER MEHR FOLGEN.', 4);
+        await untilKey(NUDGE);
         await clue('Wo treffen sie sich nach dem Coup?', ['MUEHLE', 'HAFEN'], 'HAFEN', { MUEHLE: 'Die Mühle ist Rabe zu nah am Museum. Lies weiter.' });
         setSlot('wo', 'Hafen');
         return 'Drei Schlüssel, eine Kette: Der erste kam offen, jeder weitere im vorigen versteckt.';
